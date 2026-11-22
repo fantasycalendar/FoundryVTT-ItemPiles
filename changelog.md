@@ -2,6 +2,7 @@
 
 ## Version 3.3.5
 
+- Added a Token button to item pile, merchant and vault windows opened from the canvas, to configure only that placed token
 - Removed the "Delete when empty" option from merchants, vaults and other pile types that are never deleted when emptied
 
 ## Version 3.3.4
