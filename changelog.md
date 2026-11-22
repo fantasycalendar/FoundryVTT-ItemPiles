@@ -4,6 +4,7 @@
 
 - Added a Token button to item pile, merchant and vault windows opened from the canvas, to configure only that placed token
 - Removed the "Delete when empty" option from merchants, vaults and other pile types that are never deleted when emptied
+- Fixed buying several items from a merchant at once freezing the GM's game when the buyer could not afford them all together
 
 ## Version 3.3.4
 
