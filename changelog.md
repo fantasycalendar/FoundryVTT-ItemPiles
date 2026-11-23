@@ -4,6 +4,7 @@
 
 - Added a Token button to item pile, merchant and vault windows opened from the canvas, to configure only that placed token
 - Coins in containers, like a D&D 5e backpack, now count as the character's when the system's compatibility module supports it. Item Piles sets this up once in each world, and GMs can change it under "Currency Holders"
+- Added Currency Holders - these are definitions of items that can hold currency, like coin pouches or credit cards. You can set them up in the "Currency Holders" in Item Piles' system settings, and each system compatibility module can define them.
 - Removed the "Delete when empty" option from merchants, vaults and other pile types that are never deleted when emptied
 - Fixed coins being lost in player trades when both players offered the same currency item
 - Fixed buying several items from a merchant at once freezing the GM's game when the buyer could not afford them all together
