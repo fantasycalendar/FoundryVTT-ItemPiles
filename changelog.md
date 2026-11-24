@@ -2,6 +2,7 @@
 
 ## Version 3.3.5
 
+- Added support for Foundry's light or dark color scheme
 - Added a Token button to item pile, merchant and vault windows opened from the canvas, to configure only that placed token
 - Added Currency Holders - these are definitions of items that can hold currency, like coin pouches or credit cards. You can set them up in the "Currency Holders" in Item Piles' system settings, and each system compatibility module can define them.
 - Removed the "Delete when empty" option from merchants, vaults and other pile types that are never deleted when emptied
