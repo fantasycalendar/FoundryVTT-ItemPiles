@@ -4,7 +4,7 @@
 	import { ApplicationShell } from "#runtime/svelte/component/application";
 	import { getSetting } from "../../../helpers/helpers.js";
 	import * as Helpers from "../../../helpers/helpers.js";
-	import { getCurrencySetupProblems, validateCurrencyHolders } from "../../../helpers/pile-utilities.js";
+	import { validateCurrencyHolders } from "../../../helpers/pile-utilities.js";
 	import SETTINGS from "../../../constants/settings.js";
 	import PropertyPathInput from "../../components/PropertyPathInput.svelte";
 	import DropZone from "../../components/DropZone.svelte";
@@ -121,15 +121,6 @@
 		const result = holderTypes.map(fromForm);
 		errors = validateCurrencyHolders(result);
 		if (errors.length) return;
-		const problems = getCurrencySetupProblems({
-			currencies: getSetting(SETTINGS.CURRENCIES),
-			secondaryCurrencies: getSetting(SETTINGS.SECONDARY_CURRENCIES),
-			holderTypes: result
-		});
-		errors = problems
-			.filter(problem => problem.type === "unknownStoreHolder")
-			.map(problem => L("ErrorStoreHolderMissing", { currency: localize(problem.currency.name), holder: problem.holder }));
-		if (problems.length) return;
 		application.options.resolve(result);
 		application.close();
 	}

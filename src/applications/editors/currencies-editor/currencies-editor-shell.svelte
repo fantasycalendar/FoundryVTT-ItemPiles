@@ -5,7 +5,7 @@
 	import { localize } from '#runtime/util/i18n';
 	import { getSetting } from "../../../helpers/helpers.js";
 	import SETTINGS from "../../../constants/settings.js";
-	import { getCurrencySetupProblems } from "../../../helpers/pile-utilities.js";
+	import { getCurrencySetupProblems, localizeCurrencySetupProblem } from "../../../helpers/pile-utilities.js";
 	import CurrencyList from "./CurrencyList.svelte";
 	import CurrencyStore from "./currency-store.js"
 
@@ -20,37 +20,21 @@
 
 	let form;
 	let errors = [];
+	let saving = false;
 
-	// A pile's custom currencies (application.options.override) are checked against the holder types only; the world
-	// settings are also checked against the other list as currently saved.
+	// A pile's custom currencies (application.options.override) must keep their stores on existing holder types. The
+	// world settings are checked against the holder types when the module settings window is submitted.
 	function getProblems(currencies) {
-		const holderTypes = getSetting(SETTINGS.CURRENCY_HOLDERS);
-		if (application.options.override) {
-			return getCurrencySetupProblems({ currencies, holderTypes });
-		}
-		return getCurrencySetupProblems(secondary
-			? { currencies: getSetting(SETTINGS.CURRENCIES), secondaryCurrencies: currencies, holderTypes }
-			: { currencies, secondaryCurrencies: getSetting(SETTINGS.SECONDARY_CURRENCIES), holderTypes });
-	}
-
-	function describe(problem) {
-		const currency = localize(problem.currency?.name ?? "");
-		if (problem.type === "unknownStoreHolder") {
-			return localize("ITEM-PILES.Applications.CurrenciesEditor.ErrorStoreHolderMissing", { currency, holder: problem.holder });
-		}
-		if (problem.type === "repeatedKey") {
-			return localize("ITEM-PILES.Applications.CurrenciesEditor.ErrorKeyRepeated", {
-				currency, other: localize(problem.other.name), key: problem.key
-			});
-		}
-		const key = { path: "ErrorStorePath", actorPath: "ErrorDataPath", key: "ErrorCurrencyKey" }[problem.code] ?? "ErrorStoresInvalid";
-		return localize(`ITEM-PILES.Applications.CurrenciesEditor.${key}`, { currency, holder: problem.holder });
+		if (!application.options.override) return [];
+		return getCurrencySetupProblems({ currencies, holderTypes: getSetting(SETTINGS.CURRENCY_HOLDERS) });
 	}
 
 	async function updateSettings() {
+		if (saving) return;
 		const currencies = store.export();
-		errors = getProblems(currencies).map(describe);
+		errors = getProblems(currencies).map(problem => localizeCurrencySetupProblem(problem, getSetting(SETTINGS.CURRENCY_HOLDERS)));
 		if (errors.length) return;
+		saving = true;
 		application.options.resolve(currencies);
 		application.close();
 	}

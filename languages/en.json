@@ -573,8 +573,7 @@
         "AddKind": "Add a kind of item",
         "NoKinds": "No currency holders yet.",
         "ErrorNoFilter": "Add at least one row under Which items.",
-        "ErrorFilterIncomplete": "Every row under Which items needs a property path and at least one value.",
-        "ErrorStoreHolderMissing": "{currency} is kept on \"{holder}\". Add a kind of item with that id here, or change Kept on in the currency settings."
+        "ErrorFilterIncomplete": "Every row under Which items needs a property path and at least one value."
       },
       "FilterEditor": {
         "Title": "Item Piles Filters Editor",

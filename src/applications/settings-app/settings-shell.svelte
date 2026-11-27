@@ -14,6 +14,7 @@
 	import { TJSDialog } from "#runtime/svelte/application";
 	import CustomDialog from "../components/CustomDialog.svelte";
 	import { getDocumentTemplates } from "../../helpers/utilities.js";
+	import { getCurrencySetupProblems, localizeCurrencySetupProblem } from "../../helpers/pile-utilities.js";
 
 	const { application } = getContext('#external');
 
@@ -53,7 +54,26 @@
 		form.requestSubmit();
 	}
 
+	let errors = [];
+	let saving = false;
+
+	// Currencies and holder types are edited separately in this window, so they are checked against each other here,
+	// before any of them is written.
+	function getSetupErrors() {
+		if (!userCanChangeSettings) return [];
+		const problems = getCurrencySetupProblems({
+			currencies: settings[SETTINGS.CURRENCIES].value,
+			secondaryCurrencies: settings[SETTINGS.SECONDARY_CURRENCIES].value,
+			holderTypes: settings[SETTINGS.CURRENCY_HOLDERS].value
+		});
+		return problems.map(problem => localizeCurrencySetupProblem(problem, settings[SETTINGS.CURRENCY_HOLDERS].value));
+	}
+
 	async function updateSettings() {
+		if (saving) return;
+		errors = getSetupErrors();
+		if (errors.length) return;
+		saving = true;
 		let settingsToUpdate = Object.entries(settings).filter(entry => userCanChangeSettings || entry[1].scope === "client");
 		for (let [key, setting] of settingsToUpdate) {
 			await helpers.setSetting(key, setting.value);
@@ -122,7 +142,7 @@
 <svelte:options accessors={true}/>
 
 <ApplicationShell bind:elementRoot>
-	<form autocomplete="off" bind:this={form} on:submit|once|preventDefault={updateSettings}>
+	<form autocomplete="off" bind:this={form} on:submit|preventDefault={updateSettings}>
 
 		<h2 style="text-align: center; margin-bottom: 1rem;">{localize("ITEM-PILES.Applications.Settings.Title")}</h2>
 
@@ -224,8 +244,16 @@
 
 		</section>
 
+		{#if errors.length}
+			<ul class="item-piles-settings-errors">
+				{#each errors as error}
+					<li>{error}</li>
+				{/each}
+			</ul>
+		{/if}
+
 		<footer>
-			<button on:click|once={requestSubmit} type="button">
+			<button on:click={requestSubmit} type="button">
 				<i class="far fa-save"></i> {localize("ITEM-PILES.Applications.Settings.Submit")}
 			</button>
 		</footer>
@@ -306,6 +334,10 @@
         display: block;
       }
     }
+  }
+
+  .item-piles-settings-errors {
+    color: var(--item-piles-danger);
   }
 
   footer {

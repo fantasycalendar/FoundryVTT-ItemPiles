@@ -578,9 +578,9 @@ export function getCurrencyStoresProblem(currency) {
 }
 
 /**
- * Problems between the currency lists and the holder types. The editors, addSystemIntegration, setCurrencyHolders,
- * setCurrencies and setSecondaryCurrencies refuse to save while there are any. Reading stored data never checks them:
- * a store naming a missing holder type reads as 0.
+ * Problems between the currency lists and the holder types. The module settings window's Submit, a pile's custom
+ * currency editors, addSystemIntegration, setCurrencyHolders, setCurrencies and setSecondaryCurrencies refuse to save
+ * while there are any. Reading stored data never checks them: a store naming a missing holder type reads as 0.
  * - `{ type: "invalidStores", currency, code, error, holder? }`: a currency's stores or key are invalid
  *   (getCurrencyStoresProblem)
  * - `{ type: "unknownStoreHolder", currency, holder }`: a holder store names a holder type that isn't in the list
@@ -634,6 +634,33 @@ export function describeCurrencySetupProblem(problem) {
 		default:
 			return `the currencies ${describeProblemCurrency(problem.other)} and ${describeProblemCurrency(problem.currency)} both have the key "${problem.key}"; each attribute currency needs its own key (data.key, or data.path with an actor store)`;
 	}
+}
+
+/**
+ * The message shown to GMs for a problem from getCurrencySetupProblems.
+ *
+ * @param {object} problem
+ * @param {Array<object>} [holderTypes]   Holder types to take a holder type's name from; the id is shown otherwise
+ * @returns {string}
+ */
+export function localizeCurrencySetupProblem(problem, holderTypes = []) {
+	const prefix = "ITEM-PILES.Applications.CurrenciesEditor";
+	const currencyName = (currency) => game.i18n.localize(currency?.name ?? "");
+	const holderName = (id) => holderTypes.find(type => type?.id === id)?.name || id;
+	if (problem.type === "unknownStoreHolder") {
+		return game.i18n.format(`${prefix}.ErrorStoreHolderMissing`, {
+			currency: currencyName(problem.currency), holder: problem.holder
+		});
+	}
+	if (problem.type === "repeatedKey") {
+		return game.i18n.format(`${prefix}.ErrorKeyRepeated`, {
+			currency: currencyName(problem.currency), other: currencyName(problem.other), key: problem.key
+		});
+	}
+	const key = { path: "ErrorStorePath", actorPath: "ErrorDataPath", key: "ErrorCurrencyKey" }[problem.code] ?? "ErrorStoresInvalid";
+	return game.i18n.format(`${prefix}.${key}`, {
+		currency: currencyName(problem.currency), holder: holderName(problem.holder)
+	});
 }
 
 // Number filter values are compared as text, which doesPropertyMatch converts back to numbers.
