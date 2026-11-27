@@ -881,6 +881,7 @@ export function getHolderAmounts(item, holderType, target = item?.parent ?? fals
 export function createHolderItem(holderType, amounts = {}, target = false) {
 	const itemData = foundry.utils.deepClone(holderType.createItem ?? {});
 	delete itemData._id;
+	Utilities.setItemQuantity(itemData, 1, true);
 	for (const [path, amount] of Object.entries(amounts)) {
 		const entry = getHolderCurrencyEntry(holderType, path, target);
 		if (entry) foundry.utils.setProperty(itemData, entry.path, amount);

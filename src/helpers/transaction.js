@@ -245,6 +245,11 @@ export default class Transaction {
 		this.ownCurrencyDeltas.set(path, Helpers.roundToDecimals(delta, PileUtilities.getCurrencyDecimals()));
 	}
 
+	getCurrencyName(path) {
+		const currency = PileUtilities.getCurrencyList(this.document).find(entry => PileUtilities.getCurrencyKey(entry) === path);
+		return currency ? game.i18n.localize(currency.name) : path;
+	}
+
 	getCurrencySourceAccess(source) {
 		if (source.kind === "attribute") {
 			const record = this.getAttributeValueRecord(source.path);
@@ -280,7 +285,7 @@ export default class Transaction {
 	}
 
 	// Stores are spent in list order (getCurrencySources). A currency without an actor store is never read from or
-	// written to the document itself, and a shortfall of such a currency throws before anything is written.
+	// written to the document itself, and a shortfall throws before anything is written.
 	async appendCurrencyChanges(entries, {
 		set = false, remove = false, onlyDelta = false, keepIfZero = false, excludeHolders = []
 	} = {}) {
@@ -305,7 +310,11 @@ export default class Transaction {
 		}
 		const sources = PileUtilities.getCurrencySources(this.document, entry, { excludeHolders });
 		const access = sources.map(source => this.getCurrencySourceAccess(source));
-		PileUtilities.takeFromSources(access, Math.abs(entry.quantity));
+		const shortfall = PileUtilities.takeFromSources(access, Math.abs(entry.quantity));
+		if (shortfall > 0) {
+			const name = game.i18n.localize(entry.name ?? entry.data?.item?.name ?? "");
+			throw Helpers.custom_error(`Transaction | ${this.document.name} does not have enough ${name} to pay ${Math.abs(entry.quantity)}`);
+		}
 	}
 
 	appendAttributeCurrencyChange(entry, { set, remove, onlyDelta, excludeHolders }) {
@@ -339,7 +348,7 @@ export default class Transaction {
 				applyValueChange(this.getAttributeValueRecord(path), quantity, { remove: isRemoval, onlyDelta: true });
 			}
 		} else if (isRemoval) {
-			this.removeAttributeCurrency(entry, path, quantity, { holderOnly, excludeHolders });
+			this.removeAttributeCurrency(entry, path, quantity, { excludeHolders });
 		} else {
 			this.receiveAttributeCurrency(path, quantity, { excludeHolders });
 		}
@@ -353,26 +362,24 @@ export default class Transaction {
 		return heldAmounts.concat(pendingAmounts).reduce((total, amount) => total + amount, 0);
 	}
 
-	removeAttributeCurrency(entry, path, quantity, { holderOnly, excludeHolders }) {
+	// A shortfall throws before anything is written, so the whole operation is refused.
+	removeAttributeCurrency(entry, path, quantity, { excludeHolders }) {
 		this.addCurrencyDelta(path, -quantity);
 		const sources = PileUtilities.getCurrencySources(this.document, entry, { excludeHolders });
 		const access = sources.map(source => this.getCurrencySourceAccess(source));
 		const shortfall = PileUtilities.takeFromSources(access, quantity);
 		if (shortfall <= 0) return;
-		if (holderOnly) {
-			const message = `${this.document.name} does not hold enough "${path}" to remove ${quantity}`;
-			throw Helpers.custom_error(`Transaction | ${message}`);
-		}
-		applyValueChange(this.getAttributeValueRecord(path), shortfall, { remove: true });
-		this.addOwnCurrencyDelta(path, -shortfall);
+		const message = `${this.document.name} does not have enough ${this.getCurrencyName(path)} to pay ${quantity}`;
+		throw Helpers.custom_error(`Transaction | ${message}`);
 	}
 
 	receiveAttributeCurrency(path, quantity, { excludeHolders }) {
 		this.addCurrencyDelta(path, quantity);
 		const receiver = PileUtilities.getCurrencyReceiver(this.document, path, { excludeHolders, allowCreate: this.allowCreate });
 		if (!receiver) {
-			const message = `${this.document.name} has no currency holder that can receive "${path}"`;
-			throw Helpers.custom_error(`Transaction | ${message}`);
+			throw Helpers.custom_error(game.i18n.format("ITEM-PILES.Errors.NothingToHold", {
+				actor: this.document.name, currency: this.getCurrencyName(path)
+			}));
 		}
 		// An infinite-currency merchant stores no money: the amount is only recorded in currencyDeltas (above).
 		if (receiver.kind === "none") return;
@@ -445,7 +452,7 @@ export default class Transaction {
 	prepare() {
 		if (this.payload) return this.payload;
 		const { documentChanges, attributeDeltas } = this.prepareDocumentChanges();
-		const { itemsToCreate, itemsToUpdate, itemsToDelete, itemDeltas, holderCreations } = this.prepareItemChanges();
+		const { itemsToCreate, itemsToUpdate, itemsToDelete, itemDeltas } = this.prepareItemChanges();
 		this.payload = {
 			documentChanges,
 			itemsToCreate,
@@ -455,7 +462,6 @@ export default class Transaction {
 			itemDeltas,
 			currencyDeltas: Object.fromEntries(Array.from(this.currencyDeltas).filter(([_, quantity]) => quantity))
 		};
-		this.holderCreations = holderCreations;
 		return this.payload;
 	}
 
@@ -484,14 +490,12 @@ export default class Transaction {
 		const fieldUpdates = [];
 		const itemDeltas = [];
 		let itemsToCreate = [];
-		const holderCreations = new Set();
 
 		for (const change of this.items.values()) {
 
 			if (change.isNew) {
 				const itemData = this.getCreationData(change);
 				if (!itemData) continue;
-				if (change.holderType) holderCreations.add(itemData);
 				itemsToCreate.push(itemData);
 				continue;
 			}
@@ -526,7 +530,7 @@ export default class Transaction {
 		itemsToCreate = Utilities.ensureValidIds(this.document, itemsToCreate);
 		itemsToCreate = PileUtilities.assignVaultPositions(this.document, itemsToCreate);
 
-		return { itemsToCreate, itemsToUpdate, itemsToDelete, itemDeltas, holderCreations };
+		return { itemsToCreate, itemsToUpdate, itemsToDelete, itemDeltas };
 	}
 
 	getCreationData(change) {
@@ -570,11 +574,8 @@ export default class Transaction {
 			? await PrivateAPI._commitDocumentChanges(documentUuid, changes)
 			: await ItemPileSocket.executeAsGM(ItemPileSocket.HANDLERS.COMMIT_DOCUMENT_CHANGES, documentUuid, changes);
 
-		const holderIds = new Set(Array.from(this.holderCreations).map(itemData => itemData._id));
-
 		const changedItemDeltas = payload.itemDeltas.map(delta => ({ ...delta, item: foundry.utils.deepClone(delta.item) }));
 		const createdItemDeltas = itemsCreated
-			.filter(item => !holderIds.has(item._id))
 			.map(item => {
 				const quantity = PileUtilities.canItemStack(item, this.document) ? Utilities.getItemQuantity(item) : 1;
 				return { item, quantity };

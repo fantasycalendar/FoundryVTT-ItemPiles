@@ -385,7 +385,8 @@ An attribute currency's `stores` list where its amounts are kept, in spending or
 
 **Spending.** Stores are spent in list order, and a holder store's holders in sheet order. On merchants only personal holders count.
 
-**Receiving.** Income goes to the first store; when that store can't take it, the other stores are tried in list order. An actor store always takes it. A holder store takes it on its first holder, in sheet order, or on a new holder made from the holder type's `createItem` when the actor has none.
+<a id="receiving"></a>
+**Receiving.** Income goes to the first store; when that store can't take it, the other stores are tried in list order. An actor store always takes it. A holder store takes it on its first holder, in sheet order; with none, on a new holder made from the holder type's `createItem` when the requesting user is a GM. When no store can take it, the action is refused with "{actor} has nothing to hold {currency}." before anything changes. Spending more than the actor has is refused the same way. A holder created to receive money has quantity 1 and is reported as a created item. A merchant with infinite currencies stores no money: income in a currency without an actor store is recorded in the currency changes and goes nowhere.
 
 **Loose money.** A currency without an actor store never lies loose in piles, vaults or on the canvas, and the actor's own data is never read or written for it.
 
