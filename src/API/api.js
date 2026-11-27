@@ -2822,9 +2822,22 @@ class API {
 		return PileUtilities.fitItemsIntoVault(items, vaultActor);
 	}
 
-	static async registerItemPileType(type, label, flags = []) {
+	/**
+	 * Registers a custom item pile type
+	 *
+	 * @param {string} type
+	 * @param {string} label
+	 * @param {Array|object} [flags]           The settings shown for this pile type in the item pile config
+	 * @param {object} [options]
+	 * @param {string} [options.kind]          "physical" (default) or "merchant": how money behaves on piles of this type
+	 */
+	static async registerItemPileType(type, label, flags = [], { kind = CONSTANTS.ACTOR_KINDS.PHYSICAL } = {}) {
+		if (![CONSTANTS.ACTOR_KINDS.PHYSICAL, CONSTANTS.ACTOR_KINDS.MERCHANT].includes(kind)) {
+			throw Helpers.custom_error(`registerItemPileType | options.kind must be "physical" or "merchant"`);
+		}
 		game.i18n.translations['ITEM-PILES'].Types[type] = "Custom: " + label;
 		CONSTANTS.CUSTOM_PILE_TYPES[type] = flags;
+		CONSTANTS.CUSTOM_PILE_KINDS[type] = kind;
 	}
 
 	static isItemInvalid(item) {

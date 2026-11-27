@@ -212,6 +212,23 @@ export function isItemPileBanker(target, data = false) {
 	return pileData?.enabled && pileData?.type === CONSTANTS.PILE_TYPES.BANKER;
 }
 
+/**
+ * The kind of actor that decides how money moves (CONSTANTS.ACTOR_KINDS): "character" for any actor that is not an
+ * item pile, "merchant" for merchants and custom pile types registered as merchant-like, and "physical" for every
+ * other item pile. A character made into an item pile follows its pile type.
+ */
+export function getActorKind(target) {
+	const actor = Utilities.getActor(target);
+	if (!actor) return CONSTANTS.ACTOR_KINDS.CHARACTER;
+	const pileData = getActorFlagData(actor);
+	if (!pileData?.enabled) return CONSTANTS.ACTOR_KINDS.CHARACTER;
+	if (pileData.type === CONSTANTS.PILE_TYPES.MERCHANT
+		|| CONSTANTS.CUSTOM_PILE_KINDS[pileData.type] === CONSTANTS.ACTOR_KINDS.MERCHANT) {
+		return CONSTANTS.ACTOR_KINDS.MERCHANT;
+	}
+	return CONSTANTS.ACTOR_KINDS.PHYSICAL;
+}
+
 export function isItemPileClosed(target, data = false) {
 	const targetActor = Utilities.getActor(target);
 	const pileData = getActorFlagData(targetActor, { data });

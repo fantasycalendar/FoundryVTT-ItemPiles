@@ -93,6 +93,7 @@
   * [rollItemTable](#rollItemTable)
   * [getPricesForItem](#getPricesForItem)
   * [tradeItems](#tradeItems)
+  * [registerItemPileType](#registerItemPileType)
 
 ## System settings methods
 
@@ -1484,6 +1485,21 @@ Trades multiple items between one actor to another, and currencies and/or change
 | buyer           | `Actor/Token/TokenDocument`                                                  |         | The actor that is buying the item                                                                                                                                                                                                                                                                                             |
 | items           | `Array<Object<{item: Item/string, quantity: number, paymentIndex: number}>>` |         | An array of objects containing the item or the id of the                                                                                              item to be sold, the quantity to be sold, and the payment                                                                                              index to be used |
 | [interactionId] | `string/boolean`                                                             | `false` | The ID of this interaction                                                                                                                                                                                                                                                                                                    |
+
+---
+
+### registerItemPileType
+
+`game.itempiles.API.registerItemPileType(type, label, flags, options)` ⇒ `Promise`
+
+Registers a custom item pile type, which GMs can then pick in the item pile config.
+
+| Param          | Type                  | Default      | Description                                                                                                                                  |
+|----------------|-----------------------|--------------|----------------------------------------------------------------------------------------------------------------------------------------------|
+| type           | `string`              |              | The pile type's key                                                                                                                          |
+| label          | `string`              |              | The name shown for it                                                                                                                        |
+| flags          | `Array/object`        | `[]`         | The settings shown for this pile type in the item pile config                                                                                |
+| options.kind   | `string`              | `"physical"` | `"merchant"` for merchant-like piles, whose money is their own value and personal holders; `"physical"` for piles that hold money like loot piles |
 
 
 
