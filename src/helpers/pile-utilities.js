@@ -761,8 +761,13 @@ export function getMoneyHeldByItem(item, actor = item?.parent) {
 	const add = (currency, quantity) => {
 		if (quantity > 0) totals.set(currency, (totals.get(currency) ?? 0) + quantity);
 	};
+	const visited = new Set();
 	const visit = (holderItem) => {
 		const id = holderItem.id ?? holderItem._id;
+		if (id) {
+			if (visited.has(id)) return;
+			visited.add(id);
+		}
 		const holderType = holderTypes.find(type => type.matches({ item: holderItem }));
 		if (holderType) {
 			for (const currency of currencies) {
