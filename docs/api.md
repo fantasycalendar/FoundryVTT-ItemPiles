@@ -1008,7 +1008,7 @@ Adds attributes on an actor. Currency keys are added or removed as money, holder
 
 `game.itempiles.API.removeAttributes(target, attributes, options)` ⇒ `Promise<object>`
 
-Subtracts attributes on the target. Currency paths are added or removed as money, holders included: an increase is received like any income, a decrease is spent in spending order.
+Subtracts attributes on the target. Currency keys are added or removed as money, holders included: an increase is received like any income, a decrease is spent in spending order. Removing more of a currency than the actor has, holders included, throws an error and changes nothing.
 
 **Returns
 **: `Promise<object>` - An array containing a key value pair of the attribute path and the quantity of that attribute that was removed

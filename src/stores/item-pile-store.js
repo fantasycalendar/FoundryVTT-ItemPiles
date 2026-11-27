@@ -686,11 +686,11 @@ export default class ItemPileStore {
 			if (!foundry.utils.isEmpty(currencies.attributes)) {
 				await game.itempiles.API.setAttributes(source, currencies.attributes, { interactionId: this.interactionId })
 			}
-			if (currencies.items.length) {
-				const itemsToAdd = currencies.items.filter(currency => currency.quantity > 0);
-				const itemsToRemove = currencies.items.filter(currency => currency.quantity < 0);
-				await game.itempiles.API.addItems(source, itemsToAdd, { interactionId: this.interactionId })
-				await game.itempiles.API.removeItems(source, itemsToRemove, { interactionId: this.interactionId })
+			const itemAmounts = currencies.items
+				.map(currency => `${currency.quantity}${currency.abbreviation.replace("{#}", "").trim()}`)
+				.join(" ");
+			if (itemAmounts) {
+				await game.itempiles.API.updateCurrencies(source, itemAmounts, { interactionId: this.interactionId })
 			}
 
 		} else {
