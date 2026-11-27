@@ -2536,13 +2536,20 @@ export default class PrivateAPI {
 		const buyerInfiniteCurrencies = buyerIsMerchant && buyerFlagData.infiniteCurrencies;
 		const buyerInfiniteQuantity = buyerIsMerchant && buyerFlagData.infiniteQuantity;
 		const buyerHidesNewItems = buyerIsMerchant && buyerFlagData.hideNewItems;
+		const currencyLists = [
+			PileUtilities.getActorCurrencies(buyingActor, { getAll: true }),
+			PileUtilities.getActorCurrencies(sellingActor, { getAll: true })
+		];
 
 		for (const price of itemPrices.finalPrices) {
 			if (!price.quantity) {
 				continue;
 			}
 			const onlyDelta = (buyerInfiniteCurrencies && price.isCurrency) || (buyerInfiniteQuantity && !price.isCurrency);
-			if (price.type === "attribute") {
+			const priceItem = price.data?.item ?? price.item;
+			const isItemCurrency = price.type === "item" && (price.isCurrency || (!!priceItem
+				&& currencyLists.some(actorCurrencies => PileUtilities.isItemCurrency(priceItem, { actorCurrencies }))));
+			if (price.type === "attribute" || isItemCurrency) {
 				await buyerTransaction.appendCurrencyChanges([price], { remove: true, onlyDelta });
 			} else {
 				await buyerTransaction.appendItemChanges([{
