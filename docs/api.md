@@ -1101,7 +1101,7 @@ Transfers all items and attributes between the source and the target.
 
 `game.itempiles.API.updateCurrencies(target, currencies, options)` ⇒ `Promise<object>`
 
-Updates currencies to the target. It differs from the add and remove operations in that it "sets" the currency of the target with the passed value. This is useful in cases where you want to pre-fill something with a specific amount of currency. Setting a currency applies the difference from the actor's total, holders included: an increase is received like any income, a decrease is spent in spending order.
+Updates currencies to the target. It differs from the add and remove operations in that it "sets" the currency of the target with the passed value. This is useful in cases where you want to pre-fill something with a specific amount of currency. Setting a currency applies the difference from the actor's total, holders included: an increase is received like any income, a decrease is spent in spending order. The currency string is read against the target's currency list, which is the world's list unless the target has its own currencies.
 
 **Returns**: `Promise<object>` - An object containing the items and attributes added to the target, and `currencyDeltas`, the change to each attribute currency by key, including currency on currency holders
 
@@ -1135,7 +1135,7 @@ game.itempiles.API.updateCurrencies(actor, "1d4gp 1d3sp")
 
 `game.itempiles.API.addCurrencies(target, currencies, options)` ⇒ `Promise<object>`
 
-Adds currencies to the target
+Adds currencies to the target. The currency string is read against the target's currency list, which is the world's list unless the target has its own currencies.
 
 **Returns**: `Promise<object>` - An object containing the items and attributes added to the target, and `currencyDeltas`, the change to each attribute currency by key, including currency on currency holders
 
@@ -1169,7 +1169,7 @@ game.itempiles.API.addCurrencies(tokenOrActor, "1d4gp");
 
 `game.itempiles.API.removeCurrencies(target, currencies, options)` ⇒ `Promise<object>`
 
-Removes currencies from the target
+Removes currencies from the target. The currency string is read against the target's currency list, which is the world's list unless the target has its own currencies.
 
 **Returns**: `Promise<array>` - An object containing the items and attributes removed from the target, and `currencyDeltas`, the change to each attribute currency by key, including currency on currency holders
 
@@ -1204,7 +1204,7 @@ game.itempiles.API.removeCurrencies(tokenOrActor, "1d4gp");
 
 `game.itempiles.API.transferCurrencies(source, target, items, options)` ⇒ `Promise<object>`
 
-Transfers currencies between the source and the target.
+Transfers currencies between the source and the target. The currency string is read against the source's currency list, which is the world's list unless the source has its own currencies.
 
 **Returns**: `Promise<object>` - An object containing the items and attributes transferred to the target, and `currencyDeltas`, the change to each attribute currency by key, including currency on currency holders
 

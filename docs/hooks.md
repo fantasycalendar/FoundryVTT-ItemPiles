@@ -1027,7 +1027,7 @@ Called after all attributes' values was transferred from the source to the targe
 
 ### item-piles-preUpdateCurrencies
 
-Called before currencies are updated to an actor. Not called in the case of a transfer.
+Called before currencies are updated to an actor. Not called in the case of a transfer. Also called when a GM saves coin item currencies in Edit Currencies, as is the item pile's macro with the `updateCurrencies` action.
 
 | Param                  | Type                                  | Description                                                                                                                |
 |------------------------|---------------------------------------|----------------------------------------------------------------------------------------------------------------------------|
@@ -1043,7 +1043,7 @@ If the hook returns `false`, the action is interrupted.
 
 ### item-piles-updateCurrencies
 
-Called after currencies were updated to the target. Not called in the case of a transfer.
+Called after currencies were updated to the target. Not called in the case of a transfer. Also called when a GM saves coin item currencies in Edit Currencies, as is the item pile's macro with the `updateCurrencies` action.
 
 | Param           | Type                                  | Description                                                                                                                                                                    |
 |-----------------|---------------------------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|

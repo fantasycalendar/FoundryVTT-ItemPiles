@@ -426,7 +426,7 @@ export default class PrivateAPI {
 
 		const transaction = new Transaction(targetActor, { allowCreate: isGMUser(userId) });
 
-		const currenciesToUpdate = PileUtilities.getPriceFromString(currencies).currencies
+		const currenciesToUpdate = PileUtilities.getPriceFromString(currencies, PileUtilities.getCurrencyList(targetActor)).currencies
 			.filter(currency => Helpers.isRealNumber(currency.quantity) && currency.quantity >= 0);
 
 		await transaction.appendCurrencyChanges(currenciesToUpdate, { set: true });
@@ -468,7 +468,7 @@ export default class PrivateAPI {
 
 		const transaction = new Transaction(targetActor, { allowCreate: isGMUser(userId) });
 
-		const currenciesToAdd = PileUtilities.getPriceFromString(currencies).currencies
+		const currenciesToAdd = PileUtilities.getPriceFromString(currencies, PileUtilities.getCurrencyList(targetActor)).currencies
 			.filter(currency => Helpers.isRealNumber(currency.quantity) && currency.quantity > 0);
 
 		await transaction.appendCurrencyChanges(currenciesToAdd);
@@ -510,7 +510,7 @@ export default class PrivateAPI {
 
 		const transaction = new Transaction(targetActor, { allowCreate: isGMUser(userId) });
 
-		const priceData = PileUtilities.getPriceFromString(currencies)
+		const priceData = PileUtilities.getPriceFromString(currencies, PileUtilities.getCurrencyList(targetActor))
 		const secondaryPrices = priceData.currencies.filter(currency => currency.secondary && currency.quantity);
 		const overallCost = priceData.overallCost;
 
@@ -564,7 +564,7 @@ export default class PrivateAPI {
 		const sourceActor = Utilities.getActor(sourceUuid);
 		const targetActor = Utilities.getActor(targetUuid);
 
-		const priceData = PileUtilities.getPriceFromString(currencies);
+		const priceData = PileUtilities.getPriceFromString(currencies, PileUtilities.getCurrencyList(sourceActor));
 
 		let payments = priceData.currencies.filter(currency => currency.quantity > 0);
 		let change = [];

@@ -2182,7 +2182,7 @@ class API {
 			throw Helpers.custom_error(`updateCurrency | currencies must be of type string`)
 		}
 
-		const currenciesToUpdate = PileUtilities.getPriceFromString(currencies).currencies
+		const currenciesToUpdate = PileUtilities.getPriceFromString(currencies, PileUtilities.getCurrencyList(targetActor)).currencies
 			.filter(currency => Helpers.isRealNumber(currency.quantity) && currency.quantity >= 0);
 
 		if (!currenciesToUpdate.length) {
@@ -2213,7 +2213,7 @@ class API {
 			throw Helpers.custom_error(`addCurrency | currencies must be of type string`)
 		}
 
-		const currenciesToAdd = PileUtilities.getPriceFromString(currencies).currencies
+		const currenciesToAdd = PileUtilities.getPriceFromString(currencies, PileUtilities.getCurrencyList(targetActor)).currencies
 			.filter(currency => Helpers.isRealNumber(currency.quantity) && currency.quantity > 0);
 
 		if (!currenciesToAdd.length) {
@@ -2244,7 +2244,7 @@ class API {
 		let overallCost;
 		let secondaryPrices = false;
 		if (typeof currencies === "string") {
-			const priceData = PileUtilities.getPriceFromString(currencies)
+			const priceData = PileUtilities.getPriceFromString(currencies, PileUtilities.getCurrencyList(targetActor))
 			const currenciesToRemove = priceData.currencies.filter(currency => Helpers.isRealNumber(currency.quantity) && currency.quantity > 0);
 			if (!currenciesToRemove.length) {
 				throw Helpers.custom_error(`removeCurrencies | Could not determine currencies to remove with string "${currencies}"`);
@@ -2298,7 +2298,7 @@ class API {
 		let overallCost;
 		let secondaryPrices = false;
 		if (typeof currencies === "string") {
-			const priceData = PileUtilities.getPriceFromString(currencies)
+			const priceData = PileUtilities.getPriceFromString(currencies, PileUtilities.getCurrencyList(sourceActor))
 			const currenciesToRemove = priceData.currencies.filter(currency => Helpers.isRealNumber(currency.quantity) && currency.quantity > 0);
 			if (!currenciesToRemove.length) {
 				throw Helpers.custom_error(`transferCurrencies | Could not determine currencies to remove with string "${currencies}"`);

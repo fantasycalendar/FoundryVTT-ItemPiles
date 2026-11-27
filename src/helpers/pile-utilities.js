@@ -1287,7 +1287,7 @@ export function getStringFromCurrencyAmounts(target, { attributes = {}, items = 
 
 export function canAffordExactCurrencies(target, currencies) {
 	const heldCurrencies = getActorCurrencies(target, { getAll: true, includeHolders: true });
-	return getPriceFromString(currencies).currencies
+	return getPriceFromString(currencies, getCurrencyList(target)).currencies
 		.filter(currency => currency.quantity > 0)
 		.every(currency => {
 			const held = heldCurrencies.find(heldCurrency => {
