@@ -558,6 +558,8 @@ export function ensureValidIds(actor, itemsToCreate) {
 
 	let itemsInContainers = sortedItems.reduce((acc, item) => {
 		const handler = getItemTypeHandler(CONSTANTS.ITEM_TYPE_METHODS.IS_CONTAINED);
+		// Items without an id get their new id as their key, so each one keeps its own entry.
+		const key = item._id ?? newIds.get(item);
 
 		if (handler && handler({ item })) {
 
@@ -570,14 +572,14 @@ export function ensureValidIds(actor, itemsToCreate) {
 				foundry.utils.setProperty(item, path, getNewContainerId(containerId));
 			} else {
 				foundry.utils.setProperty(item, path, newIdsByOldId.has(containerId) ? getNewContainerId(containerId) : "");
-				acc[item._id] = {
+				acc[key] = {
 					item,
 					items: []
 				}
 			}
 
 		} else {
-			acc[item._id] = {
+			acc[key] = {
 				item,
 				items: []
 			}
