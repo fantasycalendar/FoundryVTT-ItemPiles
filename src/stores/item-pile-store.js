@@ -592,19 +592,38 @@ export default class ItemPileStore {
 			}
 		}
 
-		const attributes = get(this.attributes);
-		for (let attribute of attributes) {
-			attributesToUpdate[attribute.path] = get(attribute.quantity);
+		// Only edited rows are saved, each onto the document it shows: the pile, or the container whose currency it is.
+		// Exclusive currencies only exist on holders, so the pile's own value at their path is never written.
+		const pileQuantities = {};
+		const containerUpdates = new Map();
+		const exclusivePaths = PileUtilities.getExclusiveCurrencyPaths();
+		for (const attribute of get(this.attributes)) {
+			const quantity = get(attribute.quantity);
+			const document = attribute.parent;
+			if (document === this.actor) pileQuantities[attribute.path] = quantity;
+			if (Utilities.sanitizeNumber(foundry.utils.getProperty(document, attribute.path) ?? 0) === quantity) continue;
+			if (document !== this.actor) {
+				const update = containerUpdates.get(document.id) ?? { _id: document.id };
+				update[attribute.path] = quantity;
+				containerUpdates.set(document.id, update);
+			} else if (!exclusivePaths.has(attribute.path)) {
+				attributesToUpdate[attribute.path] = quantity;
+			}
 		}
 
 		const pileSharingData = SharingUtilities.getItemPileSharingData(this.actor);
 
-		await this.actor.update(attributesToUpdate);
+		if (!foundry.utils.isEmpty(attributesToUpdate)) {
+			await this.actor.update(attributesToUpdate);
+		}
+		if (containerUpdates.size) {
+			await this.actor.updateEmbeddedDocuments("Item", Array.from(containerUpdates.values()));
+		}
 		if (pileSharingData?.currencies) {
 			pileSharingData.currencies = pileSharingData.currencies.map(currency => {
-				if (attributesToUpdate[currency.path] !== undefined) {
+				if (pileQuantities[currency.path] !== undefined) {
 					currency.actors = currency.actors.map(actor => {
-						actor.quantity = Math.max(0, Math.min(actor.quantity, attributesToUpdate[currency.path]));
+						actor.quantity = Math.max(0, Math.min(actor.quantity, pileQuantities[currency.path]));
 						return actor;
 					})
 				}
