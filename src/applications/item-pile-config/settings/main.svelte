@@ -64,7 +64,8 @@
 			pileData.overrideCurrencies,
 			{
 				id: `currencies-item-pile-config-${pileActor.id}`,
-				title: game.i18n.format("ITEM-PILES.Applications.CurrenciesEditor.TitleActor", { actor_name: pileActor.name })
+				title: game.i18n.format("ITEM-PILES.Applications.CurrenciesEditor.TitleActor", { actor_name: pileActor.name }),
+				override: true,
 			},
 		).then((result) => {
 			pileData.overrideCurrencies = result;
@@ -77,7 +78,8 @@
 			pileData.overrideSecondaryCurrencies,
 			{
 				id: `secondary-currencies-item-pile-config-${pileActor.id}`,
-				title: game.i18n.format("ITEM-PILES.Applications.SecondaryCurrenciesEditor.TitleActor", { actor_name: pileActor.name })
+				title: game.i18n.format("ITEM-PILES.Applications.SecondaryCurrenciesEditor.TitleActor", { actor_name: pileActor.name }),
+				override: true,
 			},
 		).then((result) => {
 			pileData.overrideSecondaryCurrencies = result;

@@ -577,6 +577,65 @@ export function getCurrencyStoresProblem(currency) {
 	return null;
 }
 
+/**
+ * Problems between the currency lists and the holder types. The editors, addSystemIntegration, setCurrencyHolders,
+ * setCurrencies and setSecondaryCurrencies refuse to save while there are any. Reading stored data never checks them:
+ * a store naming a missing holder type reads as 0.
+ * - `{ type: "invalidStores", currency, code, error, holder? }`: a currency's stores or key are invalid
+ *   (getCurrencyStoresProblem)
+ * - `{ type: "unknownStoreHolder", currency, holder }`: a holder store names a holder type that isn't in the list
+ * - `{ type: "repeatedKey", currency, other, key }`: two attribute currencies have the same key (getCurrencyKey)
+ *
+ * @param {object} data
+ * @param {Array<object>} [data.currencies]
+ * @param {Array<object>} [data.secondaryCurrencies]
+ * @param {Array<object>} [data.holderTypes]
+ */
+export function getCurrencySetupProblems({
+	currencies = [], secondaryCurrencies = [], holderTypes = []
+} = {}) {
+	const allCurrencies = [currencies, secondaryCurrencies].filter(Array.isArray).flat().filter(Boolean);
+	const types = Array.isArray(holderTypes) ? holderTypes.filter(Boolean) : [];
+	const holderIds = new Set(types.map(holderType => holderType.id));
+	const problems = [];
+	const keys = new Map();
+	for (const currency of allCurrencies) {
+		const storesProblem = getCurrencyStoresProblem(currency);
+		if (storesProblem) {
+			problems.push({ type: "invalidStores", currency, ...storesProblem });
+			continue;
+		}
+		if ((currency.type ?? "attribute") !== "attribute") continue;
+		const key = getCurrencyKey(currency);
+		if (key && keys.has(key)) {
+			problems.push({ type: "repeatedKey", currency, other: keys.get(key), key });
+		} else if (key) {
+			keys.set(key, currency);
+		}
+		for (const store of getCurrencyStoreList(currency)) {
+			if (store.on === "holder" && !holderIds.has(store.holder)) {
+				problems.push({ type: "unknownStoreHolder", currency, holder: store.holder });
+			}
+		}
+	}
+	return problems;
+}
+
+function describeProblemCurrency(currency) {
+	return `"${game.i18n.localize(currency?.name ?? "")}" (${getCurrencyKey(currency) ?? currency?.data?.uuid ?? "item"})`;
+}
+
+export function describeCurrencySetupProblem(problem) {
+	switch (problem.type) {
+		case "invalidStores":
+			return `the currency ${describeProblemCurrency(problem.currency)} has invalid stores: ${problem.error}`;
+		case "unknownStoreHolder":
+			return `the currency ${describeProblemCurrency(problem.currency)} is kept on "${problem.holder}", but CURRENCY_HOLDERS has no entry with that id`;
+		default:
+			return `the currencies ${describeProblemCurrency(problem.other)} and ${describeProblemCurrency(problem.currency)} both have the key "${problem.key}"; each attribute currency needs its own key (data.key, or data.path with an actor store)`;
+	}
+}
+
 // Number filter values are compared as text, which doesPropertyMatch converts back to numbers.
 function getHolderFilter(holderType) {
 	const filters = cleanItemFilters(holderType.filter.map(entry => ({

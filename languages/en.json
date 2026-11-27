@@ -458,7 +458,13 @@
         "AddStore": "Add where it's kept",
         "MoveEarlier": "Move earlier",
         "MoveLater": "Move later",
-        "RemoveStore": "Remove"
+        "RemoveStore": "Remove",
+        "ErrorStoreHolderMissing": "\"Currency Holders\" has no \"{holder}\" for {currency}. Remove it from \"Kept on\".",
+        "ErrorStorePath": "{currency} needs an item path on {holder}.",
+        "ErrorDataPath": "{currency} needs a data path.",
+        "ErrorCurrencyKey": "{currency} needs a key.",
+        "ErrorKeyRepeated": "{currency} and {other} both use \"{key}\". Change one of them.",
+        "ErrorStoresInvalid": "{currency} has an invalid \"Kept on\" setting."
       },
       "SecondaryCurrenciesEditor": {
         "Title": "Item Piles Secondary Currencies Editor",
@@ -556,6 +562,7 @@
         "ItemToCreateHint": "New items of this kind are copies of this one.",
         "DropItem": "Drop an item here",
         "OnlyItems": "Only items can be dropped here.",
+        "StoresCurrency": "{currency} is kept on these items.",
         "DeleteWhenSpent": "Delete the item when it's spent to zero",
         "HideInItemLists": "Hide in item lists",
         "HideInItemListsHint": "Item Piles windows don't list these items. The money on them is shown with the currencies.",
@@ -566,7 +573,8 @@
         "AddKind": "Add a kind of item",
         "NoKinds": "No currency holders yet.",
         "ErrorNoFilter": "Add at least one row under Which items.",
-        "ErrorFilterIncomplete": "Every row under Which items needs a property path and at least one value."
+        "ErrorFilterIncomplete": "Every row under Which items needs a property path and at least one value.",
+        "ErrorStoreHolderMissing": "{currency} is kept on \"{holder}\". Add a kind of item with that id here, or change Kept on in the currency settings."
       },
       "FilterEditor": {
         "Title": "Item Piles Filters Editor",

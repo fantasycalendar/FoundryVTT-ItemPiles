@@ -209,7 +209,7 @@ Sets the actor class type used for the original item pile actor in this system
 
 `game.itempiles.API.setCurrencies(inCurrencies)` ⇒ `Promise`
 
-Sets the currencies used in this system
+Sets the currencies used in this system. Attribute currencies can set `stores` and `data.key` (see [Currency stores](#currency-stores)). The list is refused if a currency's stores or key are invalid, if a store names a holder type that isn't in the Currency Holders setting, or if two attribute currencies have the same key.
 
 | Param        | Type                                                                                                         |
 |--------------|--------------------------------------------------------------------------------------------------------------|
@@ -221,7 +221,7 @@ Sets the currencies used in this system
 
 `game.itempiles.API.setSecondaryCurrencies(inCurrencies)` ⇒ `Promise`
 
-Sets the secondary currencies used in this system
+Sets the secondary currencies used in this system. Attribute currencies can set `stores` and `data.key` (see [Currency stores](#currency-stores)). The list is refused if a currency's stores or key are invalid, if a store names a holder type that isn't in the Currency Holders setting, or if two attribute currencies have the same key.
 
 | Param                 | Type                                                                     |
 |-----------------------|--------------------------------------------------------------------------|
@@ -389,6 +389,8 @@ An attribute currency's `stores` list where its amounts are kept, in spending or
 **Loose money.** A currency without an actor store never lies loose in piles, vaults or on the canvas, and the actor's own data is never read or written for it.
 
 **Item currencies.** Stacks of an item currency count wherever they are on the actor: at the top level, or stored inside other items at any depth (with the system's `IS_CONTAINED_PATH` item type handler), unless an item around them has a holder type with `ignoresCurrencyItems`. Top-level stacks are spent first, then stacks inside other items in sheet order. On item piles only stacks inside the pile's own holders count. Item currencies have no `stores`.
+
+**Checks.** Currencies and holder types are checked against each other when they are saved (in the editors, `addSystemIntegration`, `setCurrencyHolders`, `setCurrencies` and `setSecondaryCurrencies`): `stores` is a non-empty array on attribute currencies only, with at most one actor store, holder stores that name a holder type in the list with a non-empty `path`, and no holder type named twice; an actor store needs `data.path`, and a currency without one needs `data.key`; keys are unique. A holder type that a store names can't be removed while the store exists. Stored settings are not rechecked when read: a store naming a missing holder type reads as 0.
 
 Coins in D&D 5e, kept on the actor and then in containers:
 

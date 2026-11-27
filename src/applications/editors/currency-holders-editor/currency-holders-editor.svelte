@@ -4,7 +4,7 @@
 	import { ApplicationShell } from "#runtime/svelte/component/application";
 	import { getSetting } from "../../../helpers/helpers.js";
 	import * as Helpers from "../../../helpers/helpers.js";
-	import { validateCurrencyHolders } from "../../../helpers/pile-utilities.js";
+	import { getCurrencySetupProblems, validateCurrencyHolders } from "../../../helpers/pile-utilities.js";
 	import SETTINGS from "../../../constants/settings.js";
 	import PropertyPathInput from "../../components/PropertyPathInput.svelte";
 	import DropZone from "../../components/DropZone.svelte";
@@ -16,6 +16,17 @@
 
 	const L = (key, data) => localize(`ITEM-PILES.Applications.CurrencyHoldersEditor.${key}`, data);
 	const OPTIONS = ["deleteWhenEmpty", "hidden", "ignoreInItemPiles", "ignoresCurrencyItems"];
+
+	const savedCurrencies = getSetting(SETTINGS.CURRENCIES).concat(getSetting(SETTINGS.SECONDARY_CURRENCIES));
+
+	// The saved currencies kept on each holder type, by holder type id.
+	const storedOn = new Map();
+	for (const currency of savedCurrencies) {
+		for (const store of Array.isArray(currency.stores) ? currency.stores : []) {
+			if (store?.on !== "holder" || !store.holder) continue;
+			storedOn.set(store.holder, [...(storedOn.get(store.holder) ?? []), localize(currency.name)]);
+		}
+	}
 
 	function toForm(holderType) {
 		const { id, name, filter, createItem, ...rest } = holderType;
@@ -110,6 +121,15 @@
 		const result = holderTypes.map(fromForm);
 		errors = validateCurrencyHolders(result);
 		if (errors.length) return;
+		const problems = getCurrencySetupProblems({
+			currencies: getSetting(SETTINGS.CURRENCIES),
+			secondaryCurrencies: getSetting(SETTINGS.SECONDARY_CURRENCIES),
+			holderTypes: result
+		});
+		errors = problems
+			.filter(problem => problem.type === "unknownStoreHolder")
+			.map(problem => L("ErrorStoreHolderMissing", { currency: localize(problem.currency.name), holder: problem.holder }));
+		if (problems.length) return;
 		application.options.resolve(result);
 		application.close();
 	}
@@ -127,10 +147,14 @@
 			<fieldset class="item-piles-holder-type">
 				<div class="item-piles-flexrow item-piles-holder-header">
 					<input type="text" name="name" placeholder={L("Name")} bind:value={holderType.name}/>
-					<button type="button" class="item-piles-holder-remove" data-action="delete-holder"
-					        on:click={() => removeHolderType(index)}>
-						<i class="fas fa-trash"></i>
-					</button>
+					<span class="item-piles-holder-remove-wrap"
+					      data-tooltip={storedOn.has(holderType.id) ? L("StoresCurrency", { currency: storedOn.get(holderType.id).join(", ") }) : null}>
+						<button type="button" class="item-piles-holder-remove" data-action="delete-holder"
+						        disabled={storedOn.has(holderType.id)}
+						        on:click={() => removeHolderType(index)}>
+							<i class="fas fa-trash"></i>
+						</button>
+					</span>
 				</div>
 
 				<h4 data-tooltip={L("WhichItemsHint")}>{L("WhichItems")}</h4>
@@ -250,6 +274,11 @@
 
   .item-piles-holder-header {
     gap: 0.5rem;
+  }
+
+  .item-piles-holder-remove-wrap {
+    flex: 0 0 auto;
+    display: flex;
   }
 
   :global(.item-piles-holder-item) {

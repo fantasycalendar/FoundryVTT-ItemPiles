@@ -230,6 +230,14 @@ class API {
 				throw Helpers.custom_error("setCurrencies | currency.img must be of type string");
 			}
 		});
+		const problems = PileUtilities.getCurrencySetupProblems({
+			currencies: inCurrencies,
+			secondaryCurrencies: Helpers.getSetting(SETTINGS.SECONDARY_CURRENCIES),
+			holderTypes: Helpers.getSetting(SETTINGS.CURRENCY_HOLDERS)
+		});
+		if (problems.length) {
+			throw Helpers.custom_error(`setCurrencies | ${PileUtilities.describeCurrencySetupProblem(problems[0])}`);
+		}
 		return Helpers.setSetting(SETTINGS.CURRENCIES, inCurrencies);
 	}
 
@@ -263,6 +271,14 @@ class API {
 				throw Helpers.custom_error("setSecondaryCurrencies | currency.img must be of type string");
 			}
 		});
+		const problems = PileUtilities.getCurrencySetupProblems({
+			currencies: Helpers.getSetting(SETTINGS.CURRENCIES),
+			secondaryCurrencies: inSecondaryCurrencies,
+			holderTypes: Helpers.getSetting(SETTINGS.CURRENCY_HOLDERS)
+		});
+		if (problems.length) {
+			throw Helpers.custom_error(`setSecondaryCurrencies | ${PileUtilities.describeCurrencySetupProblem(problems[0])}`);
+		}
 		return Helpers.setSetting(SETTINGS.SECONDARY_CURRENCIES, inSecondaryCurrencies);
 	}
 
@@ -349,6 +365,14 @@ class API {
 		const errors = PileUtilities.validateCurrencyHolders(inHolderTypes);
 		if (errors.length) {
 			throw Helpers.custom_error(`setCurrencyHolders | ${errors[0]}`);
+		}
+		const problems = PileUtilities.getCurrencySetupProblems({
+			currencies: Helpers.getSetting(SETTINGS.CURRENCIES),
+			secondaryCurrencies: Helpers.getSetting(SETTINGS.SECONDARY_CURRENCIES),
+			holderTypes: inHolderTypes
+		});
+		if (problems.length) {
+			throw Helpers.custom_error(`setCurrencyHolders | ${PileUtilities.describeCurrencySetupProblem(problems[0])}`);
 		}
 		return Helpers.setSetting(SETTINGS.CURRENCY_HOLDERS, inHolderTypes);
 	}
@@ -693,6 +717,15 @@ class API {
 			if (holderErrors.length) {
 				throw Helpers.custom_error(`addSystemIntegration | ${holderErrors[0]}`);
 			}
+		}
+
+		const setupProblems = PileUtilities.getCurrencySetupProblems({
+			currencies: data['CURRENCIES'],
+			secondaryCurrencies: data['SECONDARY_CURRENCIES'] ?? [],
+			holderTypes: data['CURRENCY_HOLDERS'] ?? []
+		});
+		if (setupProblems.length) {
+			throw Helpers.custom_error(`addSystemIntegration | ${PileUtilities.describeCurrencySetupProblem(setupProblems[0])}`);
 		}
 
 		data['INTEGRATION'] = true;
