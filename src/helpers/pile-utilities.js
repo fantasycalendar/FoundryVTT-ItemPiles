@@ -317,15 +317,28 @@ export function getActorItems(target, { itemFilters = false, getItemCurrencies =
 	});
 }
 
+/**
+ * The actor's items that are not stored inside another of its items. Only these can be the actor's own stack of an
+ * item currency; stacks inside holders are counted through the holder. An item whose container is not on the actor
+ * counts as top-level.
+ */
+export function getTopLevelItems(actor) {
+	const items = actor ? Array.from(actor.items) : [];
+	const containedPath = Utilities.getItemTypeHandler(CONSTANTS.ITEM_TYPE_METHODS.IS_CONTAINED_PATH);
+	if (!containedPath) return items;
+	return items.filter(item => {
+		const containerId = foundry.utils.getProperty(item, containedPath);
+		return !containerId || !actor.items.has(containerId);
+	});
+}
+
 // Lots happening here, but in essence, it gets the actor's currencies, and creates an array of them
 export function getActorCurrencies(target, {
 	forActor = false, currencyList = false, getAll = false, secondary = true, includeHolders = false, excludeHolders = []
 } = {}) {
 	const actor = Utilities.getActor(target);
 	const actorUuid = Utilities.getUuid(actor);
-	const actorItems = actor
-		? Array.from(actor.items)
-		: [];
+	const actorItems = getTopLevelItems(actor);
 	const cached = cachedActorCurrencies.get(actorUuid)
 	currencyList = cached
 		? false
@@ -840,8 +853,7 @@ export function getCurrencySources(target, currency, { holders = true, excludeHo
 	if (currency.type === "item") {
 		const itemData = currency.data?.item ?? currency.item;
 		if (!itemData) return [];
-		const containedPath = Utilities.getItemTypeHandler(CONSTANTS.ITEM_TYPE_METHODS.IS_CONTAINED_PATH);
-		const topLevelItems = actor.items.filter(item => !containedPath || !foundry.utils.getProperty(item, containedPath));
+		const topLevelItems = getTopLevelItems(actor);
 		const ownStack = topLevelItems.find(item => item.id === itemData._id)
 			?? Utilities.findSimilarItem(topLevelItems, itemData);
 		const sources = ownStack ? [{ kind: "stack", item: ownStack, own: true }] : [];
