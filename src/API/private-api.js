@@ -2644,9 +2644,13 @@ export default class PrivateAPI {
 		// Posted here on the GM as part of the trade, so the card exists even if the trading client stopped waiting on
 		// a slow GM. The chat card code edits its input, so it gets its own copy.
 		if (sellerIsMerchant || buyerIsMerchant) {
-			await ChatAPI._outputMerchantTrade(sellerUuid, buyerUuid, JSON.parse(JSON.stringify(itemPrices)), userId, interactionId, {
-				sellerIsMerchant
-			});
+			try {
+				await ChatAPI._outputMerchantTrade(sellerUuid, buyerUuid, JSON.parse(JSON.stringify(itemPrices)), userId, interactionId, {
+					sellerIsMerchant
+				});
+			} catch (err) {
+				console.error(err);
+			}
 		}
 
 		await ItemPileSocket.executeForEveryone(ItemPileSocket.HANDLERS.CALL_HOOK, CONSTANTS.HOOKS.ITEM.TRADE, sellerUuid, buyerUuid, itemPrices, userId, interactionId);
