@@ -564,17 +564,25 @@ export function clearHolderTypeCache() {
 
 /**
  * The kinds of items that hold currencies, from the Currency Holders setting. A system integration's CURRENCY_HOLDERS
- * are that setting's default. Entries that fail validation are skipped.
+ * are that setting's default. Entries that fail validation, and entries whose id an earlier entry has, are skipped.
  */
 export function getHolderTypes() {
 	if (cachedHolderTypes) return cachedHolderTypes;
 	const stored = Helpers.getSetting(SETTINGS.CURRENCY_HOLDERS);
 	const holderTypes = Array.isArray(stored) ? stored : [];
+	const ids = new Set();
 	cachedHolderTypes = holderTypes
 		.filter(holderType => {
 			const errors = validateCurrencyHolders([holderType]);
-			if (errors.length) Helpers.debug(`Skipping currency holder type "${holderType?.id}": ${errors.join("; ")}`);
-			return !errors.length;
+			if (!errors.length && ids.has(holderType.id)) {
+				errors.push("its id is used by an earlier holder type");
+			}
+			if (errors.length) {
+				Helpers.debug(`Skipping currency holder type "${holderType?.id}": ${errors.join("; ")}`);
+				return false;
+			}
+			ids.add(holderType.id);
+			return true;
 		})
 		.map(holderType => {
 			reportUnknownHolderCurrencies(holderType);
