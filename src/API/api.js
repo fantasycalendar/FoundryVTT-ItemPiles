@@ -1766,6 +1766,7 @@ class API {
 		if (!targetUuid) throw Helpers.custom_error(`removeAttributes | Could not determine the UUID, please provide a valid target`);
 
 		const targetActor = Utilities.getActor(target);
+		const currencyPaths = PileUtilities.getCurrencyKeys(targetActor);
 
 		let attributesToSend = {};
 		if (Array.isArray(attributes)) {
@@ -1773,12 +1774,14 @@ class API {
 				if (typeof attribute !== "string") {
 					throw Helpers.custom_error(`removeAttributes | Each attribute in the array must be of type string`);
 				}
-				attributesToSend[attribute] = Number(foundry.utils.getProperty(targetActor, attribute));
+				attributesToSend[attribute] = currencyPaths.has(attribute)
+					? PileUtilities.getAttributeCurrencyQuantity(targetActor, attribute)
+					: Number(foundry.utils.getProperty(targetActor, attribute));
 			});
 		} else {
 			Object.entries(attributes).forEach(entry => {
 				const [attribute, quantity] = entry;
-				if (!foundry.utils.hasProperty(targetActor, attribute)) {
+				if (!currencyPaths.has(attribute) && !foundry.utils.hasProperty(targetActor, attribute)) {
 					throw Helpers.custom_error(`removeAttributes | Could not find attribute ${attribute} on target's actor with UUID "${targetUuid}"`);
 				}
 				if (!Helpers.isRealNumber(quantity) || quantity <= 0) {

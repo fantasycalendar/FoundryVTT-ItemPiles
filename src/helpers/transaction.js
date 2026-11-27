@@ -220,6 +220,26 @@ export default class Transaction {
 		}
 	}
 
+	// The attribute currencies of the document's actor move as money, by key (getCurrencySources and
+	// getCurrencyReceiver); every other path is a plain value on the document.
+	async appendAttributeChanges(attributes, { set = false, remove = false, onlyDelta = false } = {}) {
+		this.payload = null;
+		const currencyKeys = this.document instanceof Item
+			? new Set()
+			: PileUtilities.getCurrencyKeys(this.document);
+		const currencies = [];
+		const others = [];
+		for (const { path, quantity } of cleanAttributes(attributes)) {
+			if (currencyKeys.has(path)) {
+				currencies.push({ type: "attribute", data: { path }, quantity });
+			} else {
+				others.push({ path, quantity });
+			}
+		}
+		await this.appendCurrencyChanges(currencies, { set, remove, onlyDelta });
+		await this.appendDocumentChanges(others, { set, remove, onlyDelta });
+	}
+
 	async appendEmbeddedChanges(item, attributes, { set = false, remove = false, onlyDelta = false } = {}) {
 		this.payload = null;
 		const change = this.getItemChange(item);
@@ -301,19 +321,36 @@ export default class Transaction {
 	}
 
 	async appendItemCurrencyChange(entry, { set, remove, onlyDelta, keepIfZero, excludeHolders }) {
-		if (!remove || set || onlyDelta) {
-			const itemData = entry.data?.item ?? entry.item;
+		const itemData = entry.data?.item ?? entry.item;
+		if (set && onlyDelta) {
 			await this.appendItemChanges([{ item: itemData, quantity: entry.quantity }], {
-				set, remove, type: "currency", keepIfZero, onlyDelta
+				set, type: "currency", keepIfZero, onlyDelta
+			});
+			return;
+		}
+		let quantity = Math.abs(Utilities.sanitizeNumber(entry.quantity));
+		let isRemoval = remove;
+		if (set) {
+			const difference = Helpers.roundToDecimals(
+				Utilities.sanitizeNumber(entry.quantity) - this.getHeldAmount(entry, null, { excludeHolders }),
+				PileUtilities.getCurrencyDecimals()
+			);
+			quantity = Math.abs(difference);
+			isRemoval = difference < 0;
+		}
+		if (!quantity) return;
+		if (!isRemoval || onlyDelta) {
+			await this.appendItemChanges([{ item: itemData, quantity }], {
+				remove: isRemoval, type: "currency", keepIfZero, onlyDelta
 			});
 			return;
 		}
 		const sources = PileUtilities.getCurrencySources(this.document, entry, { excludeHolders });
 		const access = sources.map(source => this.getCurrencySourceAccess(source));
-		const shortfall = PileUtilities.takeFromSources(access, Math.abs(entry.quantity));
+		const shortfall = PileUtilities.takeFromSources(access, quantity);
 		if (shortfall > 0) {
-			const name = game.i18n.localize(entry.name ?? entry.data?.item?.name ?? "");
-			throw Helpers.custom_error(`Transaction | ${this.document.name} does not have enough ${name} to pay ${Math.abs(entry.quantity)}`);
+			const name = game.i18n.localize(entry.name ?? itemData?.name ?? "");
+			throw Helpers.custom_error(`Transaction | ${this.document.name} does not have enough ${name} to pay ${quantity}`);
 		}
 	}
 
@@ -327,14 +364,7 @@ export default class Transaction {
 
 		if (set) {
 			const target = Utilities.sanitizeNumber(entry.quantity);
-			if (!holderOnly) {
-				const record = this.getAttributeValueRecord(path);
-				const deltaBefore = record.delta;
-				applyValueChange(record, target, { set: true, onlyDelta });
-				this.addCurrencyDelta(path, record.delta - deltaBefore, { own: true });
-				return;
-			}
-			const held = this.getHeldAmount(entry, path);
+			const held = this.getHeldAmount(entry, path, { excludeHolders });
 			const difference = Helpers.roundToDecimals(target - held, PileUtilities.getCurrencyDecimals());
 			quantity = Math.abs(difference);
 			isRemoval = difference < 0;
@@ -354,11 +384,13 @@ export default class Transaction {
 		}
 	}
 
-	getHeldAmount(entry, path) {
-		const heldAmounts = PileUtilities.getCurrencySources(this.document, entry)
+	// The current total of a currency, including holders this transaction is about to create.
+	getHeldAmount(entry, path, { excludeHolders = [] } = {}) {
+		const heldAmounts = PileUtilities.getCurrencySources(this.document, entry, { excludeHolders })
 			.map(source => this.getCurrencySourceAccess(source).read());
-		const pendingAmounts = this.getPendingHolderCreations(path)
-			.map(change => this.getFieldValueRecord(change, path).value);
+		const pendingAmounts = path
+			? this.getPendingHolderCreations(path).map(change => this.getFieldValueRecord(change, path).value)
+			: [];
 		return heldAmounts.concat(pendingAmounts).reduce((total, amount) => total + amount, 0);
 	}
 

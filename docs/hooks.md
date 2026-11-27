@@ -883,11 +883,12 @@ Called after a user gave an item to another user's actor.
 
 Called before attributes on the target are added to. Not called in the case of a transfer.
 
-| Param         | Type                             | Description                                                                                                                |
-|---------------|----------------------------------|----------------------------------------------------------------------------------------------------------------------------|
-| target        | <code>Actor/TokenDocument</code> | The target whose attribute's value will be added to                                                                        |
-| actorUpdates  | <code>object</code>              | The changes that will be written to the target, where the keys are the attribute paths and the values are their new values |
-| interactionId | <code>string/boolean</code>      | The ID of this interaction, to identify ongoing transfers                                                                  |
+| Param         | Type                             | Description                                                                                                                                                                    |
+|---------------|----------------------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| target        | <code>Actor/TokenDocument</code> | The target whose attribute's value will be added to                                                                                                                            |
+| actorUpdates  | <code>object</code>              | The changes that will be written to the target itself, where the keys are the attribute paths and the values are their new values; money set on currency holders is in changes |
+| interactionId | <code>string/boolean</code>      | The ID of this interaction, to identify ongoing transfers                                                                                                                      |
+| changes       | <code>object</code>              | Every change to the target, including currency holder items, in the shape `sourceUpdates` has in `item-piles-preTransferCurrencies`                                            |
 
 If the hook returns `false`, the action is interrupted.
 
@@ -910,11 +911,12 @@ Called after attributes on the target have been added to. Not called in the case
 
 Called before attributes on the target are set. Not called in the case of a transfer.
 
-| Param         | Type                             | Description                                                                                                                |
-|---------------|----------------------------------|----------------------------------------------------------------------------------------------------------------------------|
-| target        | <code>Actor/TokenDocument</code> | The target whose attribute's value will be set                                                                             |
-| actorUpdates  | <code>object</code>              | The changes that will be written to the target, where the keys are the attribute paths and the values are their new values |
-| interactionId | <code>string/boolean</code>      | The ID of this interaction, to identify ongoing transfers                                                                  |
+| Param         | Type                             | Description                                                                                                                                                                    |
+|---------------|----------------------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| target        | <code>Actor/TokenDocument</code> | The target whose attribute's value will be set                                                                                                                                 |
+| actorUpdates  | <code>object</code>              | The changes that will be written to the target itself, where the keys are the attribute paths and the values are their new values; money set on currency holders is in changes |
+| interactionId | <code>string/boolean</code>      | The ID of this interaction, to identify ongoing transfers                                                                                                                      |
+| changes       | <code>object</code>              | Every change to the target, including currency holder items, in the shape `sourceUpdates` has in `item-piles-preTransferCurrencies`                                            |
 
 If the hook returns `false`, the action is interrupted.
 
@@ -937,11 +939,12 @@ Called after attributes on the target have been set. Not called in the case of a
 
 Called before attributes on the target are subtracted from. Not called in the case of a transfer.
 
-| Param         | Type                             | Description                                                                                                                |
-|---------------|----------------------------------|----------------------------------------------------------------------------------------------------------------------------|
-| target        | <code>Actor/TokenDocument</code> | The target whose attributes values' will be subtracted from                                                                |
-| actorUpdates  | <code>object</code>              | The changes that will be written to the target, where the keys are the attribute paths and the values are their new values |
-| interactionId | <code>string/boolean</code>      | The ID of this interaction, to identify ongoing transfers                                                                  |
+| Param         | Type                             | Description                                                                                                                                                                    |
+|---------------|----------------------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| target        | <code>Actor/TokenDocument</code> | The target whose attributes values' will be subtracted from                                                                                                                    |
+| actorUpdates  | <code>object</code>              | The changes that will be written to the target itself, where the keys are the attribute paths and the values are their new values; money set on currency holders is in changes |
+| interactionId | <code>string/boolean</code>      | The ID of this interaction, to identify ongoing transfers                                                                                                                      |
+| changes       | <code>object</code>              | Every change to the target, including currency holder items, in the shape `sourceUpdates` has in `item-piles-preTransferCurrencies`                                            |
 
 If the hook returns `false`, the action is interrupted.
 

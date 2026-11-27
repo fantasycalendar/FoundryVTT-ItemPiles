@@ -701,14 +701,15 @@ export default class PrivateAPI {
 
 		const targetDocument = Utilities.getDocument(targetUuid);
 
-		const transaction = new Transaction(targetDocument);
-		await transaction.appendDocumentChanges(attributes, { set: true });
-		const { documentChanges } = transaction.prepare();
+		const transaction = new Transaction(targetDocument, { allowCreate: isGMUser(userId) });
+		await transaction.appendAttributeChanges(attributes, { set: true });
+		const changes = transaction.prepare();
 
-		const hookResult = Helpers.hooks.call(CONSTANTS.HOOKS.ATTRIBUTE.PRE_SET, targetDocument, documentChanges, interactionId);
+		const hookResult = Helpers.hooks.call(CONSTANTS.HOOKS.ATTRIBUTE.PRE_SET, targetDocument, changes.documentChanges, interactionId, changes);
 		if (hookResult === false) return false;
 
-		const { attributeDeltas } = await transaction.commit();
+		const committed = await transaction.commit();
+		const attributeDeltas = { ...committed.attributeDeltas, ...committed.currencyDeltas };
 
 		await ItemPileSocket.callHook(CONSTANTS.HOOKS.ATTRIBUTE.SET, targetUuid, attributeDeltas, userId, interactionId);
 
@@ -735,14 +736,15 @@ export default class PrivateAPI {
 
 		const targetDocument = Utilities.getDocument(targetUuid);
 
-		const transaction = new Transaction(targetDocument);
-		await transaction.appendDocumentChanges(attributes);
-		const { documentChanges } = transaction.prepare();
+		const transaction = new Transaction(targetDocument, { allowCreate: isGMUser(userId) });
+		await transaction.appendAttributeChanges(attributes);
+		const changes = transaction.prepare();
 
-		const hookResult = Helpers.hooks.call(CONSTANTS.HOOKS.ATTRIBUTE.PRE_ADD, targetDocument, documentChanges, interactionId);
+		const hookResult = Helpers.hooks.call(CONSTANTS.HOOKS.ATTRIBUTE.PRE_ADD, targetDocument, changes.documentChanges, interactionId, changes);
 		if (hookResult === false) return false;
 
-		const { attributeDeltas } = await transaction.commit();
+		const committed = await transaction.commit();
+		const attributeDeltas = { ...committed.attributeDeltas, ...committed.currencyDeltas };
 
 		await ItemPileSocket.callHook(CONSTANTS.HOOKS.ATTRIBUTE.ADD, targetUuid, attributeDeltas, userId, interactionId);
 
@@ -771,14 +773,15 @@ export default class PrivateAPI {
 
 		const targetDocument = Utilities.getDocument(targetUuid);
 
-		const transaction = new Transaction(targetDocument);
-		await transaction.appendDocumentChanges(attributes, { remove: true });
-		const { documentChanges } = transaction.prepare();
+		const transaction = new Transaction(targetDocument, { allowCreate: isGMUser(userId) });
+		await transaction.appendAttributeChanges(attributes, { remove: true });
+		const changes = transaction.prepare();
 
-		const hookResult = Helpers.hooks.call(CONSTANTS.HOOKS.ATTRIBUTE.PRE_REMOVE, targetDocument, documentChanges, interactionId);
+		const hookResult = Helpers.hooks.call(CONSTANTS.HOOKS.ATTRIBUTE.PRE_REMOVE, targetDocument, changes.documentChanges, interactionId, changes);
 		if (hookResult === false) return false;
 
-		const { attributeDeltas } = await transaction.commit();
+		const committed = await transaction.commit();
+		const attributeDeltas = { ...committed.attributeDeltas, ...committed.currencyDeltas };
 
 		await ItemPileSocket.callHook(CONSTANTS.HOOKS.ATTRIBUTE.REMOVE, targetUuid, attributeDeltas, userId, interactionId);
 

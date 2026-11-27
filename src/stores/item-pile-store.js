@@ -669,7 +669,7 @@ export default class ItemPileStore {
 		const result = await DropCurrencyDialog.show(source, target, {
 			localization: !target ? "EditCurrencies" : false,
 			unlimitedCurrencies: !target && game.user.isGM,
-			existingCurrencies: PileUtilities.getActorCurrencies(source),
+			existingCurrencies: PileUtilities.getActorCurrencies(source, { includeHolders: true }),
 			getUpdates: !target
 		});
 		return this._addCurrency(result, source, target);

@@ -972,7 +972,7 @@ Transfers all items between the source and the target.
 
 `game.itempiles.API.setAttributes(target, attributes, options)` ⇒ `Promise<object>`
 
-Sets attributes on an actor
+Sets attributes on an actor. Setting a currency applies the difference from the actor's total, holders included: an increase is received like any income, a decrease is spent in spending order.
 
 **Returns
 **: `Promise<object>` - An array containing a key value pair of the attribute path and the quantity of that attribute that was set
@@ -990,7 +990,7 @@ Sets attributes on an actor
 
 `game.itempiles.API.addAttributes(target, attributes, options)` ⇒ `Promise<object>`
 
-Adds attributes on an actor
+Adds attributes on an actor. Currency keys are added or removed as money, holders included: an increase is received like any income, a decrease is spent in spending order.
 
 **Returns
 **: `Promise<object>` - An array containing a key value pair of the attribute path and the quantity of that attribute that was added
@@ -1008,7 +1008,7 @@ Adds attributes on an actor
 
 `game.itempiles.API.removeAttributes(target, attributes, options)` ⇒ `Promise<object>`
 
-Subtracts attributes on the target
+Subtracts attributes on the target. Currency paths are added or removed as money, holders included: an increase is received like any income, a decrease is spent in spending order.
 
 **Returns
 **: `Promise<object>` - An array containing a key value pair of the attribute path and the quantity of that attribute that was removed
@@ -1101,7 +1101,7 @@ Transfers all items and attributes between the source and the target.
 
 `game.itempiles.API.updateCurrencies(target, currencies, options)` ⇒ `Promise<object>`
 
-Updates currencies to the target. It differs from the add and remove operations in that it "sets" the currency of the target with the passed value. This is useful in cases where you want to pre-fill something with a specific amount of currency.
+Updates currencies to the target. It differs from the add and remove operations in that it "sets" the currency of the target with the passed value. This is useful in cases where you want to pre-fill something with a specific amount of currency. Setting a currency applies the difference from the actor's total, holders included: an increase is received like any income, a decrease is spent in spending order.
 
 **Returns**: `Promise<object>` - An object containing the items and attributes added to the target, and `currencyDeltas`, the change to each attribute currency by key, including currency on currency holders
 

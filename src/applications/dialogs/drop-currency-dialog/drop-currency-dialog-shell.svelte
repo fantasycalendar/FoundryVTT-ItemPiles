@@ -15,7 +15,8 @@
 
 	const targetCurrencyData = PileUtilities.getCurrencyList(targetActor);
 
-	const includeHolders = !!targetActor;
+	// Moving money offers what can pay; editing starts at the totals, which saving sets as differences.
+	const includeHolders = !!targetActor || !!settings?.getUpdates;
 
 	const currencies = PileUtilities.getActorCurrencies(sourceActor, {
 		currencyList: targetCurrencyData.currencies,
@@ -28,10 +29,7 @@
 		includeHolders
 	});
 
-	// Editing sets the pile's own values, and currencies without an actor store have none: they only exist on currency holders.
-	const holderOnly = (path) => !!settings?.getUpdates && PileUtilities.isHolderOnlyCurrency(sourceActor, path);
-
-	let attributes = currencies.filter(entry => entry.type === "attribute" && !holderOnly(entry.path))
+	let attributes = currencies.filter(entry => entry.type === "attribute")
 		.map(currency => {
 			currency.currentQuantity = 0;
 			return currency;
