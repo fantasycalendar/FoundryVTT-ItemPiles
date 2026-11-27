@@ -744,6 +744,39 @@ export function isPersonalHolder(item) {
 }
 
 /**
+ * Prepares item data being added to an actor so that each holder keeps its own money. Entries are item data or
+ * `{ item, quantity }`; entries that are not holders are returned as they are.
+ * - `moved: true` (the same operation removes the item from a source): a holder stays one item at its full quantity,
+ *   its money unchanged.
+ * - `moved: false` (template data: addItems, createItemPile, roll tables, restocks, sidebar and compendium drops):
+ *   each unit becomes its own item with the template's money. A single unit keeps the template's id, which items
+ *   inside it refer to.
+ *
+ * @param actor                     The actor receiving the items
+ * @param {Array<object>} itemsData
+ * @param {object} options
+ * @param {boolean} options.moved
+ * @returns {Array<object>}
+ */
+export function normalizeHolderItems(actor, itemsData, { moved = false } = {}) {
+	return itemsData.flatMap(entry => {
+		const source = entry?.item ?? entry;
+		if (!isCurrencyHolder(source)) return [entry];
+		const itemData = source instanceof Item ? source.toObject() : foundry.utils.deepClone(source);
+		const quantity = Math.abs(Utilities.getRequestedQuantity(entry, itemData)) || 1;
+		const wrap = (data, count) => entry?.item ? { ...entry, item: data, quantity: count } : data;
+		if (moved || quantity === 1) {
+			return [wrap(Utilities.setItemQuantity(itemData, quantity, true), quantity)];
+		}
+		return Array.from({ length: quantity }, () => {
+			const unit = Utilities.setItemQuantity(foundry.utils.deepClone(itemData), 1, true);
+			unit._id = foundry.utils.randomID();
+			return wrap(unit, 1);
+		});
+	});
+}
+
+/**
  * How much of the attribute currency with key `path` the target has: the total of what can pay for it
  * (getCurrencySources).
  */

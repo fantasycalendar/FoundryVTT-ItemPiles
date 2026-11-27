@@ -158,12 +158,19 @@ export default class Transaction {
 		return {};
 	}
 
+	/**
+	 * @param items
+	 * @param {object} options
+	 * @param {boolean} [options.moved]   Whether added items are removed from a source in the same operation, which
+	 *                                    keeps a holder one item at its full quantity (normalizeHolderItems)
+	 */
 	async appendItemChanges(items, {
-		set = false, remove = false, type = null, keepIfZero = false, onlyDelta = false
+		set = false, remove = false, type = null, keepIfZero = false, onlyDelta = false, moved = false
 	} = {}) {
 		this.payload = null;
 
-		for (const data of items) {
+		const entries = remove || set ? items : PileUtilities.normalizeHolderItems(this.document, items, { moved });
+		for (const data of entries) {
 
 			const item = data.item ?? data;
 			const entryType = type ?? (PileUtilities.isItemCurrency(item) ? "currency" : "item");
@@ -172,10 +179,15 @@ export default class Transaction {
 			if (SYSTEMS.DATA.ITEM_TRANSFORMER && !remove) {
 				itemData = await SYSTEMS.DATA.ITEM_TRANSFORMER(itemData);
 			}
-			const quantity = Math.abs(Utilities.getRequestedQuantity(data, itemData));
+			let quantity = Math.abs(Utilities.getRequestedQuantity(data, itemData));
 			const entryFlagData = foundry.utils.getProperty(data.flags ?? {}, ITEM_FLAGS_KEY);
 
-			const { existingItem, pendingCreation } = this.findTargetForItem(itemData, { remove, type: entryType });
+			// Nothing stacks onto a holder, and a holder leaves its source whole.
+			const addsHolder = !remove && PileUtilities.isCurrencyHolder(itemData);
+			const { existingItem, pendingCreation } = addsHolder ? {} : this.findTargetForItem(itemData, { remove, type: entryType });
+			if (remove && existingItem && PileUtilities.isCurrencyHolder(existingItem)) {
+				quantity = Utilities.getItemQuantity(existingItem);
+			}
 
 			let change;
 			if (existingItem) {
@@ -437,7 +449,7 @@ export default class Transaction {
 
 	async appendDeltas(source) {
 		const { itemDeltas } = source.prepare();
-		await this.appendItemChanges(itemDeltas);
+		await this.appendItemChanges(itemDeltas, { moved: true });
 		const currencyEntries = Array.from(source.currencyDeltas)
 			.filter(([_, quantity]) => quantity)
 			.map(([path, quantity]) => ({ type: "attribute", data: { path }, quantity: Math.abs(quantity) }));
@@ -609,7 +621,8 @@ export default class Transaction {
 		const changedItemDeltas = payload.itemDeltas.map(delta => ({ ...delta, item: foundry.utils.deepClone(delta.item) }));
 		const createdItemDeltas = itemsCreated
 			.map(item => {
-				const quantity = PileUtilities.canItemStack(item, this.document) ? Utilities.getItemQuantity(item) : 1;
+				const wholeItem = PileUtilities.canItemStack(item, this.document) || PileUtilities.isCurrencyHolder(item);
+				const quantity = wholeItem ? Utilities.getItemQuantity(item) : 1;
 				return { item, quantity };
 			});
 

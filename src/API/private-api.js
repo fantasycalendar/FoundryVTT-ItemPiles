@@ -1168,7 +1168,8 @@ export default class PrivateAPI {
 					sceneId, position, items: itemsDropped, tokenOverrides: {
 						elevation: elevation || foundry.utils.fromUuidSync(sourceUuid)?.elevation || 0,
 						...levelOverride
-					}, checkContainers: false
+					}, checkContainers: false,
+					itemsMoved: true
 				})
 			}
 
@@ -1204,7 +1205,8 @@ export default class PrivateAPI {
 		tokenOverrides = {},
 		actorOverrides = {},
 		itemPileFlags = {},
-		folders = false
+		folders = false,
+		itemsMoved = false
 	} = {}) {
 
 		let returns = {};
@@ -1328,6 +1330,7 @@ export default class PrivateAPI {
 		items = items ? items.map(item => {
 			return item.item ?? item;
 		}) : [];
+		items = PileUtilities.normalizeHolderItems(pileActor, items, { moved: itemsMoved });
 
 		const addItemsToLinkedActor = async () => {
 			if (!items.length || !pileActor.prototypeToken.actorLink) return;
@@ -2333,7 +2336,7 @@ export default class PrivateAPI {
 						players: numPlayers, shareData: shareData, floor: true
 					});
 					return delta;
-				}));
+				}), { moved: true });
 			}
 
 			if (pileData.shareCurrenciesEnabled || pileData.splitAllEnabled) {
@@ -2342,7 +2345,7 @@ export default class PrivateAPI {
 						players: numPlayers, shareData: shareData, floor: true
 					});
 					return delta;
-				}), { type: "currency" });
+				}), { type: "currency", moved: true });
 
 				const paths = new Set(Object.keys(clonedData.attributeDeltas).concat(Object.keys(clonedData.currencyDeltas)));
 				await transaction.appendCurrencyChanges(Array.from(paths).map(path => {
@@ -2561,9 +2564,12 @@ export default class PrivateAPI {
 				if (buyerHidesNewItems) {
 					foundry.utils.setProperty(item, CONSTANTS.FLAGS.ITEM + '.hidden', true);
 				}
+				const quantity = PileUtilities.isCurrencyHolder(entry.item)
+					? Utilities.getItemQuantity(entry.item)
+					: entry.quantity;
 				await buyerTransaction.appendItemChanges([{
-					item: item, quantity: entry.quantity
-				}], { type: entry.type });
+					item: item, quantity
+				}], { type: entry.type, moved: true });
 			}
 		}
 

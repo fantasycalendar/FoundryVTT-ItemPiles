@@ -471,7 +471,7 @@ export default class TradeAPI {
 		}));
 
 		const transaction = new Transaction(updates.sourceActor);
-		await transaction.appendItemChanges(itemsToAdd);
+		await transaction.appendItemChanges(itemsToAdd, { moved: true });
 		await transaction.appendItemChanges(itemsToRemove, { remove: true });
 		await transaction.appendCurrencyChanges(toCurrencyEntries(updates.add.attributes));
 		await transaction.appendCurrencyChanges(toCurrencyEntries(updates.remove.attributes), { remove: true });

@@ -462,6 +462,8 @@ In a system integration's `SOFT_MIGRATIONS`, each `CURRENCY_HOLDERS` entry repla
 | deleteWhenEmpty      | `undefined/boolean`      | Whether a holder is deleted once spending empties it                                                                                                                |
 | ignoresCurrencyItems | `undefined/boolean`      | Whether currency items stored inside these items, at any depth, are left out of their owner's money                                                                 |
 
+**Holders and quantity.** Money on a holder belongs to the whole item, whatever its quantity. Items that match a holder type never stack, including D&D 5e containers when containers are a holder type. Moving a holder moves the whole item at its full quantity (quantity inputs offer only all of it, and vaults can't split it). Holders made from item data (`createItem`, roll tables, compendium or sidebar drops, `addItems`, `createItemPile`) become one item per unit, each with the money in the data. A merchant or item with infinite quantity sells a holder like any item: each buyer gets a copy with its money.
+
 ---
 
 ### getPrimaryCurrency
