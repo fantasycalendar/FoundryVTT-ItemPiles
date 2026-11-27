@@ -20,6 +20,11 @@ import ChatAPI from "./chat-api.js";
 
 const preloadedFiles = new Set();
 
+// The requesting user is the one who started the action; handlers run on a GM client whatever user that is.
+function isGMUser(userId) {
+	return !!game.users.get(userId)?.isGM;
+}
+
 export default class PrivateAPI {
 
 	/**
@@ -419,7 +424,7 @@ export default class PrivateAPI {
 
 		const targetActor = Utilities.getActor(targetUuid);
 
-		const transaction = new Transaction(targetActor);
+		const transaction = new Transaction(targetActor, { allowCreate: isGMUser(userId) });
 
 		const currenciesToUpdate = PileUtilities.getPriceFromString(currencies).currencies
 			.filter(currency => Helpers.isRealNumber(currency.quantity) && currency.quantity >= 0);
@@ -461,7 +466,7 @@ export default class PrivateAPI {
 
 		const targetActor = Utilities.getActor(targetUuid);
 
-		const transaction = new Transaction(targetActor);
+		const transaction = new Transaction(targetActor, { allowCreate: isGMUser(userId) });
 
 		const currenciesToAdd = PileUtilities.getPriceFromString(currencies).currencies
 			.filter(currency => Helpers.isRealNumber(currency.quantity) && currency.quantity > 0);
@@ -503,7 +508,7 @@ export default class PrivateAPI {
 
 		const targetActor = Utilities.getActor(targetUuid);
 
-		const transaction = new Transaction(targetActor);
+		const transaction = new Transaction(targetActor, { allowCreate: isGMUser(userId) });
 
 		const priceData = PileUtilities.getPriceFromString(currencies)
 		const secondaryPrices = priceData.currencies.filter(currency => currency.secondary && currency.quantity);
@@ -574,12 +579,12 @@ export default class PrivateAPI {
 			received = paymentData.sellerReceive.filter(currency => currency.quantity);
 		}
 
-		const sourceTransaction = new Transaction(sourceActor);
+		const sourceTransaction = new Transaction(sourceActor, { allowCreate: isGMUser(userId) });
 		await sourceTransaction.appendCurrencyChanges(payments, { remove: true });
 		await sourceTransaction.appendCurrencyChanges(change);
 		const sourceUpdates = sourceTransaction.prepare();
 
-		const targetTransaction = new Transaction(targetActor);
+		const targetTransaction = new Transaction(targetActor, { allowCreate: isGMUser(userId) });
 		await targetTransaction.appendCurrencyChanges(received);
 		const targetUpdates = targetTransaction.prepare();
 
@@ -642,13 +647,13 @@ export default class PrivateAPI {
 		const targetActor = Utilities.getActor(targetUuid);
 
 		const currencyList = PileUtilities.getCurrencyList();
-		const sourceCurrencyList = PileUtilities.getActorCurrencies(sourceActor, { currencyList, includeHolders: "hidden" });
+		const sourceCurrencyList = PileUtilities.getActorCurrencies(sourceActor, { currencyList, includeHolders: true });
 
 		const sourceTransaction = new Transaction(sourceActor);
-		await sourceTransaction.appendCurrencyChanges(sourceCurrencyList, { remove: true, holders: "hidden" });
+		await sourceTransaction.appendCurrencyChanges(sourceCurrencyList, { remove: true });
 		const sourceUpdates = sourceTransaction.prepare();
 
-		const targetTransaction = new Transaction(targetActor);
+		const targetTransaction = new Transaction(targetActor, { allowCreate: isGMUser(userId) });
 		await targetTransaction.appendDeltas(sourceTransaction);
 		const targetUpdates = targetTransaction.prepare();
 
@@ -812,7 +817,7 @@ export default class PrivateAPI {
 		await sourceTransaction.appendDocumentChanges(attributes, { remove: true });
 		const sourceUpdates = sourceTransaction.prepare();
 
-		const targetTransaction = new Transaction(targetDocument);
+		const targetTransaction = new Transaction(targetDocument, { allowCreate: isGMUser(userId) });
 		await targetTransaction.appendDeltas(sourceTransaction);
 		const targetUpdates = targetTransaction.prepare();
 
@@ -889,7 +894,7 @@ export default class PrivateAPI {
 		await sourceTransaction.appendDocumentChanges(attributesToTransfer, { remove: true });
 		const sourceUpdates = sourceTransaction.prepare();
 
-		const targetTransaction = new Transaction(targetDocument);
+		const targetTransaction = new Transaction(targetDocument, { allowCreate: isGMUser(userId) });
 		await targetTransaction.appendDeltas(sourceTransaction);
 		const targetUpdates = targetTransaction.prepare();
 
@@ -932,7 +937,9 @@ export default class PrivateAPI {
 
 		const itemsToTransfer = PileUtilities.getActorItems(sourceActor, { itemFilters }).map(item => item.toObject());
 
-		const sourceCurrencies = PileUtilities.getActorCurrencies(sourceActor, { includeHolders: "hidden" });
+		// Items move with what they hold, so only money outside the source's items moves as money.
+		const itemIds = sourceActor.items.map(item => item.id);
+		const sourceCurrencies = PileUtilities.getActorCurrencies(sourceActor, { includeHolders: true, excludeHolders: itemIds });
 
 		const itemCurrenciesToTransfer = sourceCurrencies
 			.filter(currency => currency.type === "item")
@@ -945,10 +952,10 @@ export default class PrivateAPI {
 		await sourceTransaction.appendItemChanges(itemCurrenciesToTransfer, {
 			remove: true, type: "currency"
 		});
-		await sourceTransaction.appendCurrencyChanges(attributesToTransfer, { remove: true, holders: "hidden" });
+		await sourceTransaction.appendCurrencyChanges(attributesToTransfer, { remove: true, excludeHolders: itemIds });
 		const sourceUpdates = sourceTransaction.prepare();
 
-		const targetTransaction = new Transaction(targetActor);
+		const targetTransaction = new Transaction(targetActor, { allowCreate: isGMUser(userId) });
 		await targetTransaction.appendDeltas(sourceTransaction);
 		const targetUpdates = targetTransaction.prepare();
 
@@ -993,7 +1000,7 @@ export default class PrivateAPI {
 		const sourceActors = sourceUuids.map(Utilities.getActor);
 		const targetActor = Utilities.getActor(targetUuid);
 
-		const targetTransaction = new Transaction(targetActor);
+		const targetTransaction = new Transaction(targetActor, { allowCreate: isGMUser(userId) });
 
 		const sourceTransactions = [];
 		for (const sourceActor of sourceActors) {
@@ -1001,7 +1008,9 @@ export default class PrivateAPI {
 			const itemsToTransfer = PileUtilities.getActorItems(sourceActor, { itemFilters })
 				.map(item => item.toObject());
 
-			const sourceCurrencies = PileUtilities.getActorCurrencies(sourceActor, { includeHolders: "hidden" });
+			// Items move with what they hold, so only money outside the source's items moves as money.
+			const itemIds = sourceActor.items.map(item => item.id);
+			const sourceCurrencies = PileUtilities.getActorCurrencies(sourceActor, { includeHolders: true, excludeHolders: itemIds });
 
 			const itemCurrenciesToTransfer = sourceCurrencies
 				.filter(currency => currency.type === "item")
@@ -1014,7 +1023,7 @@ export default class PrivateAPI {
 			await sourceTransaction.appendItemChanges(itemCurrenciesToTransfer, {
 				remove: true, type: "currency"
 			});
-			await sourceTransaction.appendCurrencyChanges(attributesToTransfer, { remove: true, holders: "hidden" });
+			await sourceTransaction.appendCurrencyChanges(attributesToTransfer, { remove: true, excludeHolders: itemIds });
 			const sourceUpdates = sourceTransaction.prepare();
 
 			await targetTransaction.appendDeltas(sourceTransaction);
@@ -2255,7 +2264,7 @@ export default class PrivateAPI {
 		const itemPileActor = Utilities.getActor(itemPileUuid);
 
 		const items = PileUtilities.getActorItems(itemPileActor);
-		const currencies = PileUtilities.getActorCurrencies(itemPileActor, { includeHolders: "hidden" });
+		const currencies = PileUtilities.getActorCurrencies(itemPileActor, { includeHolders: true });
 
 		const pileData = PileUtilities.getActorFlagData(itemPileActor);
 		const shareData = SharingUtilities.getItemPileSharingData(itemPileActor);
@@ -2289,7 +2298,7 @@ export default class PrivateAPI {
 				...attribute, quantity: Math.floor(attribute.quantity / numPlayers) * numPlayers
 			}
 		});
-		await tempPileTransaction.appendCurrencyChanges(attributes, { remove: true, holders: "hidden" });
+		await tempPileTransaction.appendCurrencyChanges(attributes, { remove: true });
 
 		if (SYSTEMS.DATA.ITEM_TYPE_HANDLERS) {
 			for (const item of items) {

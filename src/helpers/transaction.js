@@ -79,8 +79,15 @@ function removeOverheadCost(flagData) {
 // edits made to it by pre-hook listeners are committed.
 export default class Transaction {
 
-	constructor(document) {
+	/**
+	 * @param document
+	 * @param {object} [options]
+	 * @param {boolean} [options.allowCreate]   Whether money for a holder store with no holder to receive it may
+	 *                                          create one
+	 */
+	constructor(document, { allowCreate = false } = {}) {
 		this.document = document;
+		this.allowCreate = allowCreate;
 		this.pileData = PileUtilities.getActorFlagData(this.document);
 		this.attributes = new Map();
 		this.embeddedDeltas = new Map();
@@ -275,20 +282,20 @@ export default class Transaction {
 	// Stores are spent in list order (getCurrencySources). A currency without an actor store is never read from or
 	// written to the document itself, and a shortfall of such a currency throws before anything is written.
 	async appendCurrencyChanges(entries, {
-		set = false, remove = false, onlyDelta = false, keepIfZero = false, holders = true, excludeHolders = []
+		set = false, remove = false, onlyDelta = false, keepIfZero = false, excludeHolders = []
 	} = {}) {
 		this.payload = null;
 		for (const entry of entries) {
 			if (!entry.quantity && !set) continue;
 			if (entry.type === "item") {
-				await this.appendItemCurrencyChange(entry, { set, remove, onlyDelta, keepIfZero, holders, excludeHolders });
+				await this.appendItemCurrencyChange(entry, { set, remove, onlyDelta, keepIfZero, excludeHolders });
 			} else {
-				this.appendAttributeCurrencyChange(entry, { set, remove, onlyDelta, holders, excludeHolders });
+				this.appendAttributeCurrencyChange(entry, { set, remove, onlyDelta, excludeHolders });
 			}
 		}
 	}
 
-	async appendItemCurrencyChange(entry, { set, remove, onlyDelta, keepIfZero, holders, excludeHolders }) {
+	async appendItemCurrencyChange(entry, { set, remove, onlyDelta, keepIfZero, excludeHolders }) {
 		if (!remove || set || onlyDelta) {
 			const itemData = entry.data?.item ?? entry.item;
 			await this.appendItemChanges([{ item: itemData, quantity: entry.quantity }], {
@@ -296,12 +303,12 @@ export default class Transaction {
 			});
 			return;
 		}
-		const sources = PileUtilities.getCurrencySources(this.document, entry, { holders, excludeHolders });
+		const sources = PileUtilities.getCurrencySources(this.document, entry, { excludeHolders });
 		const access = sources.map(source => this.getCurrencySourceAccess(source));
 		PileUtilities.takeFromSources(access, Math.abs(entry.quantity));
 	}
 
-	appendAttributeCurrencyChange(entry, { set, remove, onlyDelta, holders, excludeHolders }) {
+	appendAttributeCurrencyChange(entry, { set, remove, onlyDelta, excludeHolders }) {
 		const path = PileUtilities.getCurrencyKey(entry);
 		if (!path) return;
 		const holderOnly = PileUtilities.isHolderOnlyCurrency(this.document, path);
@@ -332,7 +339,7 @@ export default class Transaction {
 				applyValueChange(this.getAttributeValueRecord(path), quantity, { remove: isRemoval, onlyDelta: true });
 			}
 		} else if (isRemoval) {
-			this.removeAttributeCurrency(entry, path, quantity, { holderOnly, holders, excludeHolders });
+			this.removeAttributeCurrency(entry, path, quantity, { holderOnly, excludeHolders });
 		} else {
 			this.receiveAttributeCurrency(path, quantity, { excludeHolders });
 		}
@@ -346,9 +353,9 @@ export default class Transaction {
 		return heldAmounts.concat(pendingAmounts).reduce((total, amount) => total + amount, 0);
 	}
 
-	removeAttributeCurrency(entry, path, quantity, { holderOnly, holders, excludeHolders }) {
+	removeAttributeCurrency(entry, path, quantity, { holderOnly, excludeHolders }) {
 		this.addCurrencyDelta(path, -quantity);
-		const sources = PileUtilities.getCurrencySources(this.document, entry, { holders, excludeHolders });
+		const sources = PileUtilities.getCurrencySources(this.document, entry, { excludeHolders });
 		const access = sources.map(source => this.getCurrencySourceAccess(source));
 		const shortfall = PileUtilities.takeFromSources(access, quantity);
 		if (shortfall <= 0) return;
@@ -362,11 +369,13 @@ export default class Transaction {
 
 	receiveAttributeCurrency(path, quantity, { excludeHolders }) {
 		this.addCurrencyDelta(path, quantity);
-		const receiver = PileUtilities.getCurrencyReceiver(this.document, path, { excludeHolders });
+		const receiver = PileUtilities.getCurrencyReceiver(this.document, path, { excludeHolders, allowCreate: this.allowCreate });
 		if (!receiver) {
 			const message = `${this.document.name} has no currency holder that can receive "${path}"`;
 			throw Helpers.custom_error(`Transaction | ${message}`);
 		}
+		// An infinite-currency merchant stores no money: the amount is only recorded in currencyDeltas (above).
+		if (receiver.kind === "none") return;
 		if (receiver.kind === "attribute") {
 			applyValueChange(this.getAttributeValueRecord(path), quantity);
 			this.addOwnCurrencyDelta(path, quantity);

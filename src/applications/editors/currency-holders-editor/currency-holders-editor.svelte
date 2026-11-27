@@ -15,7 +15,7 @@
 	export let elementRoot;
 
 	const L = (key, data) => localize(`ITEM-PILES.Applications.CurrencyHoldersEditor.${key}`, data);
-	const OPTIONS = ["deleteWhenEmpty", "hidden", "ignoreInItemPiles", "ignoresCurrencyItems"];
+	const OPTIONS = ["deleteWhenEmpty", "ignoresCurrencyItems"];
 
 	const savedCurrencies = getSetting(SETTINGS.CURRENCIES).concat(getSetting(SETTINGS.SECONDARY_CURRENCIES));
 
@@ -186,11 +186,6 @@
 				<div class="item-piles-holder-options">
 					<label><input type="checkbox" name="deleteWhenEmpty" bind:checked={holderType.deleteWhenEmpty}/>
 						{L("DeleteWhenSpent")}</label>
-					<label data-tooltip={L("HideInItemListsHint")}><input type="checkbox" name="hidden" bind:checked={holderType.hidden}/>
-						{L("HideInItemLists")}</label>
-					<label data-tooltip={L("NotMoneyOnItemPilesHint")}>
-						<input type="checkbox" name="ignoreInItemPiles" bind:checked={holderType.ignoreInItemPiles}/>
-						{L("NotMoneyOnItemPiles")}</label>
 					<label data-tooltip={L("IgnoresCurrencyItemsHint")}>
 						<input type="checkbox" name="ignoresCurrencyItems" bind:checked={holderType.ignoresCurrencyItems}/>
 						{L("IgnoresCurrencyItems")}</label>
