@@ -7,6 +7,7 @@
 - Added Currency Holders - these are definitions of items that can hold currency, like coin pouches or credit cards. You can set them up in the "Currency Holders" in Item Piles' system settings, and each system compatibility module can define them.
 - Removed the "Delete when empty" option from merchants, vaults and other pile types that are never deleted when emptied
 - Fixed coins being lost in player trades when both players offered the same currency item
+- Fixed items in player trades sometimes not reaching the other player
 - Fixed buying several items from a merchant at once freezing the GM's game when the buyer could not afford them all together
 - Fixed saving an item pile's configuration replacing the pile's currencies with the amounts in one of its containers
 

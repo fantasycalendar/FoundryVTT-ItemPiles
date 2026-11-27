@@ -449,12 +449,11 @@ export default class TradeAPI {
 
 		const itemsToAdd = [];
 		for (const entry of updates.add.items) {
-			let item = updates.targetActor.items.get(entry.id);
-			if (!item) {
-				item = await foundry.utils.fromUuid(entry.uuid);
-				if (!item) continue;
-			}
-			const itemData = item.toObject();
+			// The other trader's client may already have handed the item over, so the entry's copy stands in for it.
+			const item = updates.targetActor.items.get(entry.id)
+				?? (entry.uuid ? await foundry.utils.fromUuid(entry.uuid) : null);
+			const itemData = item?.toObject() ?? foundry.utils.deepClone(entry.data);
+			if (!itemData) continue;
 			itemsToAdd.push(Utilities.setItemQuantity(itemData, entry.quantity, true));
 		}
 
