@@ -69,10 +69,10 @@ function setReportedItemFlagData(itemData, extraFlagData = {}) {
 	return itemData;
 }
 
+// Overhead costs only apply while a merchant sells the item, so created and reported items never carry them.
 function removeOverheadCost(flagData) {
-	if (!foundry.utils.hasProperty(flagData, "overheadCost")) return flagData;
 	delete flagData.overheadCost;
-	return Utilities.setForcedDeletion(flagData, "overheadCost");
+	return flagData;
 }
 
 // Each pending number lives in exactly one record. commit() writes the very payload object prepare() returned, so
