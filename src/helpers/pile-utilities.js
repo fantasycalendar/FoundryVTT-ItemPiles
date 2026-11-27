@@ -346,7 +346,7 @@ export function getActorCurrencies(target, {
 	// Loop through each currency and match it against the actor's data
 	let currencies = cached || (currencyList.map((currency, index) => {
 		if (currency.type === "attribute" || !currency.type) {
-			const path = currency?.data?.path ?? currency?.path;
+			const path = getCurrencyKey(currency);
 			return {
 				...currency, quantity: 0, path: path, id: path, index
 			}
@@ -403,7 +403,7 @@ export function getCurrenciesInItem(targetItem, {
 
 	let currencies = cached || (currencyList.map((currency, index) => {
 		if (currency.type === "attribute" || !currency.type) {
-			const path = currency?.data?.path ?? currency?.path;
+			const path = getCurrencyKey(currency);
 			return {
 				...currency, quantity: 0, path: path, id: path, index
 			}
@@ -450,7 +450,7 @@ export function getCurrencyDecimals() {
 	return step.toString().split(".")?.[1]?.length ?? 0;
 }
 
-const HOLDER_OPTIONS = ["deleteWhenEmpty", "hidden", "ignoreInItemPiles", "includeContents"];
+const HOLDER_OPTIONS = ["deleteWhenEmpty", "hidden", "ignoreInItemPiles", "ignoresCurrencyItems"];
 
 function containsFunction(value) {
 	if (Helpers.isFunction(value)) return true;
@@ -495,31 +495,6 @@ export function validateCurrencyHolders(holderTypes) {
 		})) {
 			errors.push(`${prefix}.filter entries must have a "path" string and a "filters" string or array of strings, numbers or booleans`);
 		}
-		const currencies = holderType.currencies;
-		if (typeof currencies !== "object" || currencies === null || !Object.keys(currencies).length) {
-			errors.push(`${prefix}.currencies must be an object keyed by currency paths`);
-		} else {
-			for (const [path, entry] of Object.entries(currencies)) {
-				if (typeof entry?.path !== "string" || !entry.path.trim()) {
-					errors.push(`${prefix}.currencies["${path}"].path must be the path on the item that stores the amount`);
-				}
-				if (entry?.exclusive !== undefined && typeof entry.exclusive !== "boolean") {
-					errors.push(`${prefix}.currencies["${path}"].exclusive must be a boolean`);
-				}
-			}
-		}
-		if (holderType.receive !== undefined) {
-			if (!Array.isArray(holderType.receive)) {
-				errors.push(`${prefix}.receive must be an array of currency paths`);
-			} else {
-				for (const path of holderType.receive) {
-					if (!currencies?.[path]) errors.push(`${prefix}.receive contains "${path}", which is not one of its currencies`);
-				}
-				if (holderType.receive.length && holderType.createItem === undefined) {
-					errors.push(`${prefix}.createItem is required when "receive" is set: it is the item a new holder is made from`);
-				}
-			}
-		}
 		const createItem = holderType.createItem;
 		if (createItem !== undefined && (typeof createItem !== "object" || createItem === null || Array.isArray(createItem))) {
 			errors.push(`${prefix}.createItem must be item data`);
@@ -529,14 +504,77 @@ export function validateCurrencyHolders(holderTypes) {
 				errors.push(`${prefix}.${option} must be a boolean`);
 			}
 		}
-		if (holderType.priority !== undefined && typeof holderType.priority !== "number") {
-			errors.push(`${prefix}.priority must be a number`);
-		}
 		if (containsFunction({ ...holderType, filter: undefined })) {
 			errors.push(`${prefix} contains a function; holder types are data (item filters, paths and a new holder item) so that GMs can edit them in the Currency Holders setting`);
 		}
 	});
 	return errors;
+}
+
+/**
+ * The key APIs, hooks, sharing data and vault logs use for an attribute currency: `data.key`, or `data.path` when it
+ * has none. Entries built from a key (`{ path }`) return that key. Item currencies have none.
+ */
+export function getCurrencyKey(currency) {
+	if (!currency || currency.type === "item") return undefined;
+	return currency.data?.key ?? currency.data?.path ?? currency.path;
+}
+
+/**
+ * Where an attribute currency's amounts are kept, in spending order: its `stores`, or the actor alone when it has none.
+ */
+export function getCurrencyStoreList(currency) {
+	return Array.isArray(currency?.stores) && currency.stores.length ? currency.stores : [{ on: "actor" }];
+}
+
+/**
+ * What is wrong with a currency's `stores` and key, as `{ code, error, holder? }`, or null. A currency with neither
+ * `stores` nor `data.key` is kept on the actor at `data.path`, and the setters' shape checks cover it.
+ * Codes: "notAttribute", "stores", "entry", "repeatedActor", "holder", "path", "repeatedHolder", "actorPath",
+ * "keyWithActor", "key".
+ */
+export function getCurrencyStoresProblem(currency) {
+	if ((currency?.type ?? "attribute") !== "attribute") {
+		return currency?.stores === undefined ? null : { code: "notAttribute", error: "only attribute currencies can have stores" };
+	}
+	const data = currency.data ?? {};
+	if (currency.stores === undefined && data.key === undefined) return null;
+	const stores = currency.stores ?? [{ on: "actor" }];
+	if (!Array.isArray(stores) || !stores.length) {
+		return { code: "stores", error: "stores must be a non-empty array of { on: \"actor\" } and { on: \"holder\", holder, path } entries" };
+	}
+	const holders = new Set();
+	let onActor = false;
+	for (const store of stores) {
+		if (typeof store !== "object" || store === null || !["actor", "holder"].includes(store.on)) {
+			return { code: "entry", error: "each store must be { on: \"actor\" } or { on: \"holder\", holder, path }" };
+		}
+		if (store.on === "actor") {
+			if (onActor) return { code: "repeatedActor", error: "stores has more than one actor store" };
+			onActor = true;
+			continue;
+		}
+		if (typeof store.holder !== "string" || !store.holder) {
+			return { code: "holder", error: "a holder store's holder must be the id of a CURRENCY_HOLDERS entry" };
+		}
+		if (typeof store.path !== "string" || !store.path.trim()) {
+			return { code: "path", holder: store.holder, error: `the "${store.holder}" store's path must be the path on the holder item that keeps the amount` };
+		}
+		if (holders.has(store.holder)) {
+			return { code: "repeatedHolder", holder: store.holder, error: `stores names holder type "${store.holder}" more than once` };
+		}
+		holders.add(store.holder);
+	}
+	if (onActor && (typeof data.path !== "string" || !data.path.trim())) {
+		return { code: "actorPath", error: "a currency kept on the actor (an actor store, or no stores) needs data.path, its attribute on the actor" };
+	}
+	if (onActor && data.key !== undefined && data.key !== data.path) {
+		return { code: "keyWithActor", error: "a currency with an actor store is keyed by data.path; leave out data.key" };
+	}
+	if (!onActor && (typeof data.key !== "string" || !data.key.trim())) {
+		return { code: "key", error: "a currency without an actor store needs data.key, the key APIs and hooks use for it" };
+	}
+	return null;
 }
 
 // Number filter values are compared as text, which doesPropertyMatch converts back to numbers.
@@ -551,22 +589,6 @@ function getHolderFilter(holderType) {
 		const value = foundry.utils.getProperty(item, filter.path);
 		return filter.filters.some(filterValue => doesPropertyMatch(value, filterValue));
 	});
-}
-
-const checkedHolderCurrencies = new Set();
-
-function reportUnknownHolderCurrencies(holderType) {
-	const paths = Object.keys(holderType.currencies ?? {})
-		.filter(path => !checkedHolderCurrencies.has(`${holderType.id}.${path}`));
-	if (!paths.length) return;
-	const knownPaths = new Set(getCurrencyList()
-		.filter(currency => currency.type === "attribute")
-		.map(currency => currency.data.path));
-	for (const path of paths) {
-		checkedHolderCurrencies.add(`${holderType.id}.${path}`);
-		if (knownPaths.has(path)) continue;
-		Helpers.debug(`Currency holder type "${holderType.id}" holds "${path}", which no configured currency uses; it is ignored`);
-	}
 }
 
 let cachedHolderTypes = null;
@@ -597,10 +619,7 @@ export function getHolderTypes() {
 			ids.add(holderType.id);
 			return true;
 		})
-		.map(holderType => {
-			reportUnknownHolderCurrencies(holderType);
-			return { ...holderType, priority: holderType.priority ?? 0, matches: getHolderFilter(holderType) };
-		});
+		.map(holderType => ({ ...holderType, matches: getHolderFilter(holderType) }));
 	return cachedHolderTypes;
 }
 
@@ -618,57 +637,143 @@ export function isHiddenCurrencyHolder(item) {
  */
 export function getAttributeCurrencyQuantity(target, path) {
 	const actor = Utilities.getActor(target);
-	const own = getExclusiveCurrencyPaths().has(path)
+	const own = isHolderOnlyCurrency(actor, path)
 		? 0
 		: Utilities.sanitizeNumber(foundry.utils.getProperty(actor, path) ?? 0);
 	const held = getCurrencyHolders(actor, { hiddenOnly: true })
-		.reduce((total, { item, holderType }) => total + getHolderAmount(item, holderType, path), 0);
+		.reduce((total, { item, holderType }) => total + getHolderAmount(item, holderType, path, actor), 0);
 	return Helpers.roundToDecimals(own + held, getCurrencyDecimals());
 }
 
-/**
- * Attribute currency paths that only ever live on holders; the actor's own value at such a path is ignored.
- */
-export function getExclusiveCurrencyPaths() {
-	return new Set(getHolderTypes().flatMap(holderType => {
-		return Object.entries(holderType.currencies ?? {})
-			.filter(([_, entry]) => entry?.exclusive)
-			.map(([path]) => path);
-	}));
-}
-
-export function getHolderCurrencyEntry(holderType, path) {
-	return holderType.currencies?.[path] ?? null;
-}
+// A currency kept on the actor alone: one without stores, or a key the currency list doesn't have.
+const ACTOR_STORE = Object.freeze({ on: "actor" });
+const ACTOR_ONLY = Object.freeze({ stores: Object.freeze([ACTOR_STORE]), actor: true });
 
 /**
- * The amount of a currency a holder holds, read from the item's stored data, which is where it is written. Systems
- * may prepare that value under another name: SF2e stores credits at system.price.value.sp and prepares them as
- * system.price.value.credits.
+ * The keys of the attribute currencies in the target's currency list.
  */
-export function getHolderAmount(item, holderType, path) {
-	const entry = getHolderCurrencyEntry(holderType, path);
+export function getCurrencyKeys(target = false) {
+	return new Set(getCurrencyStores(target).keys());
+}
+
+// An actor's currency list is cached per actor (getCurrencyList), so its stores are cached per list. The world list is
+// built anew on each call, so its stores are cached until the currency settings change.
+const currencyStoresByList = new WeakMap();
+let worldCurrencyStores = null;
+
+export function clearCurrencyStoreCache() {
+	worldCurrencyStores = null;
+}
+
+const checkedStoreHolders = new Set();
+
+function reportMissingStoreHolders(currencyStores) {
+	const holderTypeIds = new Set(getHolderTypes().map(holderType => holderType.id));
+	for (const [key, entry] of currencyStores) {
+		for (const store of entry.stores) {
+			if (store.on !== "holder" || checkedStoreHolders.has(`${store.holder}.${key}`)) continue;
+			checkedStoreHolders.add(`${store.holder}.${key}`);
+			if (holderTypeIds.has(store.holder)) continue;
+			Helpers.debug(`Currency "${key}" is kept on holder type "${store.holder}", which is not in Currency Holders; that store reads as 0`);
+		}
+	}
+}
+
+function readCurrencyStores(currencyList) {
+	const currencyStores = new Map();
+	for (const currency of currencyList) {
+		if ((currency.type ?? "attribute") !== "attribute") continue;
+		const key = getCurrencyKey(currency);
+		if (!key || currencyStores.has(key)) continue;
+		const problem = getCurrencyStoresProblem(currency);
+		if (problem) Helpers.debug(`Currency "${key}" has invalid stores (${problem.error}); it is kept on the actor`);
+		const stores = problem ? ACTOR_ONLY.stores : getCurrencyStoreList(currency);
+		currencyStores.set(key, { stores, actor: stores.some(store => store.on === "actor") });
+	}
+	reportMissingStoreHolders(currencyStores);
+	return currencyStores;
+}
+
+/**
+ * Where the attribute currencies in the target's currency list (its custom currencies, or the Currencies and Secondary
+ * Currencies settings) are kept, by currency key: `{ stores, actor }`. `stores` is the currency's store list
+ * (getCurrencyStoreList), and `actor` whether one of them is the actor. The map is cached and shared between callers;
+ * don't change it.
+ *
+ * @param target   The actor, token or document whose currency list applies; without one, the world's
+ * @returns {Map<string, { stores: Array<object>, actor: boolean }>}
+ */
+export function getCurrencyStores(target = false) {
+	const actor = target ? Utilities.getActor(target) : false;
+	if (!actor) {
+		worldCurrencyStores ??= readCurrencyStores(getCurrencyList(false));
+		return worldCurrencyStores;
+	}
+	const currencyList = getCurrencyList(actor);
+	if (!currencyStoresByList.has(currencyList)) {
+		currencyStoresByList.set(currencyList, readCurrencyStores(currencyList));
+	}
+	return currencyStoresByList.get(currencyList);
+}
+
+/**
+ * Whether the currency with this key has no actor store: it never lies loose, and the target's own data is never read
+ * or written for it.
+ */
+export function isHolderOnlyCurrency(target, key) {
+	return getCurrencyStores(target).get(key)?.actor === false;
+}
+
+/**
+ * Where a holder of `holderType` keeps the currency with key `key` in the target's currency list, as `{ path }` on the
+ * item, or null when none of the currency's stores names that holder type.
+ */
+export function getHolderCurrencyEntry(holderType, key, target = false) {
+	const store = getCurrencyStores(target).get(key)?.stores
+		.find(entry => entry.on === "holder" && entry.holder === holderType.id);
+	return store ? { path: store.path } : null;
+}
+
+/**
+ * The keys of the currencies a holder of `holderType` keeps in the target's currency list.
+ *
+ * @param {object} holderType
+ * @param target   The actor, token or document whose currency list applies; without one, the world's
+ */
+export function getHolderCurrencyKeys(holderType, target = false) {
+	return Array.from(getCurrencyStores(target))
+		.filter(([_, entry]) => entry.stores.some(store => store.on === "holder" && store.holder === holderType.id))
+		.map(([key]) => key);
+}
+
+/**
+ * The amount of the currency with key `path` a holder holds, read from the item's stored data, which is where it is
+ * written. Systems may prepare that value under another name: SF2e stores credits at system.price.value.sp and
+ * prepares them as system.price.value.credits. `target` is the actor whose currency list applies.
+ */
+export function getHolderAmount(item, holderType, path, target = item?.parent ?? false) {
+	const entry = getHolderCurrencyEntry(holderType, path, target);
 	if (!entry) return 0;
 	const value = foundry.utils.getProperty(item?._source ?? item, entry.path);
 	return Helpers.roundToDecimals(Utilities.sanitizeNumber(value), getCurrencyDecimals());
 }
 
 /**
- * The amounts a holder item holds, keyed by currency path.
+ * The amounts a holder item holds, keyed by currency key.
  */
-export function getHolderAmounts(item, holderType) {
-	const paths = Object.keys(holderType.currencies ?? {});
-	return Object.fromEntries(paths.map(path => [path, getHolderAmount(item, holderType, path)]));
+export function getHolderAmounts(item, holderType, target = item?.parent ?? false) {
+	return Object.fromEntries(getHolderCurrencyKeys(holderType, target)
+		.map(path => [path, getHolderAmount(item, holderType, path, target)]));
 }
 
 /**
  * The data of a new holder: a copy of the holder type's createItem holding `amounts`, keyed by currency path.
  */
-export function createHolderItem(holderType, amounts = {}) {
+export function createHolderItem(holderType, amounts = {}, target = false) {
 	const itemData = foundry.utils.deepClone(holderType.createItem ?? {});
 	delete itemData._id;
 	for (const [path, amount] of Object.entries(amounts)) {
-		const entry = getHolderCurrencyEntry(holderType, path);
+		const entry = getHolderCurrencyEntry(holderType, path, target);
 		if (entry) foundry.utils.setProperty(itemData, entry.path, amount);
 	}
 	return itemData;
@@ -706,7 +811,7 @@ function getItemsInSheetOrder(actor, exclude = new Set()) {
 }
 
 /**
- * The target's currency holders in spending order: priority first, then sheet order.
+ * The target's currency holders in sheet order, a container before its contents.
  * On item piles (including merchants and vaults), holder types with `ignoreInItemPiles` are goods.
  *
  * @param target
@@ -731,51 +836,128 @@ export function getCurrencyHolders(target, { exclude = [], hiddenOnly = false } 
 		const holderType = holderTypes.find(holderType => holderType.matches({ item }));
 		if (holderType) holders.push({ item, holderType });
 	}
-	return holders.sort((a, b) => a.holderType.priority - b.holderType.priority);
+	return holders;
 }
 
 /**
- * Stacks of an item currency stored inside the given holders whose type has `includeContents`, in holder order.
- * A stored stack differs from the currency's item data only by its container, so it is matched as if it were in that
- * container.
+ * Stacks of an item currency stored inside the actor's items, at any depth, in sheet order (a container before its
+ * contents). A stack counts unless one of the items around it has a holder type with `ignoresCurrencyItems`. On item
+ * piles a stack counts only inside a holder that is the pile's money (getCurrencyHolders). Items in `exclude`, and
+ * everything inside them, are left out.
  */
-export function getContainedCurrencyStacks(target, currency, holders) {
+export function getContainedCurrencyStacks(target, currency, { exclude = [] } = {}) {
 	const actor = Utilities.getActor(target);
 	const containedPath = Utilities.getItemTypeHandler(CONSTANTS.ITEM_TYPE_METHODS.IS_CONTAINED_PATH);
-	const itemData = currency?.data?.item;
+	const itemData = currency?.data?.item ?? currency?.item;
 	if (!actor?.items || !containedPath || !itemData) return [];
-	const stacks = [];
-	for (const { item: holder, holderType } of holders) {
-		if (!holderType.includeContents) continue;
-		const contents = actor.items.filter(item => foundry.utils.getProperty(item, containedPath) === holder.id);
-		if (!contents.length) continue;
-		const probe = foundry.utils.deepClone(itemData);
-		delete probe._id;
-		foundry.utils.setProperty(probe, containedPath, holder.id);
-		const stack = Utilities.findSimilarItem(contents, probe);
-		if (stack) stacks.push(stack);
+	return findContainedStacks(getStackContext(actor, { exclude }), itemData);
+}
+
+// What reading item-currency stacks stored inside the actor's items needs, worked out once per read: the actor's items
+// in sheet order without `exclude`, and whether currency items count inside each container.
+function getStackContext(actor, { exclude = [] } = {}) {
+	return {
+		actor,
+		pile: isValidItemPile(actor),
+		containedPath: Utilities.getItemTypeHandler(CONSTANTS.ITEM_TYPE_METHODS.IS_CONTAINED_PATH),
+		items: getItemsInSheetOrder(actor, new Set(exclude)),
+		counted: new Map()
+	};
+}
+
+// The stacks of the item currency with data `itemData` in a stack context (getStackContext), in sheet order.
+function findContainedStacks(context, itemData) {
+	const { actor, pile, containedPath, items, counted } = context;
+	if (!containedPath || !itemData) return [];
+	const matches = getCurrencyStackMatcher(itemData, containedPath);
+	return items.filter(item => {
+		const containerId = foundry.utils.getProperty(item, containedPath);
+		if (!containerId || !actor.items.has(containerId) || !matches(item, containerId)) return false;
+		if (!counted.has(containerId)) {
+			counted.set(containerId, countsCurrencyItemsIn(actor, containerId, pile, containedPath));
+		}
+		return counted.get(containerId);
+	});
+}
+
+// A test of whether an item stored in the container with id `containerId` is a stack of the item currency with data
+// `itemData`, by findSimilarItem's rules. The currency's data has no container, so it is compared as if it were stored
+// in the same container. The currency's data is copied once, when the test is made.
+function getCurrencyStackMatcher(itemData, containedPath) {
+	const similarities = game.itempiles.API.ITEM_SIMILARITIES;
+	const uniqueKeys = CONSTANTS.ITEM_FORCED_UNIQUE_KEYS;
+	const probe = foundry.utils.deepClone(itemData);
+	delete probe._id;
+	foundry.utils.setProperty(probe, containedPath, "container");
+	if (!similarities.length
+		|| !similarities.some(path => foundry.utils.hasProperty(probe, path))
+		|| uniqueKeys.some(key => foundry.utils.getProperty(probe, key))) {
+		return () => false;
 	}
-	return stacks;
+	return (item, containerId) => {
+		if (uniqueKeys.some(key => foundry.utils.getProperty(item, key))) return false;
+		foundry.utils.setProperty(probe, containedPath, containerId);
+		return !Utilities.areItemsDifferent(item instanceof Item ? item._source : item, probe);
+	};
+}
+
+// Stack tests (getCurrencyStackMatcher) for the item currencies in a currency list, as `{ currency, matches }`.
+function getCurrencyStackMatchers(currencies, containedPath) {
+	if (!containedPath) return [];
+	return currencies
+		.filter(currency => currency.type === "item" && currency.data?.item)
+		.map(currency => ({ currency, matches: getCurrencyStackMatcher(currency.data.item, containedPath) }));
+}
+
+// The actor's items by the id of the item they are stored in, each list in the actor's item order.
+function getItemsByContainer(actor, containedPath) {
+	const contents = new Map();
+	if (!actor?.items || !containedPath) return contents;
+	for (const item of actor.items) {
+		const containerId = foundry.utils.getProperty(item, containedPath);
+		if (!containerId) continue;
+		if (!contents.has(containerId)) contents.set(containerId, []);
+		contents.get(containerId).push(item);
+	}
+	return contents;
+}
+
+// Whether currency items stored in the container with id `containerId` are the actor's money: no item around them has
+// a holder type with `ignoresCurrencyItems`, and on item piles one of them is a holder that is the pile's money.
+function countsCurrencyItemsIn(actor, containerId, pile, containedPath) {
+	let counted = !pile;
+	const seen = new Set();
+	for (let id = containerId; id && actor.items.has(id) && !seen.has(id); id = foundry.utils.getProperty(actor.items.get(id), containedPath)) {
+		seen.add(id);
+		const container = actor.items.get(id);
+		const holderType = getHolderTypes().find(type => type.matches({ item: container }));
+		if (holderType?.ignoresCurrencyItems) return false;
+		if (holderType && !holderType.ignoreInItemPiles) counted = true;
+	}
+	return counted;
 }
 
 /**
- * The money an item holds: the amounts on it and on any holders stored inside it, and currency items stored inside
- * holders whose type has `includeContents`. `item` may be item data being moved, with `actor` holding what is stored
- * inside it.
+ * The money an item holds: the amounts on it and on any holders stored inside it, and the currency items stored inside
+ * it at any depth, apart from those inside a holder whose type has `ignoresCurrencyItems`. `item` may be item data
+ * being moved, with `actor` holding what is stored inside it.
  *
  * @returns {Array<{ name: string, img: string, abbreviation: string, quantity: number }>}   In currency list order
  */
 export function getMoneyHeldByItem(item, actor = item?.parent) {
+	if (!item) return [];
 	const holderTypes = getHolderTypes();
-	if (!item || !holderTypes.length) return [];
 	const containedPath = Utilities.getItemTypeHandler(CONSTANTS.ITEM_TYPE_METHODS.IS_CONTAINED_PATH);
 	const currencies = getCurrencyList(actor || false);
+	const matchers = getCurrencyStackMatchers(currencies, containedPath);
+	if (!holderTypes.length && !matchers.length) return [];
+	const contents = getItemsByContainer(actor, containedPath);
 	const totals = new Map();
 	const add = (currency, quantity) => {
 		if (quantity > 0) totals.set(currency, (totals.get(currency) ?? 0) + quantity);
 	};
 	const visited = new Set();
-	const visit = (holderItem) => {
+	const visit = (holderItem, countsStacks) => {
 		const id = holderItem.id ?? holderItem._id;
 		if (id) {
 			if (visited.has(id)) return;
@@ -784,21 +966,20 @@ export function getMoneyHeldByItem(item, actor = item?.parent) {
 		const holderType = holderTypes.find(type => type.matches({ item: holderItem }));
 		if (holderType) {
 			for (const currency of currencies) {
-				if (currency.type === "attribute") {
-					add(currency, getHolderAmount(holderItem, holderType, currency.data.path));
-				} else if (holderType.includeContents && actor && id) {
-					for (const stack of getContainedCurrencyStacks(actor, currency, [{ item: { id }, holderType }])) {
-						add(currency, Utilities.getItemQuantity(stack));
-					}
-				}
+				if (currency.type !== "attribute") continue;
+				add(currency, getHolderAmount(holderItem, holderType, getCurrencyKey(currency), actor || false));
 			}
 		}
-		if (!actor?.items || !containedPath || !id) return;
-		for (const child of actor.items) {
-			if (foundry.utils.getProperty(child, containedPath) === id) visit(child);
+		if (holderItem !== item && countsStacks && matchers.length) {
+			const containerId = foundry.utils.getProperty(holderItem, containedPath);
+			const match = matchers.find(({ matches }) => matches(holderItem, containerId));
+			if (match) add(match.currency, Utilities.getItemQuantity(holderItem));
 		}
+		if (!actor?.items || !containedPath || !id) return;
+		const inner = countsStacks && !holderType?.ignoresCurrencyItems;
+		for (const child of contents.get(id) ?? []) visit(child, inner);
 	};
-	visit(item);
+	visit(item, true);
 	return currencies.filter(currency => totals.has(currency)).map(currency => ({
 		name: currency.name,
 		img: currency.img,
@@ -834,16 +1015,17 @@ export function takeFromSources(sources, quantity) {
 
 /**
  * Where a currency can be spent from on the target, in spending order:
- * - `{ kind: "attribute", path }`: the target's own attribute (left out for exclusive currencies)
- * - `{ kind: "holder", item, holderType, path }`: an amount held by a currency holder
- * - `{ kind: "stack", item, own }`: a stack of an item currency, the target's own top-level stack or one inside a
- *   holder whose type has `includeContents`
+ * - `{ kind: "attribute", path }`: the target's own attribute, for an actor store
+ * - `{ kind: "holder", item, holderType, path }`: an amount held by a currency holder of a holder store
+ * - `{ kind: "stack", item, own }`: a stack of an item currency, the target's own top-level stack or one stored inside
+ *   another item
+ * An attribute currency is spent from its stores in list order, and from a holder store's holders in sheet order.
  *
  * @param target
  * @param currency                            A currency entry ({ type, data })
  * @param {object} options
  * @param {boolean|string} [options.holders]  true for all holders, "hidden" for hidden holders only, false for
- *                                            none; exclusive currencies always use their holders
+ *                                            none; a currency without an actor store always uses its holders
  * @param {Array<string>} [options.excludeHolders]
  */
 export function getCurrencySources(target, currency, { holders = true, excludeHolders = [] } = {}) {
@@ -858,49 +1040,48 @@ export function getCurrencySources(target, currency, { holders = true, excludeHo
 			?? Utilities.findSimilarItem(topLevelItems, itemData);
 		const sources = ownStack ? [{ kind: "stack", item: ownStack, own: true }] : [];
 		if (holders !== true) return sources;
-		const containerHolders = getCurrencyHolders(actor, { exclude: excludeHolders });
-		const containedStacks = getContainedCurrencyStacks(actor, { data: { item: itemData } }, containerHolders);
+		const containedStacks = getContainedCurrencyStacks(actor, { data: { item: itemData } }, { exclude: excludeHolders });
 		return sources.concat(containedStacks.map(item => ({ kind: "stack", item, own: false })));
 	}
 
-	const path = currency.data?.path ?? currency.path;
-	const exclusive = getExclusiveCurrencyPaths().has(path);
-	const sources = exclusive ? [] : [{ kind: "attribute", path }];
-	if (!holders && !exclusive) return sources;
-	const hiddenOnly = holders === "hidden" && !exclusive;
-	for (const { item, holderType } of getCurrencyHolders(actor, { exclude: excludeHolders, hiddenOnly })) {
-		if (!getHolderCurrencyEntry(holderType, path)) continue;
-		sources.push({ kind: "holder", item, holderType, path });
+	const path = getCurrencyKey(currency);
+	const entry = getCurrencyStores(actor).get(path) ?? ACTOR_ONLY;
+	const hiddenOnly = holders === "hidden" && entry.actor;
+	const currencyHolders = holders || !entry.actor
+		? getCurrencyHolders(actor, { exclude: excludeHolders, hiddenOnly })
+		: [];
+	const sources = [];
+	for (const store of entry.stores) {
+		if (store.on === "actor") {
+			sources.push({ kind: "attribute", path });
+			continue;
+		}
+		for (const { item, holderType } of currencyHolders) {
+			if (holderType.id === store.holder) sources.push({ kind: "holder", item, holderType, path });
+		}
 	}
 	return sources;
 }
 
 /**
- * Where received attribute currency goes on the target:
- * - `{ kind: "holder", item, holderType, path }`: the first holder whose type receives the currency, or for exclusive
- *   currencies the first holder that holds it
- * - `{ kind: "create", holderType, path }`: no such holder exists, so one is created
- * - `{ kind: "attribute", path }`: the target's own attribute
- * - `null`: an exclusive currency that no holder type can take
+ * Where received attribute currency goes on the target. The currency's stores are tried in list order.
+ * - An actor store always takes it: `{ kind: "attribute", path }`.
+ * - A holder store takes it on its first holder in sheet order: `{ kind: "holder", item, holderType, path }`. With
+ *   none, a new one from the holder type's `createItem`: `{ kind: "create", holderType, path }`.
+ * Returns `null` when no store can take it.
  */
 export function getCurrencyReceiver(target, path, { excludeHolders = [] } = {}) {
 	const actor = Utilities.getActor(target);
-	const holderTypes = getHolderTypes();
-	const exclusive = getExclusiveCurrencyPaths().has(path);
-	const receiverType = holderTypes.find(holderType => holderType.receive?.includes(path));
-	let candidateTypes = [];
-	if (receiverType) {
-		candidateTypes = [receiverType];
-	} else if (exclusive) {
-		candidateTypes = holderTypes.filter(holderType => getHolderCurrencyEntry(holderType, path));
-	}
-	if (candidateTypes.length) {
-		const holder = getCurrencyHolders(actor, { exclude: excludeHolders })
-			.find(({ holderType }) => candidateTypes.some(type => type.id === holderType.id));
+	const entry = getCurrencyStores(actor).get(path) ?? ACTOR_ONLY;
+	const holders = getCurrencyHolders(actor, { exclude: excludeHolders });
+	for (const store of entry.stores) {
+		if (store.on === "actor") return { kind: "attribute", path };
+		const holder = holders.find(({ holderType }) => holderType.id === store.holder);
 		if (holder) return { kind: "holder", ...holder, path };
-		if (receiverType) return { kind: "create", holderType: receiverType, path };
+		const holderType = getHolderTypes().find(type => type.id === store.holder);
+		if (holderType?.createItem) return { kind: "create", holderType, path };
 	}
-	return exclusive ? null : { kind: "attribute", path };
+	return null;
 }
 
 export function getHeldCurrencyBreakdown(target) {
@@ -914,11 +1095,11 @@ export function getHeldCurrencyBreakdown(target) {
 		if (ownQuantity) sources.push({ name: actor.name, quantity: ownQuantity });
 		if (currency.type === "attribute") {
 			for (const { item, holderType } of holders) {
-				const quantity = getHolderAmount(item, holderType, currency.path);
+				const quantity = getHolderAmount(item, holderType, currency.path, actor);
 				if (quantity) sources.push({ name: item.name, quantity });
 			}
 		} else {
-			for (const stack of getContainedCurrencyStacks(actor, currency, holders)) {
+			for (const stack of getContainedCurrencyStacks(actor, currency)) {
 				const container = actor.items.get(foundry.utils.getProperty(stack, containedPath));
 				sources.push({ name: container?.name ?? stack.name, quantity: Utilities.getItemQuantity(stack) });
 			}
@@ -954,7 +1135,7 @@ export function canAffordExactCurrencies(target, currencies) {
 		.every(currency => {
 			const held = heldCurrencies.find(heldCurrency => {
 				if (heldCurrency.type !== currency.type) return false;
-				if (currency.type === "attribute") return heldCurrency.path === currency.data.path;
+				if (currency.type === "attribute") return heldCurrency.path === getCurrencyKey(currency);
 				return heldCurrency.data?.item && !Utilities.areItemsDifferent(heldCurrency.data.item, currency.data.item);
 			});
 			return (held?.quantity ?? 0) >= currency.quantity;
@@ -962,28 +1143,30 @@ export function canAffordExactCurrencies(target, currencies) {
 }
 
 /**
- * Applies exclusive currencies and, when `includeHolders` is set, adds holder amounts to attribute currencies.
+ * Leaves the actor's own value out of currencies without an actor store and, when `includeHolders` is set, adds holder
+ * amounts to attribute currencies and the stacks stored inside the actor's items to item currencies.
  * Returns new currency objects for anything it changes, so the cached entries keep the actor's own quantities.
  * `includeHolders: "hidden"` only adds hidden holders, for operations where visible holders travel as items.
  */
 function addHeldCurrencies(actor, currencies, { includeHolders = false, excludeHolders = [] } = {}) {
-	const exclusivePaths = getExclusiveCurrencyPaths();
-	if (!includeHolders && !exclusivePaths.size) return currencies;
+	const currencyStores = getCurrencyStores(actor);
 	const holders = includeHolders
 		? getCurrencyHolders(actor, { exclude: excludeHolders, hiddenOnly: includeHolders === "hidden" })
 		: [];
 	return currencies.map(currency => {
 		if (currency.type === "item") {
-			const stacks = getContainedCurrencyStacks(actor, currency, holders);
+			if (includeHolders !== true) return currency;
+			const stacks = getContainedCurrencyStacks(actor, currency, { exclude: excludeHolders });
 			if (!stacks.length) return currency;
 			const quantity = stacks.reduce((total, stack) => total + Utilities.getItemQuantity(stack), currency.quantity);
 			return { ...currency, quantity };
 		}
 		if (currency.type !== "attribute") return currency;
-		if (!exclusivePaths.has(currency.path) && !holders.length) return currency;
-		let quantity = exclusivePaths.has(currency.path) ? 0 : currency.quantity;
+		const holderOnly = currencyStores.get(currency.path)?.actor === false;
+		if (!holderOnly && !holders.length) return currency;
+		let quantity = holderOnly ? 0 : currency.quantity;
 		for (const { item, holderType } of holders) {
-			quantity += getHolderAmount(item, holderType, currency.path);
+			quantity += getHolderAmount(item, holderType, currency.path, actor);
 		}
 		return { ...currency, quantity: Helpers.roundToDecimals(quantity, getCurrencyDecimals()) };
 	});
@@ -1807,6 +1990,11 @@ export function getCostOfItem(item, defaultCurrencies = false) {
 	return Math.max(0, overallCost);
 }
 
+// Whether two prices or currencies have the same attribute key, or both have none (item currencies).
+function hasSameDataKey(a, b) {
+	return (a?.data?.key ?? a?.data?.path) === (b?.data?.key ?? b?.data?.path);
+}
+
 function getItemFlagPriceData(priceData, quantity, modifier, defaultCurrencies, currencyList) {
 
 	return priceData.map(priceGroup => {
@@ -1823,7 +2011,7 @@ function getItemFlagPriceData(priceData, quantity, modifier, defaultCurrencies, 
 			}
 
 			const isRegularCurrency = !price.secondary ? currencyList.find(currency => {
-				return currency.name === price.name && currency.img === price.img && (currency.data.uuid === price.data.uuid || currency.data.path === price.data.path)
+				return currency.name === price.name && currency.img === price.img && (currency.data.uuid === price.data.uuid || hasSameDataKey(currency, price))
 			}) : false;
 
 			const totalCost = isRegularCurrency ? price.quantity * isRegularCurrency.exchangeRate : 0;
@@ -2086,7 +2274,7 @@ export function getPriceData({
 	const overheadCostPrices = overheadCost.filter(price => price?.prices?.length)
 		.map(price => price.prices.filter(subPrice => subPrice.secondary)).flat()
 		.reduce((acc, price) => {
-			const index = acc.findIndex(p => p.name === price.name && p.img === price.img && (p?.data?.uuid === price?.data?.uuid || p?.data?.path === price?.data?.path));
+			const index = acc.findIndex(p => p.name === price.name && p.img === price.img && (p?.data?.uuid === price?.data?.uuid || hasSameDataKey(p, price)));
 			if (index === -1) {
 				acc.push(price);
 			} else {
@@ -2102,7 +2290,7 @@ export function getPriceData({
 
 	for (const price of priceData) {
 		price.basePrices = price.basePrices.concat(overheadCostPrices).reduce((acc, price) => {
-			const index = acc.findIndex(p => p.name === price.name && p.img === price.img && (p?.data?.uuid === price?.data?.uuid || p?.data?.path === price?.data?.path));
+			const index = acc.findIndex(p => p.name === price.name && p.img === price.img && (p?.data?.uuid === price?.data?.uuid || hasSameDataKey(p, price)));
 			if (index === -1) {
 				acc.push(price);
 			} else {
@@ -2112,7 +2300,7 @@ export function getPriceData({
 			return acc;
 		}, []);
 		price.prices = price.prices.concat(overheadCostPrices).reduce((acc, price) => {
-			const index = acc.findIndex(p => p.name === price.name && p.img === price.img && (p?.data?.uuid === price?.data?.uuid || p?.data?.path === price?.data?.path));
+			const index = acc.findIndex(p => p.name === price.name && p.img === price.img && (p?.data?.uuid === price?.data?.uuid || hasSameDataKey(p, price)));
 			if (index === -1) {
 				acc.push(price);
 			} else {
@@ -2163,12 +2351,13 @@ export function getPriceData({
 			}
 
 			if (price.type === "attribute") {
+				const key = getCurrencyKey(price);
 				const heldCurrency = recipientCurrencies.find(currency => {
-					return currency.type === "attribute" && currency.path === price.data.path;
+					return currency.type === "attribute" && currency.path === key;
 				});
 				const attributeQuantity = heldCurrency
 					? heldCurrency.quantity
-					: Utilities.sanitizeNumber(foundry.utils.getProperty(buyer, price.data.path));
+					: (price.data.path ? Utilities.sanitizeNumber(foundry.utils.getProperty(buyer, price.data.path)) : 0);
 				price.buyerQuantity = attributeQuantity;
 
 				if (price.percent) {
@@ -2989,7 +3178,7 @@ export async function updateVaultLog(itemPile, {
 	}
 
 	for (const [key, quantity] of Object.entries(attributes)) {
-		const currency = currencies.find(currency => currency.data.path === key);
+		const currency = currencies.find(currency => getCurrencyKey(currency) === key);
 		if (currency) {
 			formattedCurrencies.push({
 				actor: actor?.name ?? false,

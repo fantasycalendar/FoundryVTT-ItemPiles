@@ -49,7 +49,7 @@
 		<CurrencyList {store}/>
 
 		<footer>
-			<button on:click|once={requestSubmit} type="button">
+			<button data-action="save" on:click|once={requestSubmit} type="button">
 				<i class="far fa-save"></i> {localize("Save")}
 			</button>
 			<button on:click|once={() => { application.close(); }} type="button">

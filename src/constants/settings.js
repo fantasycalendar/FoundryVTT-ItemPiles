@@ -1,7 +1,7 @@
 import { SYSTEMS } from "../systems.js";
 import { refreshItemTypesThatCanStack } from "../helpers/utilities.js";
 import { applySystemSpecificStyles } from "../settings.js";
-import { clearHolderTypeCache } from "../helpers/pile-utilities.js";
+import { clearHolderTypeCache, clearCurrencyStoreCache } from "../helpers/pile-utilities.js";
 import { cachedActorCurrencies, cachedCurrencyList } from "../helpers/caches.js";
 
 const SETTINGS = {
@@ -104,7 +104,12 @@ const SETTINGS = {
 			config: false,
 			system: true,
 			default: SYSTEMS.DATA.CURRENCIES,
-			type: Array
+			type: Array,
+			onChange: () => {
+				clearCurrencyStoreCache();
+				cachedActorCurrencies.clear();
+				cachedCurrencyList.clear();
+			}
 		},
 
 		[SETTINGS.SECONDARY_CURRENCIES]: {
@@ -117,7 +122,12 @@ const SETTINGS = {
 			config: false,
 			system: true,
 			default: SYSTEMS.DATA.SECONDARY_CURRENCIES,
-			type: Array
+			type: Array,
+			onChange: () => {
+				clearCurrencyStoreCache();
+				cachedActorCurrencies.clear();
+				cachedCurrencyList.clear();
+			}
 		},
 
 		[SETTINGS.CURRENCY_DECIMAL_DIGITS]: {

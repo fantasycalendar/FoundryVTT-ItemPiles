@@ -223,8 +223,8 @@ class API {
 			if (typeof currency.data !== "object") {
 				throw Helpers.custom_error("setCurrencies | currency.data must be of type object");
 			}
-			if (typeof currency.data.path !== "string" && typeof currency.data.uuid !== "string" && typeof currency.data.item !== "object") {
-				throw Helpers.custom_error("setCurrencies | currency.data must contain either \"path\" (string), \"uuid\" (string), or \"item\" (object)");
+			if (typeof currency.data.path !== "string" && typeof currency.data.key !== "string" && typeof currency.data.uuid !== "string" && typeof currency.data.item !== "object") {
+				throw Helpers.custom_error("setCurrencies | currency.data must contain either \"path\" (string), \"key\" (string), \"uuid\" (string), or \"item\" (object)");
 			}
 			if (currency.img && typeof currency.img !== "string") {
 				throw Helpers.custom_error("setCurrencies | currency.img must be of type string");
@@ -256,8 +256,8 @@ class API {
 			if (typeof currency.data !== "object") {
 				throw Helpers.custom_error("setSecondaryCurrencies | currency.data must be of type object");
 			}
-			if (typeof currency.data.path !== "string" && typeof currency.data.uuid !== "string" && typeof currency.data.item !== "object") {
-				throw Helpers.custom_error("setSecondaryCurrencies | currency.data must contain either \"path\" (string), \"uuid\" (string), or \"item\" (object)");
+			if (typeof currency.data.path !== "string" && typeof currency.data.key !== "string" && typeof currency.data.uuid !== "string" && typeof currency.data.item !== "object") {
+				throw Helpers.custom_error("setSecondaryCurrencies | currency.data must contain either \"path\" (string), \"key\" (string), \"uuid\" (string), or \"item\" (object)");
 			}
 			if (currency.img && typeof currency.img !== "string") {
 				throw Helpers.custom_error("setSecondaryCurrencies | currency.img must be of type string");
@@ -453,14 +453,16 @@ class API {
 	 *     type: string ["attribute"/"item"],
 	 *     img: string,
 	 *     abbreviation: string,
-	 *     data: Object<{ path: string }|{ uuid: string }|{ item: object }>,
+	 *     data: Object<{ path: string }|{ key: string }|{ uuid: string }|{ item: object }>,
+	 *     stores: undefined|Array<{ on: "actor" }|{ on: "holder", holder: string, path: string }>,
 	 *     exchangeRate: number
 	 *   }>,
 	 *   SECONDARY_CURRENCIES: Array<{
 	 *     type: string ["attribute"/"item"],
 	 *     img: string,
 	 *     abbreviation: string,
-	 *     data: Object<{ path: string }|{ uuid: string }|{ item: object }>
+	 *     data: Object<{ path: string }|{ key: string }|{ uuid: string }|{ item: object }>,
+	 *     stores: undefined|Array<{ on: "actor" }|{ on: "holder", holder: string, path: string }>
 	 *   }>,
 	 *   CURRENCY_DECIMAL_DIGITS: undefined/number
 	 * }>} inData
@@ -648,8 +650,8 @@ class API {
 			if (typeof currency.data !== "object") {
 				throw Helpers.custom_error("addSystemIntegration | CURRENCIES | currency.data must be of type object");
 			}
-			if (typeof currency.data.path !== "string" && typeof currency.data.uuid !== "string" && typeof currency.data.item !== "object") {
-				throw Helpers.custom_error("addSystemIntegration | CURRENCIES | currency.data must contain either \"path\" (string), \"uuid\" (string), or \"item\" (object)");
+			if (typeof currency.data.path !== "string" && typeof currency.data.key !== "string" && typeof currency.data.uuid !== "string" && typeof currency.data.item !== "object") {
+				throw Helpers.custom_error("addSystemIntegration | CURRENCIES | currency.data must contain either \"path\" (string), \"key\" (string), \"uuid\" (string), or \"item\" (object)");
 			}
 			if (currency.img && typeof currency.img !== "string") {
 				throw Helpers.custom_error("addSystemIntegration | CURRENCIES | currency.img must be of type string");
@@ -673,8 +675,8 @@ class API {
 				if (typeof currency.data !== "object") {
 					throw Helpers.custom_error("addSystemIntegration | SECONDARY_CURRENCIES | currency.data must be of type object");
 				}
-				if (typeof currency.data.path !== "string" && typeof currency.data.uuid !== "string" && typeof currency.data.item !== "object") {
-					throw Helpers.custom_error("addSystemIntegration | SECONDARY_CURRENCIES | currency.data must contain either \"path\" (string), \"uuid\" (string), or \"item\" (object)");
+				if (typeof currency.data.path !== "string" && typeof currency.data.key !== "string" && typeof currency.data.uuid !== "string" && typeof currency.data.item !== "object") {
+					throw Helpers.custom_error("addSystemIntegration | SECONDARY_CURRENCIES | currency.data must contain either \"path\" (string), \"key\" (string), \"uuid\" (string), or \"item\" (object)");
 				}
 				if (currency.img && typeof currency.img !== "string") {
 					throw Helpers.custom_error("addSystemIntegration | SECONDARY_CURRENCIES | currency.img must be of type string");

@@ -877,9 +877,13 @@ export default class PrivateAPI {
 		const targetActor = Utilities.getActor(targetUuid);
 
 		const sourceAttributes = PileUtilities.getActorCurrencies(sourceDocument).filter(entry => entry.type === "attribute");
+		// Only the actors' own values move. A currency without an actor store, on either side, lives on holders, which
+		// move as items.
 		const attributesToTransfer = sourceAttributes.filter(attribute => {
-			return foundry.utils.hasProperty(targetActor, attribute.data.path);
-		}).map(attribute => attribute.data.path);
+			return !PileUtilities.isHolderOnlyCurrency(sourceDocument, attribute.path)
+				&& !PileUtilities.isHolderOnlyCurrency(targetActor, attribute.path)
+				&& foundry.utils.hasProperty(targetActor, attribute.data.path);
+		}).map(attribute => ({ path: attribute.data.path, quantity: attribute.quantity }));
 
 		const sourceTransaction = new Transaction(sourceDocument);
 		await sourceTransaction.appendDocumentChanges(attributesToTransfer, { remove: true });

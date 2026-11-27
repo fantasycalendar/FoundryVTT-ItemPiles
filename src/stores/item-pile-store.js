@@ -593,10 +593,9 @@ export default class ItemPileStore {
 		}
 
 		// Only edited rows are saved, each onto the document it shows: the pile, or the container whose currency it is.
-		// Exclusive currencies only exist on holders, so the pile's own value at their path is never written.
+		// Currencies without an actor store only exist on holders, so the pile's own value at their key is never written.
 		const pileQuantities = {};
 		const containerUpdates = new Map();
-		const exclusivePaths = PileUtilities.getExclusiveCurrencyPaths();
 		for (const attribute of get(this.attributes)) {
 			const quantity = get(attribute.quantity);
 			const document = attribute.parent;
@@ -606,7 +605,7 @@ export default class ItemPileStore {
 				const update = containerUpdates.get(document.id) ?? { _id: document.id };
 				update[attribute.path] = quantity;
 				containerUpdates.set(document.id, update);
-			} else if (!exclusivePaths.has(attribute.path)) {
+			} else if (!PileUtilities.isHolderOnlyCurrency(this.actor, attribute.path)) {
 				attributesToUpdate[attribute.path] = quantity;
 			}
 		}

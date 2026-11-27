@@ -15,14 +15,10 @@
 	export let elementRoot;
 
 	const L = (key, data) => localize(`ITEM-PILES.Applications.CurrencyHoldersEditor.${key}`, data);
-	const OPTIONS = ["deleteWhenEmpty", "hidden", "ignoreInItemPiles", "includeContents"];
-
-	const currencyChoices = getSetting(SETTINGS.CURRENCIES).concat(getSetting(SETTINGS.SECONDARY_CURRENCIES))
-		.filter(currency => currency.type === "attribute" && currency.data?.path)
-		.map(currency => ({ path: currency.data.path, name: localize(currency.name) }));
+	const OPTIONS = ["deleteWhenEmpty", "hidden", "ignoreInItemPiles", "ignoresCurrencyItems"];
 
 	function toForm(holderType) {
-		const { id, name, filter, currencies, receive, createItem, priority, ...rest } = holderType;
+		const { id, name, filter, createItem, ...rest } = holderType;
 		return {
 			id,
 			name: name ?? "",
@@ -30,14 +26,7 @@
 				path: entry.path,
 				filters: Array.isArray(entry.filters) ? entry.filters.join(", ") : entry.filters
 			})),
-			currencies: Object.entries(currencies ?? {}).map(([currency, entry]) => ({
-				currency,
-				path: entry.path ?? "",
-				exclusive: !!entry.exclusive,
-				receive: !!receive?.includes(currency)
-			})),
 			createItem: createItem ?? null,
-			priority: priority ?? 0,
 			...Object.fromEntries(OPTIONS.map(option => [option, !!rest[option]]))
 		};
 	}
@@ -45,19 +34,13 @@
 	function fromForm(form) {
 		const holderType = {
 			id: form.id,
-			filter: form.filter.map(entry => ({ path: entry.path.trim(), filters: entry.filters })),
-			currencies: Object.fromEntries(form.currencies.map(row => {
-				return [row.currency, row.exclusive ? { path: row.path.trim(), exclusive: true } : { path: row.path.trim() }];
-			}))
+			filter: form.filter.map(entry => ({ path: entry.path.trim(), filters: entry.filters }))
 		};
 		if (form.name.trim()) holderType.name = form.name.trim();
-		const receive = form.currencies.filter(row => row.receive).map(row => row.currency);
-		if (receive.length) holderType.receive = receive;
 		if (form.createItem) holderType.createItem = form.createItem;
 		for (const option of OPTIONS) {
 			if (form[option]) holderType[option] = true;
 		}
-		if (Number(form.priority)) holderType.priority = Number(form.priority);
 		return holderType;
 	}
 
@@ -66,7 +49,7 @@
 	let errors = [];
 
 	function addHolderType() {
-		holderTypes = [...holderTypes, toForm({ id: foundry.utils.randomID(), filter: [], currencies: {} })];
+		holderTypes = [...holderTypes, toForm({ id: foundry.utils.randomID(), filter: [] })];
 	}
 
 	function removeHolderType(index) {
@@ -82,23 +65,6 @@
 	function removeFilter(holderType, index) {
 		holderType.filter.splice(index, 1);
 		holderTypes = holderTypes;
-	}
-
-	function addCurrency(holderType) {
-		const used = new Set(holderType.currencies.map(row => row.currency));
-		const currency = currencyChoices.find(choice => !used.has(choice.path))?.path ?? "";
-		holderType.currencies = [...holderType.currencies, { currency, path: "", exclusive: false, receive: false }];
-		holderTypes = holderTypes;
-	}
-
-	function removeCurrency(holderType, index) {
-		holderType.currencies.splice(index, 1);
-		holderTypes = holderTypes;
-	}
-
-	function choicesFor(row) {
-		if (!row.currency || currencyChoices.some(choice => choice.path === row.currency)) return currencyChoices;
-		return [...currencyChoices, { path: row.currency, name: row.currency }];
 	}
 
 	async function dropItem(holderType, dropData) {
@@ -131,21 +97,6 @@
 				cardMessages.push(L("ErrorNoFilter"));
 			} else if (form.filter.some(entry => !entry.path.trim() || !String(entry.filters).trim())) {
 				cardMessages.push(L("ErrorFilterIncomplete"));
-			}
-			if (!form.currencies.length) cardMessages.push(L("ErrorNoCurrency"));
-			const seen = new Set();
-			for (const row of form.currencies) {
-				if (!row.currency) {
-					cardMessages.push(L("ErrorNoCurrencyChosen"));
-					continue;
-				}
-				const currency = choicesFor(row).find(choice => choice.path === row.currency)?.name ?? row.currency;
-				if (seen.has(row.currency)) cardMessages.push(L("ErrorDuplicateCurrency", { currency }));
-				seen.add(row.currency);
-				if (!row.path.trim()) cardMessages.push(L("ErrorCurrencyPath", { currency }));
-			}
-			if (form.currencies.some(row => row.receive) && !form.createItem) {
-				cardMessages.push(L("ErrorMissingItem"));
 			}
 			if (cardMessages.length) messages[form.id] = [...new Set(cardMessages)];
 		}
@@ -204,38 +155,6 @@
 					{/each}
 				</table>
 
-				<h4>{L("Currencies")}</h4>
-				<table>
-					<tr>
-						<th>{L("Currency")}</th>
-						<th data-tooltip={L("PathHint")}>{L("Path")}</th>
-						<th class="custom-check" data-tooltip={L("ExclusiveHint")}>{L("Exclusive")}</th>
-						<th class="custom-check" data-tooltip={L("ReceivesHint")}>{L("Receives")}</th>
-						<th class="custom-small">
-							<a class="item-piles-clickable" data-action="add-currency" on:click={() => addCurrency(holderType)}>
-								<i class="fas fa-plus"></i>
-							</a>
-						</th>
-					</tr>
-					{#each holderType.currencies as row, currencyIndex (currencyIndex)}
-						<tr class="item-piles-holder-currency">
-							<td>
-								<select name="currency" bind:value={row.currency}>
-									{#each choicesFor(row) as choice (choice.path)}
-										<option value={choice.path}>{choice.name}</option>
-									{/each}
-								</select>
-							</td>
-							<td><PropertyPathInput name="path" placeholder="system.currency.gp" templateType="Item" bind:value={row.path}/></td>
-							<td class="custom-check"><input type="checkbox" name="exclusive" bind:checked={row.exclusive}/></td>
-							<td class="custom-check"><input type="checkbox" name="receive" bind:checked={row.receive}/></td>
-							<td class="custom-small">
-								<button type="button" on:click={() => removeCurrency(holderType, currencyIndex)}><i class="fas fa-times"></i></button>
-							</td>
-						</tr>
-					{/each}
-				</table>
-
 				<h4 data-tooltip={L("ItemToCreateHint")}>{L("ItemToCreate")}</h4>
 				<DropZone class="item-piles-holder-item" callback={(dropData) => dropItem(holderType, dropData)}>
 					{#if holderType.createItem}
@@ -257,11 +176,9 @@
 					<label data-tooltip={L("NotMoneyOnItemPilesHint")}>
 						<input type="checkbox" name="ignoreInItemPiles" bind:checked={holderType.ignoreInItemPiles}/>
 						{L("NotMoneyOnItemPiles")}</label>
-					<label data-tooltip={L("CountItemsInsideHint")}>
-						<input type="checkbox" name="includeContents" bind:checked={holderType.includeContents}/>
-						{L("CountItemsInside")}</label>
-					<label data-tooltip={L("SpendingOrderHint")}>{L("SpendingOrder")}
-						<input type="number" name="priority" bind:value={holderType.priority}/></label>
+					<label data-tooltip={L("IgnoresCurrencyItemsHint")}>
+						<input type="checkbox" name="ignoresCurrencyItems" bind:checked={holderType.ignoresCurrencyItems}/>
+						{L("IgnoresCurrencyItems")}</label>
 				</div>
 
 				{#if cardErrors[holderType.id]}

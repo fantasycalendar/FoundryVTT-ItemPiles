@@ -117,7 +117,7 @@ export default class Transaction {
 			let original = 0;
 			if (!change.isNew) {
 				original = change.holderType
-					? PileUtilities.getHolderAmount(change.source, change.holderType, path)
+					? PileUtilities.getHolderAmount(change.source, change.holderType, path, this.document)
 					: foundry.utils.getProperty(change.source, path);
 			}
 			change.fields.set(path, createValueRecord(original));
@@ -272,8 +272,8 @@ export default class Transaction {
 		};
 	}
 
-	// The document's own storage is spent before any holder. Exclusive currencies are never read from or written to the
-	// document itself, and an exclusive shortfall throws before anything is written.
+	// Stores are spent in list order (getCurrencySources). A currency without an actor store is never read from or
+	// written to the document itself, and a shortfall of such a currency throws before anything is written.
 	async appendCurrencyChanges(entries, {
 		set = false, remove = false, onlyDelta = false, keepIfZero = false, holders = true, excludeHolders = []
 	} = {}) {
@@ -302,16 +302,16 @@ export default class Transaction {
 	}
 
 	appendAttributeCurrencyChange(entry, { set, remove, onlyDelta, holders, excludeHolders }) {
-		const path = entry.data?.path ?? entry.path;
+		const path = PileUtilities.getCurrencyKey(entry);
 		if (!path) return;
-		const exclusive = PileUtilities.getExclusiveCurrencyPaths().has(path);
+		const holderOnly = PileUtilities.isHolderOnlyCurrency(this.document, path);
 
 		let quantity = Math.abs(Utilities.sanitizeNumber(entry.quantity));
 		let isRemoval = remove;
 
 		if (set) {
 			const target = Utilities.sanitizeNumber(entry.quantity);
-			if (!exclusive) {
+			if (!holderOnly) {
 				const record = this.getAttributeValueRecord(path);
 				const deltaBefore = record.delta;
 				applyValueChange(record, target, { set: true, onlyDelta });
@@ -327,12 +327,12 @@ export default class Transaction {
 		if (!quantity) return;
 
 		if (onlyDelta) {
-			this.addCurrencyDelta(path, isRemoval ? -quantity : quantity, { own: !exclusive });
-			if (!exclusive) {
+			this.addCurrencyDelta(path, isRemoval ? -quantity : quantity, { own: !holderOnly });
+			if (!holderOnly) {
 				applyValueChange(this.getAttributeValueRecord(path), quantity, { remove: isRemoval, onlyDelta: true });
 			}
 		} else if (isRemoval) {
-			this.removeAttributeCurrency(entry, path, quantity, { exclusive, holders, excludeHolders });
+			this.removeAttributeCurrency(entry, path, quantity, { holderOnly, holders, excludeHolders });
 		} else {
 			this.receiveAttributeCurrency(path, quantity, { excludeHolders });
 		}
@@ -346,13 +346,13 @@ export default class Transaction {
 		return heldAmounts.concat(pendingAmounts).reduce((total, amount) => total + amount, 0);
 	}
 
-	removeAttributeCurrency(entry, path, quantity, { exclusive, holders, excludeHolders }) {
+	removeAttributeCurrency(entry, path, quantity, { holderOnly, holders, excludeHolders }) {
 		this.addCurrencyDelta(path, -quantity);
 		const sources = PileUtilities.getCurrencySources(this.document, entry, { holders, excludeHolders });
 		const access = sources.map(source => this.getCurrencySourceAccess(source));
 		const shortfall = PileUtilities.takeFromSources(access, quantity);
 		if (shortfall <= 0) return;
-		if (exclusive) {
+		if (holderOnly) {
 			const message = `${this.document.name} does not hold enough "${path}" to remove ${quantity}`;
 			throw Helpers.custom_error(`Transaction | ${message}`);
 		}
@@ -383,7 +383,7 @@ export default class Transaction {
 
 	getPendingHolderCreations(path) {
 		return Array.from(this.items.values()).filter(change => {
-			return change.isNew && change.holderType && PileUtilities.getHolderCurrencyEntry(change.holderType, path);
+			return change.isNew && change.holderType && PileUtilities.getHolderCurrencyEntry(change.holderType, path, this.document);
 		});
 	}
 
@@ -414,7 +414,7 @@ export default class Transaction {
 	shouldItemBeDeleted(change) {
 		if (change.holderType?.deleteWhenEmpty && change.fields.size) {
 			const amounts = {
-				...PileUtilities.getHolderAmounts(change.source, change.holderType),
+				...PileUtilities.getHolderAmounts(change.source, change.holderType, this.document),
 				...getFieldValues(change)
 			};
 			if (Object.values(amounts).every(amount => amount <= 0)) return true;
@@ -427,7 +427,7 @@ export default class Transaction {
 		const updates = {};
 		for (const [path, record] of change.fields) {
 			if (change.holderType && record.value === record.original) continue;
-			const entry = change.holderType ? PileUtilities.getHolderCurrencyEntry(change.holderType, path) : { path };
+			const entry = change.holderType ? PileUtilities.getHolderCurrencyEntry(change.holderType, path, this.document) : { path };
 			if (entry) updates[entry.path] = record.value;
 		}
 		return updates;
@@ -522,7 +522,7 @@ export default class Transaction {
 
 	getCreationData(change) {
 		if (change.holderType) {
-			const itemData = PileUtilities.createHolderItem(change.holderType, getFieldValues(change));
+			const itemData = PileUtilities.createHolderItem(change.holderType, getFieldValues(change), this.document);
 			itemData._id ??= foundry.utils.randomID();
 			return itemData;
 		}

@@ -218,7 +218,9 @@
 						<FilePicker type="imagevideo" showImage={true} showInput={false} bind:value={price.img}/>
 					</div>
 					<div>
-						{#if price.type === "attribute"}
+						{#if price.type === "attribute" && price.data.key !== undefined && price.data.path === undefined}
+							<input type="text" value={price.data.key} disabled/>
+						{:else if price.type === "attribute"}
 							<input type="text" bind:value={price.data.path} placeholder="system.attributes.hp.value"/>
 						{:else}
 							<button type="button" on:click={() => editItem(index)}>

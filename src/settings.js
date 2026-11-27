@@ -39,7 +39,9 @@ export async function applySoftMigration(migrationKey) {
 		const currentSettingValue = Helpers.getSetting(settingsKey);
 		const newValue = settingsKey === SETTINGS.CURRENCY_HOLDERS
 			? mergeHolderTypes(currentSettingValue, values)
-			: foundry.utils.mergeObject(currentSettingValue, values);
+			: [SETTINGS.CURRENCIES, SETTINGS.SECONDARY_CURRENCIES].includes(settingsKey)
+				? mergeCurrencyLists(currentSettingValue, values)
+				: foundry.utils.mergeObject(currentSettingValue, values);
 		await Helpers.setSetting(settingsKey, newValue);
 	}
 	await Helpers.setSetting(SETTINGS.SYSTEM_VERSION, SYSTEMS.DATA.VERSION ?? "");
@@ -59,6 +61,26 @@ function mergeHolderTypes(current, incoming) {
 		} else {
 			merged.push(foundry.utils.deepClone(holderType));
 		}
+	}
+	return merged;
+}
+
+/**
+ * Currencies from a migration are matched to the currencies in the settings by key (`data.key`, or `data.path`). Each
+ * applies only the fields it gives to its match, and its `stores` replace the saved list whole. Migration entries
+ * without a match are skipped, and currencies in the settings that the migration does not name are kept, so a GM's own
+ * currencies, names and deletions stay.
+ */
+function mergeCurrencyLists(current, incoming) {
+	const merged = Array.isArray(current) ? foundry.utils.deepClone(current) : [];
+	const keyOf = (currency) => currency?.data?.key ?? currency?.data?.path;
+	for (const entry of Array.isArray(incoming) ? incoming : []) {
+		const key = keyOf(entry);
+		const index = key ? merged.findIndex(currency => keyOf(currency) === key) : -1;
+		if (index === -1) continue;
+		const { stores, ...fields } = foundry.utils.deepClone(entry);
+		merged[index] = foundry.utils.mergeObject(merged[index], fields, { inplace: false });
+		if (stores !== undefined) merged[index].stores = stores;
 	}
 	return merged;
 }

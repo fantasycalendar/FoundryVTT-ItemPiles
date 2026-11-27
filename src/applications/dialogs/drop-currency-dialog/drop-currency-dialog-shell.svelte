@@ -28,10 +28,10 @@
 		includeHolders
 	});
 
-	// Editing sets the pile's own values, and exclusive currencies have none: they only exist on currency holders.
-	const exclusivePaths = settings?.getUpdates ? PileUtilities.getExclusiveCurrencyPaths() : new Set();
+	// Editing sets the pile's own values, and currencies without an actor store have none: they only exist on currency holders.
+	const holderOnly = (path) => !!settings?.getUpdates && PileUtilities.isHolderOnlyCurrency(sourceActor, path);
 
-	let attributes = currencies.filter(entry => entry.type === "attribute" && !exclusivePaths.has(entry.path))
+	let attributes = currencies.filter(entry => entry.type === "attribute" && !holderOnly(entry.path))
 		.map(currency => {
 			currency.currentQuantity = 0;
 			return currency;
