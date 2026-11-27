@@ -445,6 +445,10 @@ function containsFunction(value) {
 	return Object.values(value).some(containsFunction);
 }
 
+function isFilterValue(value) {
+	return ["string", "number", "boolean"].includes(typeof value);
+}
+
 /**
  * Problems with a list of currency holder types, as messages naming the entry. Holder types are plain data so that
  * they can be stored in the Currency Holders setting and edited by GMs.
@@ -473,9 +477,10 @@ export function validateCurrencyHolders(holderTypes) {
 			errors.push(`${prefix}.filter must be data: a non-empty array of { path, filters }, all of which an item must match`);
 		} else if (filter.some(entry => {
 			return typeof entry?.path !== "string" || !entry.path.trim()
-				|| (typeof entry?.filters !== "string" && !Array.isArray(entry?.filters));
+				|| (typeof entry?.filters !== "string" && !Array.isArray(entry?.filters))
+				|| (Array.isArray(entry.filters) && !entry.filters.every(isFilterValue));
 		})) {
-			errors.push(`${prefix}.filter entries must have a "path" string and a "filters" string or array`);
+			errors.push(`${prefix}.filter entries must have a "path" string and a "filters" string or array of strings, numbers or booleans`);
 		}
 		const currencies = holderType.currencies;
 		if (typeof currencies !== "object" || currencies === null || !Object.keys(currencies).length) {
@@ -521,8 +526,14 @@ export function validateCurrencyHolders(holderTypes) {
 	return errors;
 }
 
+// Number filter values are compared as text, which doesPropertyMatch converts back to numbers.
 function getHolderFilter(holderType) {
-	const filters = cleanItemFilters(holderType.filter);
+	const filters = cleanItemFilters(holderType.filter.map(entry => ({
+		...entry,
+		filters: Array.isArray(entry.filters)
+			? entry.filters.map(value => typeof value === "number" ? String(value) : value)
+			: entry.filters
+	})));
 	return ({ item }) => filters.every(filter => {
 		const value = foundry.utils.getProperty(item, filter.path);
 		return filter.filters.some(filterValue => doesPropertyMatch(value, filterValue));
