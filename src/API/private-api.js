@@ -71,6 +71,7 @@ export default class PrivateAPI {
 	 */
 	static _onUpdateItem(doc) {
 		if (!doc.parent) return true;
+		ItemPileStore.notifyChanges("updateItem", doc.parent, doc);
 		if (!PileUtilities.isValidItemPile(doc.parent)) return true;
 		this._evaluateItemPileChange(doc.parent, {}, true);
 	}

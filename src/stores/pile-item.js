@@ -281,7 +281,7 @@ export class PileAttribute extends PileBaseItem {
 		this.img = writable(this.attribute.img);
 		this.abbreviation = writable(this.attribute.abbreviation);
 		this.identifier = foundry.utils.randomID();
-		const startingQuantity = Utilities.sanitizeNumber(foundry.utils.getProperty(this.parent, this.path) ?? 0);
+		const startingQuantity = this.readQuantity();
 		this.presentFromTheStart.set(startingQuantity > 0);
 		this.quantity.set(startingQuantity);
 		this.currentQuantity.set(Math.min(get(this.currentQuantity), get(this.quantityLeft), get(this.quantity)));
@@ -309,17 +309,8 @@ export class PileAttribute extends PileBaseItem {
 			this.path = this.attribute.path;
 			this.name.set(this.attribute.name);
 			this.img.set(this.attribute.img);
-			if (foundry.utils.hasProperty(updateData, this.path)) {
-				const newQuantity = Utilities.sanitizeNumber(foundry.utils.getProperty(updateData, this.path) ?? 0);
-				this.quantity.set(newQuantity);
-				if (!this.toShare) {
-					this.quantityLeft.set(newQuantity);
-				} else {
-					const quantityLeft = SharingUtilities.getAttributeSharesLeftForActor(this.store.actor, this.path, this.store.recipient);
-					this.quantityLeft.set(Math.min(newQuantity, quantityLeft));
-				}
-				this.currentQuantity.set(Math.min(get(this.currentQuantity), get(this.quantityLeft), newQuantity));
-				this.store.refreshItems();
+			if (!this.isHeld && foundry.utils.hasProperty(updateData, this.path)) {
+				this.setQuantity(Utilities.sanitizeNumber(foundry.utils.getProperty(updateData, this.path) ?? 0));
 			}
 		});
 
@@ -329,6 +320,38 @@ export class PileAttribute extends PileBaseItem {
 
 	setupProperties() {
 		this.toShare = get(this.store.pileData).shareCurrenciesEnabled && !!this.store.recipient;
+	}
+
+	/**
+	 * Whether this is the pile-level row of a currency without an actor store. Such money only exists on holders, so
+	 * the row shows the total on the actor's holders.
+	 */
+	get isHeld() {
+		return this.parent === this.store.actor
+			&& PileUtilities.isHolderOnlyCurrency(this.store.actor, this.attribute.path);
+	}
+
+	readQuantity() {
+		if (this.isHeld) return PileUtilities.getAttributeCurrencyQuantity(this.store.actor, this.attribute.path);
+		return Utilities.sanitizeNumber(foundry.utils.getProperty(this.parent, this.attribute.path) ?? 0);
+	}
+
+	setQuantity(quantity) {
+		this.quantity.set(quantity);
+		if (!this.toShare) {
+			this.quantityLeft.set(quantity);
+		} else {
+			const quantityLeft = SharingUtilities.getAttributeSharesLeftForActor(this.store.actor, this.path, this.store.recipient);
+			this.quantityLeft.set(Math.min(quantity, quantityLeft));
+		}
+		this.currentQuantity.set(Math.min(get(this.currentQuantity), get(this.quantityLeft), quantity));
+		this.store.refreshItems();
+	}
+
+	refreshHeldQuantity() {
+		if (!this.isHeld) return;
+		const quantity = this.readQuantity();
+		if (quantity !== get(this.quantity)) this.setQuantity(quantity);
 	}
 
 	filter() {
