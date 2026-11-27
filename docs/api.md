@@ -377,6 +377,8 @@ Currency holders are items that hold currency, such as coin pouches, containers 
 
 Holder types are plain data. GMs configure them in the module's System settings (Currency Holders), and `CURRENCY_HOLDERS` in a system integration is that setting's default, the same as `ITEM_FILTERS`. Amounts are read from and written to the item's stored data (its `_source`), so `path` must be the stored field, even where the system prepares the value under another name.
 
+In a system integration's `SOFT_MIGRATIONS`, each `CURRENCY_HOLDERS` entry replaces the stored holder type with the same `id`, and entries with a new `id` are added. Stored holder types the migration leaves out are kept, and entries without an `id` are skipped.
+
 | Key                    | Type                                | Description                                                                                                                                                             |
 |------------------------|-------------------------------------|-------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
 | id                     | `string`                            | A unique identifier for this kind of holder                                                                                                                             |

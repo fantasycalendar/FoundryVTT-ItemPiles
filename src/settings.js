@@ -37,9 +37,30 @@ export async function applySoftMigration(migrationKey) {
 	for (const [key, values] of Object.entries(migrationSettings)) {
 		const settingsKey = SETTINGS[key];
 		const currentSettingValue = Helpers.getSetting(settingsKey);
-		await Helpers.setSetting(settingsKey, foundry.utils.mergeObject(currentSettingValue, values));
+		const newValue = settingsKey === SETTINGS.CURRENCY_HOLDERS
+			? mergeHolderTypes(currentSettingValue, values)
+			: foundry.utils.mergeObject(currentSettingValue, values);
+		await Helpers.setSetting(settingsKey, newValue);
 	}
 	await Helpers.setSetting(SETTINGS.SYSTEM_VERSION, SYSTEMS.DATA.VERSION ?? "");
+}
+
+/**
+ * Holder types from a migration replace the stored types with the same id, and new ids are appended. Stored types the
+ * migration does not name, such as ones a GM added, are kept. Entries without an id are skipped.
+ */
+function mergeHolderTypes(current, incoming) {
+	const merged = Array.isArray(current) ? foundry.utils.deepClone(current) : [];
+	for (const holderType of Array.isArray(incoming) ? incoming : []) {
+		if (!holderType?.id) continue;
+		const index = merged.findIndex(existing => existing?.id === holderType.id);
+		if (index > -1) {
+			merged[index] = foundry.utils.deepClone(holderType);
+		} else {
+			merged.push(foundry.utils.deepClone(holderType));
+		}
+	}
+	return merged;
 }
 
 export async function patchCurrencySettings() {
