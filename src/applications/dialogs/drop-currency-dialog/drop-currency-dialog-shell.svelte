@@ -21,7 +21,8 @@
 	const currencies = PileUtilities.getActorCurrencies(sourceActor, {
 		currencyList: targetCurrencyData.currencies,
 		getAll: settings?.unlimitedCurrencies,
-		includeHolders
+		includeHolders,
+		excludeHolders: settings?.excludeHolders ?? []
 	});
 
 	const existingCurrencies = settings.existingCurrencies ?? PileUtilities.getActorCurrencies(sourceActor, {

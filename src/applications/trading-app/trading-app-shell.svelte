@@ -113,7 +113,8 @@
 				title: game.i18n.localize("ITEM-PILES.Trade.AddCurrency.Title"),
 				content: game.i18n.format("ITEM-PILES.Trade.AddCurrency.Content", { trader_actor_name: store.rightTraderActor.name }),
 				button: game.i18n.localize("ITEM-PILES.Trade.AddCurrency.Label"),
-				unlimitedCurrencies: asGM
+				unlimitedCurrencies: asGM,
+				excludeHolders: store.getOfferedItemIds()
 			}
 		);
 
@@ -125,8 +126,7 @@
 			store.addItem(itemData, { quantity, currency: true })
 		});
 
-		const currencies = PileUtilities.getActorCurrencies(store.leftTraderActor, { getAll: asGM, includeHolders: true })
-			.filter(currency => currency.type === "attribute");
+		const currencies = store.getOfferableCurrencies({ getAll: asGM });
 
 		Object.entries(currenciesToAdd.attributes).forEach(([path, quantity]) => {
 			const currency = currencies.find(currency => currency.path === path);

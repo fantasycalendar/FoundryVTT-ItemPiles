@@ -1,6 +1,7 @@
 import { get, writable } from 'svelte/store';
 import * as Utilities from "../../helpers/utilities.js";
 import * as PileUtilities from "../../helpers/pile-utilities.js";
+import * as Helpers from "../../helpers/helpers.js";
 
 export default class TradeStore {
 
@@ -99,6 +100,33 @@ export default class TradeStore {
 		return [...get(this.leftTraderCurrencies), ...get(this.leftTraderItemCurrencies)]
 	}
 
+	getOfferedItemIds() {
+		return get(this.leftTraderItems).map(entry => entry.id).filter(Boolean);
+	}
+
+	// The trader's attribute currencies that can be offered: money on items in their offer is left out.
+	getOfferableCurrencies({ getAll = true } = {}) {
+		return PileUtilities.getActorCurrencies(this.leftTraderActor, {
+			getAll, includeHolders: true, excludeHolders: this.getOfferedItemIds()
+		}).filter(currency => currency.type === "attribute");
+	}
+
+	// Caps each offered currency at what the trader can still offer. Returns whether an amount was lowered.
+	limitOfferedCurrencies() {
+		const offerable = this.getOfferableCurrencies();
+		let changed = false;
+		let lowered = false;
+		const currencies = get(this.leftTraderCurrencies).map(entry => {
+			const maxQuantity = offerable.find(currency => currency.path === entry.path)?.quantity ?? 0;
+			if (entry.maxQuantity !== maxQuantity) changed = true;
+			if (entry.quantity <= maxQuantity) return { ...entry, maxQuantity };
+			lowered = true;
+			return { ...entry, quantity: maxQuantity, newQuantity: maxQuantity, maxQuantity };
+		}).filter(entry => entry.quantity > 0);
+		if (changed) this.leftTraderCurrencies.set(currencies);
+		return lowered;
+	}
+
 	async toggleAccepted() {
 		this.leftTraderAccepted.set(!get(this.leftTraderAccepted));
 	}
@@ -185,6 +213,11 @@ export default class TradeStore {
 
 		if (!currency) {
 			this.leftTraderItems.set(items);
+			if (!game.user.isGM && this.limitOfferedCurrencies()) {
+				Helpers.custom_warning(game.i18n.format("ITEM-PILES.Trade.OfferLowered", {
+					actor_name: this.leftTraderActor.name, item_name: newItem.name
+				}), true);
+			}
 		} else {
 			this.leftTraderItemCurrencies.set(items);
 		}
@@ -220,6 +253,7 @@ export default class TradeStore {
 					.filter(item => item.id !== entry.id);
 
 				this.leftTraderItems.set(items);
+				if (!game.user.isGM) this.limitOfferedCurrencies();
 
 			} else {
 

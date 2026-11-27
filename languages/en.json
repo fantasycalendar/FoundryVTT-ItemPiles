@@ -141,6 +141,7 @@
         "Someone": "One of the users closed the trading window, so the trade was cancelled."
       },
       "Disconnected": "One of the users was disconnected, so the trade was cancelled.",
+      "OfferLowered": "Money offered lowered to what {actor_name} has outside {item_name}.",
       "UserCharacterWarning": "You picked the actor \"{actor_name}\" which is the assigned character of the player \"{player_name}\".<br><br>Are you sure you want to do this?",
       "UserActiveCharacterWarning": "You picked the actor \"{actor_name}\" which is the assigned character of the player \"{player_name}\", who is <strong>active</strong>.<br><br>Are you sure you want to do this?",
       "ActorOwnerWarning": "You do not own this actor, so you cannot trade with it."

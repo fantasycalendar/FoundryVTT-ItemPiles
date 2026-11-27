@@ -469,11 +469,20 @@ export default class TradeAPI {
 			type: "attribute", data: { path: attribute.path }, quantity: attribute.quantity
 		}));
 
+		// Items in the trader's offer leave with the money they have: it doesn't pay for this trade, and money received
+		// in it doesn't go onto them.
+		const offeredItemIds = updates.remove.items
+			.filter(entry => !entry.currency)
+			.map(entry => entry.id)
+			.filter(Boolean);
+
 		const transaction = new Transaction(updates.sourceActor);
 		await transaction.appendItemChanges(itemsToAdd, { moved: true });
 		await transaction.appendItemChanges(itemsToRemove, { remove: true });
-		await transaction.appendCurrencyChanges(toCurrencyEntries(updates.add.attributes));
-		await transaction.appendCurrencyChanges(toCurrencyEntries(updates.remove.attributes), { remove: true });
+		await transaction.appendCurrencyChanges(toCurrencyEntries(updates.add.attributes), { excludeHolders: offeredItemIds });
+		await transaction.appendCurrencyChanges(toCurrencyEntries(updates.remove.attributes), {
+			remove: true, excludeHolders: offeredItemIds
+		});
 		return transaction.commit();
 	}
 
