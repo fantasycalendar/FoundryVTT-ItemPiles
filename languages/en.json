@@ -86,7 +86,8 @@
       "SplitAll": "Split {num_players} ways",
       "SplitItems": "Split items {num_players} ways",
       "SplitCurrencies": "Split currency {num_players} ways",
-      "SplitNoPlayers": "No characters were found to split the contents with."
+      "SplitNoPlayers": "No characters were found to split the contents with.",
+      "SplitNothingToHold": "Nothing to hold {currency}: {names}"
     },
     "Trade": {
       "Title": "Item Piles: Trading",
@@ -555,12 +556,12 @@
       },
       "CurrencyHoldersEditor": {
         "Title": "Item Piles Currency Holders Editor",
-        "Explanation": "Coin pouches, backpacks, credsticks and other items with money. Choose which currencies they keep in the Kept on column of the Currencies settings. Amounts are edited on the items.",
-        "Name": "Name (for example \"Credstick\")",
-                "WhichItems": "Which items",
+        "Explanation": "Items that hold money. Choose which currencies they keep in the Kept on column of the Currencies settings. Amounts are edited on the items.",
+        "Name": "Name",
+        "WhichItems": "Which items",
         "WhichItemsHint": "An item matches when its value at each property path is one of the listed values.",
         "ItemToCreate": "Item to create",
-        "ItemToCreateHint": "New items of this kind are copies of this one.",
+        "ItemToCreateHint": "New items of this kind are copies of this one. Used when an actor without one receives money kept on these items: from a GM, in a deal with a GM, or as payment to a merchant no player owns.",
         "DropItem": "Drop an item here",
         "OnlyItems": "Only items can be dropped here.",
         "StoresCurrency": "{currency} is kept on these items.",
@@ -852,6 +853,7 @@
     "Chat": {
       "Pickup": "{name} picked up the following items:",
       "Split": "An item pile's content was split among {num_players} players, and each one has received:",
+      "SplitNotSplit": "Not split: {currency}. Nothing to hold it: {names}.",
       "TradeComplete": "{party_1} and {party_2} completed a trade.",
       "TradeStarted": "{party_1} and {party_2} started a trade.",
       "TradeStartedButton": "Click the button below to spectate:",
@@ -923,7 +925,7 @@
       "CurrencyHolders": {
         "Title": "Currency Holders",
         "Label": "Configure Currency Holders",
-        "Hint": "Coin pouches, backpacks, credsticks and other items with money. Their money counts as their owner's when buying, selling, trading, looting and depositing."
+        "Hint": "Items that hold money. Their money counts as their owner's when buying, selling, trading, looting and depositing."
       },
       "CurrencyDecimalDigits": {
         "Title": "Currency Decimal Digits",
