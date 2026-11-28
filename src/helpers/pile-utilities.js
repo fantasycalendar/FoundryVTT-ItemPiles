@@ -1333,6 +1333,34 @@ export function canAffordExactCurrencies(target, currencies) {
 }
 
 /**
+ * The currencies a currency dialog lists, with the amounts it starts from.
+ * - `edit`: a GM setting `source`'s currencies; every currency, at its total.
+ * - otherwise money moving from `source` to `target`, or onto the canvas when `target` is false: what `source` can
+ *   pay. Money moving into a physical space or onto the canvas leaves out currencies that would need a new holder
+ *   there, unless `user` is a GM.
+ */
+export function getCurrencyDialogEntries(source, target = false, { edit = false, user = game.user } = {}) {
+	const currencies = getActorCurrencies(source, { getAll: edit, includeHolders: true });
+	if (edit) return currencies;
+	return currencies.filter(currency => {
+		if (currency.type !== "attribute") return true;
+		if (!target) return user.isGM || !isHolderOnlyCurrency(source, currency.path);
+		if (getActorKind(target) !== CONSTANTS.ACTOR_KINDS.PHYSICAL) return true;
+		return canReceiveCurrency(target, currency.path, { allowCreate: user.isGM });
+	});
+}
+
+/**
+ * The message refusing the currency with key `path` because `actor` has nothing to hold it.
+ */
+export function getNothingToHoldMessage(actor, path) {
+	const currency = getCurrencyList(actor).find(entry => getCurrencyKey(entry) === path);
+	return game.i18n.format("ITEM-PILES.Errors.NothingToHold", {
+		actor: actor.name, currency: currency ? game.i18n.localize(currency.name) : path
+	});
+}
+
+/**
  * Sets each currency's quantity to what the actor has of it: with `includeHolders`, the total of what can pay for it
  * (getCurrencySources); without, the actor's own value or top-level stack, which is 0 for a currency without an actor
  * store.

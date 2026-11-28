@@ -671,12 +671,18 @@ export default class ItemPileStore {
 	}
 
 	async depositCurrency() {
-		const result = await DropCurrencyDialog.show(this.recipient, this.actor, { localization: "DepositCurrencies" });
+		const result = await DropCurrencyDialog.show(this.recipient, this.actor, {
+			localization: "DepositCurrencies",
+			currencies: PileUtilities.getCurrencyDialogEntries(this.recipient, this.actor)
+		});
 		return this._addCurrency(result, this.recipient, this.actor);
 	}
 
 	async withdrawCurrency() {
-		const result = await DropCurrencyDialog.show(this.actor, this.recipient, { localization: "WithdrawCurrencies" });
+		const result = await DropCurrencyDialog.show(this.actor, this.recipient, {
+			localization: "WithdrawCurrencies",
+			currencies: PileUtilities.getCurrencyDialogEntries(this.actor, this.recipient)
+		});
 		return this._addCurrency(result, this.actor, this.recipient);
 	}
 
@@ -686,6 +692,7 @@ export default class ItemPileStore {
 		const result = await DropCurrencyDialog.show(source, target, {
 			localization: !target ? "EditCurrencies" : false,
 			unlimitedCurrencies: !target && game.user.isGM,
+			currencies: PileUtilities.getCurrencyDialogEntries(source, target, { edit: !target }),
 			existingCurrencies: PileUtilities.getActorCurrencies(source, { includeHolders: true }),
 			getUpdates: !target
 		});
@@ -711,6 +718,12 @@ export default class ItemPileStore {
 			}
 
 		} else {
+
+			for (const path of Object.keys(currencies.attributes ?? {})) {
+				if (PileUtilities.canReceiveCurrency(target, path, { allowCreate: game.user.isGM })) continue;
+				Helpers.custom_warning(PileUtilities.getNothingToHoldMessage(target, path), true);
+				return;
+			}
 
 			const currencyString = PileUtilities.getStringFromCurrencyAmounts(source, currencies);
 			if (currencyString) {

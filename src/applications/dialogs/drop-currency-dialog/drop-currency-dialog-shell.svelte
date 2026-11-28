@@ -18,7 +18,7 @@
 	// Moving money offers what can pay; editing starts at the totals, which saving sets as differences.
 	const includeHolders = !!targetActor || !!settings?.getUpdates;
 
-	const currencies = PileUtilities.getActorCurrencies(sourceActor, {
+	const currencies = settings.currencies ?? PileUtilities.getActorCurrencies(sourceActor, {
 		currencyList: targetCurrencyData.currencies,
 		getAll: settings?.unlimitedCurrencies,
 		includeHolders,
