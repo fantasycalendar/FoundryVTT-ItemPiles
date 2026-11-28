@@ -422,9 +422,7 @@ export default class Transaction {
 		this.addCurrencyDelta(path, quantity);
 		const receiver = PileUtilities.getCurrencyReceiver(this.document, path, { excludeHolders, allowCreate: this.allowCreate });
 		if (!receiver) {
-			throw Helpers.custom_error(game.i18n.format("ITEM-PILES.Errors.NothingToHold", {
-				actor: this.document.name, currency: this.getCurrencyName(path)
-			}));
+			throw Helpers.custom_error(PileUtilities.getNothingToHoldMessage(this.document, path));
 		}
 		// An infinite-currency merchant stores no money: the amount is only recorded in currencyDeltas (above).
 		if (receiver.kind === "none") return;
@@ -535,12 +533,15 @@ export default class Transaction {
 		const fieldUpdates = [];
 		const itemDeltas = [];
 		let itemsToCreate = [];
+		// Each new holder's data, with a currency it was created for, to refuse it when a vault has no slot for it.
+		const createdHolderPaths = new Map();
 
 		for (const change of this.items.values()) {
 
 			if (change.isNew) {
 				const itemData = this.getCreationData(change);
 				if (!itemData) continue;
+				if (change.holderType) createdHolderPaths.set(itemData, change.fields.keys().next().value);
 				itemsToCreate.push(itemData);
 				continue;
 			}
@@ -574,6 +575,12 @@ export default class Transaction {
 
 		itemsToCreate = Utilities.ensureValidIds(this.document, itemsToCreate);
 		itemsToCreate = PileUtilities.assignVaultPositions(this.document, itemsToCreate);
+		if (PileUtilities.isItemPileVault(this.document, this.pileData)) {
+			for (const [itemData, path] of createdHolderPaths) {
+				if (Helpers.isRealNumber(foundry.utils.getProperty(itemData, CONSTANTS.FLAGS.ITEM + ".x"))) continue;
+				throw Helpers.custom_error(PileUtilities.getNothingToHoldMessage(this.document, path));
+			}
+		}
 
 		return { itemsToCreate, itemsToUpdate, itemsToDelete, itemDeltas };
 	}

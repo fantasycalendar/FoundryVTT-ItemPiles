@@ -1287,7 +1287,7 @@ function readCurrencySource(actor, source) {
  * - An actor store always takes it: `{ kind: "attribute", path }`.
  * - A holder store takes it on its first holder in sheet order (on merchants, a personal holder):
  *   `{ kind: "holder", item, holderType, path }`. With none, a new one from the holder type's `createItem` when
- *   `allowCreate` is set: `{ kind: "create", holderType, path }`.
+ *   `allowCreate` is set and the actor has room for it (canCreateHolderOn): `{ kind: "create", holderType, path }`.
  * Physical spaces keep a currency with an actor store on their own value. A merchant with infinite currencies takes a
  * currency without an actor store without keeping it (`{ kind: "none", path }`). Returns `null` when no store can take
  * it.
@@ -1311,7 +1311,7 @@ export function getCurrencyReceiver(target, path, { excludeHolders = [], allowCr
 		if (holder) return { kind: "holder", ...holder, path };
 		if (!allowCreate) continue;
 		const holderType = getHolderTypes().find(type => type.id === store.holder);
-		if (holderType?.createItem) return { kind: "create", holderType, path };
+		if (holderType?.createItem && canCreateHolderOn(actor, holderType)) return { kind: "create", holderType, path };
 	}
 	return null;
 }
@@ -3388,6 +3388,15 @@ export function assignVaultPositions(vaultActor, itemsToCreate) {
 		}
 	}
 	return itemsToCreate;
+}
+
+/**
+ * Whether a new holder of this type fits on the actor: anywhere but a vault, or in a vault with a free grid slot
+ * for it.
+ */
+export function canCreateHolderOn(actor, holderType) {
+	if (!isItemPileVault(actor)) return true;
+	return !!getNewItemsVaultPosition(createHolderItem(holderType, {}, actor), getVaultGridData(actor));
 }
 
 export function getVaultAccess(vaultActor, { flagData = false, hasRecipient = false } = {}) {
