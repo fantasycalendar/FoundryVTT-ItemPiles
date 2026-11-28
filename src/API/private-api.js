@@ -2389,6 +2389,18 @@ export default class PrivateAPI {
 
 		await SharingUtilities.clearItemPileSharingData(itemPileActor);
 
+		if (plan.refused.length) {
+			await ChatMessage.create({
+				user: game.user.id,
+				style: CONST.CHAT_MESSAGE_STYLES.OTHER,
+				flavor: "Item Piles",
+				speaker: ChatMessage.getSpeaker({ alias: game.user.name }),
+				content: plan.refused.map(entry => game.i18n.format("ITEM-PILES.Chat.SplitNotSplit", {
+					currency: entry.name, names: SharingUtilities.formatNames(entry.names)
+				})).join("<br>")
+			});
+		}
+
 		await ItemPileSocket.callHook(CONSTANTS.HOOKS.PILE.SPLIT_INVENTORY, itemPileUuid, pileDeltas, actorDeltas, userId, instigator);
 
 		await this._executeItemPileMacro(itemPileUuid, {
