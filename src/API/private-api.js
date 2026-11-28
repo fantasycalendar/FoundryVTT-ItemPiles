@@ -214,8 +214,11 @@ export default class PrivateAPI {
 
 		const transaction = new Transaction(targetActor);
 
+		let holderMoves = [];
 		if (removeExistingActorItems) {
-			const existingItems = PileUtilities.getActorItems(targetActor);
+			const keptHolderIds = PileUtilities.getHolderIdsKeptOnReplace(targetActor);
+			const existingItems = PileUtilities.getActorItems(targetActor).filter(item => !keptHolderIds.has(item.id));
+			holderMoves = PileUtilities.getKeptHolderMoves(targetActor, keptHolderIds, existingItems.map(item => item.id));
 			await transaction.appendItemChanges(existingItems, { remove: true });
 		}
 
@@ -226,6 +229,7 @@ export default class PrivateAPI {
 		const hookResult = Helpers.hooks.call(CONSTANTS.HOOKS.ITEM.PRE_ADD, targetActor, itemsToCreate, itemsToUpdate, interactionId);
 		if (hookResult === false) return false; // Call pre-hook to allow user to interrupt it
 
+		if (holderMoves.length) await targetActor.updateEmbeddedDocuments("Item", holderMoves);
 		const { itemDeltas } = await transaction.commit(); // Actually add the items to the actor
 
 		await ItemPileSocket.callHook(CONSTANTS.HOOKS.ITEM.ADD, targetUuid, itemDeltas, userId, interactionId);

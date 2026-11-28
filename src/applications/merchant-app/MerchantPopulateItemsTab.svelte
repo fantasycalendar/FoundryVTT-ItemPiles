@@ -200,11 +200,12 @@
 			},
 		});
 		if (!doContinue) return false;
-		await game.itempiles.API.removeItems(store.actor, game.itempiles.API.getActorItems(store.actor)
-			.filter(item => {
-				const itemFlags = PileUtilities.getItemFlagData(item);
-				return services === itemFlags.isService && !itemFlags.keepOnMerchant && !itemFlags.keepIfZero;
-			}));
+		const itemsToClear = PileUtilities.getMerchantItemsToClear(store.actor, { services });
+		const holderMoves = PileUtilities.getKeptHolderMoves(store.actor,
+			PileUtilities.getHolderIdsKeptOnReplace(store.actor), itemsToClear.map(item => item.id));
+		// Moved first: a system may delete a container's contents along with it.
+		if (holderMoves.length) await store.actor.updateEmbeddedDocuments("Item", holderMoves);
+		await game.itempiles.API.removeItems(store.actor, itemsToClear);
 	}
 
 	async function previewItem(itemData) {

@@ -156,6 +156,69 @@ export function clearHolderSaleFlags(itemData) {
 }
 
 /**
+ * Ids of the items that replacing or clearing the actor's items keeps: holders with money on them and, on merchants,
+ * holders that are the merchant's money (isPersonalHolder), plus the item-currency stacks stored directly inside them
+ * unless their type has `ignoresCurrencyItems`. Other items stored inside them, and the containers they are stored in,
+ * are removed like other items.
+ */
+export function getHolderIdsKeptOnReplace(target) {
+	const actor = Utilities.getActor(target);
+	const kept = new Set();
+	if (!actor?.items) return kept;
+	const merchant = isMerchant(actor);
+	const currencies = getCurrencyList(actor);
+	const containedPath = Utilities.getItemTypeHandler(CONSTANTS.ITEM_TYPE_METHODS.IS_CONTAINED_PATH);
+	const matchers = getCurrencyStackMatchers(currencies, containedPath);
+	const contents = matchers.length ? getItemsByContainer(actor, containedPath) : new Map();
+	for (const item of actor.items) {
+		const holderType = findHolderType(item);
+		if (!holderType) continue;
+		const stacks = holderType.ignoresCurrencyItems ? [] : (contents.get(item.id) ?? []).filter(child => {
+			return matchers.some(({ matches }) => matches(child, item.id));
+		});
+		// Money on holders stored inside this one is kept with those holders.
+		const hasMoney = stacks.some(stack => Utilities.getItemQuantity(stack) > 0) || currencies.some(currency => {
+			return currency.type === "attribute" && getHolderAmount(item, holderType, getCurrencyKey(currency), actor) > 0;
+		});
+		if (!hasMoney && !(merchant && isPersonalHolder(item))) continue;
+		kept.add(item.id);
+		for (const stack of stacks) kept.add(stack.id);
+	}
+	return kept;
+}
+
+/**
+ * Item updates that move kept holders out of containers about to be removed, so their money isn't deleted with the
+ * container. Callers write them before removing anything.
+ *
+ * @param target
+ * @param {Set<string>} keptIds        From getHolderIdsKeptOnReplace
+ * @param {Array<string>} removedIds   Ids of the items being removed
+ * @returns {Array<object>}
+ */
+export function getKeptHolderMoves(target, keptIds, removedIds) {
+	const actor = Utilities.getActor(target);
+	const containedPath = Utilities.getItemTypeHandler(CONSTANTS.ITEM_TYPE_METHODS.IS_CONTAINED_PATH);
+	if (!actor?.items || !containedPath) return [];
+	const removed = new Set(removedIds);
+	return Array.from(keptIds)
+		.filter(id => removed.has(foundry.utils.getProperty(actor.items.get(id), containedPath)))
+		.map(id => ({ _id: id, [containedPath]: null }));
+}
+
+/**
+ * The merchant's items that Clear All Items, or Clear All Services with `services`, removes.
+ */
+export function getMerchantItemsToClear(target, { services = false } = {}) {
+	const actor = Utilities.getActor(target);
+	const kept = getHolderIdsKeptOnReplace(actor);
+	return getActorItems(actor).filter(item => {
+		const itemFlags = getItemFlagData(item);
+		return services === itemFlags.isService && !itemFlags.keepOnMerchant && !itemFlags.keepIfZero && !kept.has(item.id);
+	});
+}
+
+/**
  * Whether item piles of this type are merchants: the merchant type, or a custom type registered as merchant-like.
  */
 export function isMerchantPileType(type) {

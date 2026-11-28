@@ -212,7 +212,13 @@ export default class SimpleCalendarPlugin extends BasePlugin {
 
 		const actorTransaction = new Transaction(actor);
 
-		const actorItems = game.itempiles.API.getActorItems(actor);
+		const keptHolderIds = PileUtilities.getHolderIdsKeptOnReplace(actor);
+		const actorItems = game.itempiles.API.getActorItems(actor).filter(item => !keptHolderIds.has(item.id));
+		const deletedIds = actorItems.filter(item => {
+			const itemFlags = PileUtilities.getItemFlagData(item);
+			return !itemFlags.keepOnMerchant && !itemFlags.keepIfZero;
+		}).map(item => item.id);
+		const holderMoves = PileUtilities.getKeptHolderMoves(actor, keptHolderIds, deletedIds);
 		const newActorItems = await PileUtilities.rollMerchantTables({ actor });
 
 		await actorTransaction.appendItemChanges(actorItems.filter(item => {
@@ -234,6 +240,7 @@ export default class SimpleCalendarPlugin extends BasePlugin {
 		const result = Hooks.call(CONSTANTS.HOOKS.PILE.PRE_REFRESH_INVENTORY, actor, commit, notes)
 		if (result === false) return;
 
+		if (holderMoves.length) await actor.updateEmbeddedDocuments("Item", holderMoves);
 		await actorTransaction.commit();
 
 	}
