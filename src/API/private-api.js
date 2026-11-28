@@ -25,6 +25,11 @@ function isGMUser(userId) {
 	return !!game.users.get(userId)?.isGM;
 }
 
+// The currency handlers move money only, so any holder in their item deltas was created to receive it.
+function withoutCreatedHolders(itemDeltas) {
+	return itemDeltas.filter(delta => !PileUtilities.isCurrencyHolder(delta.item));
+}
+
 export default class PrivateAPI {
 
 	/**
@@ -453,7 +458,7 @@ export default class PrivateAPI {
 
 		if (!skipVaultLogging && PileUtilities.isItemPileVault(targetActor)) {
 			await PileUtilities.updateVaultLogFromDeltas(targetActor, {
-				userId, items: itemDeltas, attributes: attributeDeltas, currencyDeltas
+				userId, items: withoutCreatedHolders(itemDeltas), attributes: attributeDeltas, currencyDeltas
 			});
 		}
 
@@ -495,7 +500,7 @@ export default class PrivateAPI {
 
 		if (!skipVaultLogging && PileUtilities.isItemPileVault(targetActor)) {
 			await PileUtilities.updateVaultLog(targetActor, {
-				userId, items: itemDeltas, attributes: attributeDeltas, currencyDeltas, withdrawal: false
+				userId, items: withoutCreatedHolders(itemDeltas), attributes: attributeDeltas, currencyDeltas, withdrawal: false
 			});
 		}
 
@@ -550,7 +555,7 @@ export default class PrivateAPI {
 
 		if (!skipVaultLogging && PileUtilities.isItemPileVault(targetActor)) {
 			await PileUtilities.updateVaultLog(targetActor, {
-				userId, items: itemDeltas, attributes: attributeDeltas, currencyDeltas, withdrawal: true
+				userId, items: withoutCreatedHolders(itemDeltas), attributes: attributeDeltas, currencyDeltas, withdrawal: true
 			});
 		}
 
@@ -624,7 +629,7 @@ export default class PrivateAPI {
 				await SharingUtilities.clearItemPileSharingData(itemPile);
 			} else {
 				await SharingUtilities.setItemPileSharingData(sourceUuid, targetUuid, {
-					items: itemDeltas, attributes: { ...attributeDeltas, ...currencyDeltas }
+					items: withoutCreatedHolders(itemDeltas), attributes: { ...attributeDeltas, ...currencyDeltas }
 				});
 			}
 		} else if (!skipVaultLogging && (PileUtilities.isItemPileVault(sourceActor) || PileUtilities.isItemPileVault(targetActor))) {
@@ -632,7 +637,7 @@ export default class PrivateAPI {
 			const pileActor = sourceIsVault ? sourceActor : targetActor;
 			const actorToLog = sourceIsVault ? targetActor : sourceActor;
 			await PileUtilities.updateVaultLog(pileActor, {
-				userId, actor: actorToLog, items: itemDeltas, attributes: attributeDeltas, currencyDeltas, withdrawal: sourceIsVault
+				userId, actor: actorToLog, items: withoutCreatedHolders(itemDeltas), attributes: attributeDeltas, currencyDeltas, withdrawal: sourceIsVault
 			});
 		}
 
@@ -690,7 +695,7 @@ export default class PrivateAPI {
 			const pileActor = sourceIsItemPile ? sourceActor : targetActor;
 			const actorToLog = sourceIsItemPile ? targetActor : sourceActor;
 			await PileUtilities.updateVaultLog(pileActor, {
-				userId, actor: actorToLog, items: itemDeltas, attributes: attributeDeltas, currencyDeltas, withdrawal: sourceIsItemPile
+				userId, actor: actorToLog, items: withoutCreatedHolders(itemDeltas), attributes: attributeDeltas, currencyDeltas, withdrawal: sourceIsItemPile
 			});
 		}
 
