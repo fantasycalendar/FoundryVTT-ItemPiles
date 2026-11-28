@@ -378,16 +378,15 @@ export default class ChatAPI {
 
 		const sourceActor = Utilities.getActor(sourceUuid);
 
-		const divideBy = Object.values(actorDeltas).length;
-
-		const [items, itemCurrencies] = await this._formatItemData(sourceActor, pileDeltas.itemDeltas, divideBy);
-		const currencies = this._formatCurrencyData(sourceActor, pileDeltas.attributeDeltas, divideBy).concat(itemCurrencies);
+		const shares = Object.entries(actorDeltas).map(([uuid, deltas]) => {
+			const actor = Utilities.getActor(uuid);
+			return { name: actor.name, img: actor.img, received: this._describeSplitShare(actor, deltas) };
+		}).filter(share => share.received);
 
 		const chatCardHtml = await foundry.applications.handlebars.renderTemplate(CONSTANTS.PATH + "templates/chat/looted.html", {
-			message: game.i18n.format("ITEM-PILES.Chat.Split", { num_players: divideBy }),
+			message: game.i18n.format("ITEM-PILES.Chat.Split", { num_players: Object.keys(actorDeltas).length }),
 			itemPile: sourceActor,
-			items: items,
-			currencies: currencies
+			shares
 		});
 
 		return this._createNewChatMessage(userId, {
@@ -398,6 +397,41 @@ export default class ChatAPI {
 			speaker: ChatMessage.getSpeaker({ alias: game.user.name })
 		});
 
+	}
+
+	/**
+	 * What one character received in a split, as one line: money first, then items, then currency holders with the
+	 * money on them, such as "4GP, 2 Rope, Wallet (4GP)". What is stored inside a received holder is part of the
+	 * holder's entry.
+	 */
+	static _describeSplitShare(actor, { currencyDeltas = {}, itemDeltas = [] } = {}) {
+		const currencies = PileUtilities.getActorCurrencies(actor, { getAll: true });
+		const amount = (currency, quantity) => currency.abbreviation.replace("{#}", quantity);
+		const containedPath = Utilities.getItemTypeHandler(CONSTANTS.ITEM_TYPE_METHODS.IS_CONTAINED_PATH);
+		const holderIds = new Set(itemDeltas.filter(({ item }) => PileUtilities.isCurrencyHolder(item)).map(({ item }) => item._id));
+		const money = [];
+		const items = [];
+		const holders = [];
+		for (const currency of currencies) {
+			const quantity = currencyDeltas[currency.path];
+			if (currency.type === "attribute" && quantity > 0) money.push(amount(currency, quantity));
+		}
+		for (const { item, quantity } of itemDeltas) {
+			if (!(quantity > 0)) continue;
+			if (containedPath && holderIds.has(foundry.utils.getProperty(item, containedPath))) continue;
+			if (PileUtilities.isCurrencyHolder(item)) {
+				const held = PileUtilities.describeMoneyHeldByItem(item, actor);
+				holders.push(held ? `${item.name} (${held})` : item.name);
+				continue;
+			}
+			const currency = PileUtilities.getItemCurrencyData(item, { actorCurrencies: currencies });
+			if (currency) {
+				money.push(amount(currency, quantity));
+			} else {
+				items.push(quantity > 1 ? `${quantity} ${item.name}` : item.name);
+			}
+		}
+		return money.concat(items, holders).join(", ");
 	}
 
 	static async _outputTradeStartedToChat(party_1, party_2, publicTradeId) {

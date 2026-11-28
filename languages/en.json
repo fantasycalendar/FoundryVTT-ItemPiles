@@ -853,7 +853,7 @@
     },
     "Chat": {
       "Pickup": "{name} picked up the following items:",
-      "Split": "An item pile's content was split among {num_players} players, and each one has received:",
+      "Split": "An item pile's contents were split among {num_players} characters:",
       "SplitNotSplit": "Not split: {currency}. Nothing to hold it: {names}.",
       "TradeComplete": "{party_1} and {party_2} completed a trade.",
       "TradeStarted": "{party_1} and {party_2} started a trade.",
