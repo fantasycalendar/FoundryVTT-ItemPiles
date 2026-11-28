@@ -569,6 +569,8 @@
         "DeleteWhenSpent": "Delete the item when it's spent to zero",
         "IgnoresCurrencyItems": "Doesn't count currency items inside",
         "IgnoresCurrencyItemsHint": "When enabled, an actor's money leaves out coins and other currency items placed inside these items.",
+        "NotSoldByMerchants": "Not sold by merchants",
+        "NotSoldByMerchantsHint": "On merchants, these items are always the merchant's money and are never for sale.",
         "AddKind": "Add a kind of item",
         "NoKinds": "No currency holders yet.",
         "ErrorNoFilter": "Add at least one row under Which items.",

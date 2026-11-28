@@ -15,7 +15,7 @@
 	export let elementRoot;
 
 	const L = (key, data) => localize(`ITEM-PILES.Applications.CurrencyHoldersEditor.${key}`, data);
-	const OPTIONS = ["deleteWhenEmpty", "ignoresCurrencyItems"];
+	const OPTIONS = ["deleteWhenEmpty", "ignoresCurrencyItems", "notSoldByMerchants"];
 
 	const savedCurrencies = getSetting(SETTINGS.CURRENCIES).concat(getSetting(SETTINGS.SECONDARY_CURRENCIES));
 
@@ -189,6 +189,9 @@
 					<label data-tooltip={L("IgnoresCurrencyItemsHint")}>
 						<input type="checkbox" name="ignoresCurrencyItems" bind:checked={holderType.ignoresCurrencyItems}/>
 						{L("IgnoresCurrencyItems")}</label>
+					<label data-tooltip={L("NotSoldByMerchantsHint")}>
+						<input type="checkbox" name="notSoldByMerchants" bind:checked={holderType.notSoldByMerchants}/>
+						{L("NotSoldByMerchants")}</label>
 				</div>
 
 				{#if cardErrors[holderType.id]}

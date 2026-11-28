@@ -383,14 +383,14 @@ An attribute currency's `stores` list where its amounts are kept, in spending or
 
 **Keys.** A currency's key is `data.key`, or `data.path` when it has none. A currency with an actor store is keyed by `data.path`; a currency without one needs `data.key`. Keys are unique among attribute currencies. `addAttributes`, `transferAttributes`, currency strings, hook payloads (`attributeDeltas`, `currencyDeltas`), sharing data and vault logs use the key.
 
-**Spending.** Stores are spent in list order, and a holder store's holders in sheet order. On merchants only personal holders count.
+**Spending.** Stores are spent in list order, and a holder store's holders in sheet order. On merchants only holders that are the merchant's money count.
 
 <a id="receiving"></a>
 **Receiving.** Income goes to the first store; when that store can't take it, the other stores are tried in list order. An actor store always takes it. A holder store takes it on its first holder, in sheet order; with none, on a new holder made from the holder type's `createItem` when the requesting user is a GM. When no store can take it, the action is refused with "{actor} has nothing to hold {currency}." before anything changes. Spending more than the actor has is refused the same way. A holder created to receive money has quantity 1 and is reported as a created item. A merchant with infinite currencies stores no money: income in a currency without an actor store is recorded in the currency changes and goes nowhere.
 
 **Loose money.** A currency without an actor store never lies loose in piles, vaults or on the canvas, and the actor's own data is never read or written for it.
 
-**Item currencies.** Stacks of an item currency count wherever they are on the actor: at the top level, or stored inside other items at any depth (with the system's `IS_CONTAINED_PATH` item type handler), unless an item around them has a holder type with `ignoresCurrencyItems`. Top-level stacks are spent first, then stacks inside other items in sheet order. On merchants only stacks inside personal holders count, and loot piles, containers and vaults count only their top-level stacks. Item currencies have no `stores`.
+**Item currencies.** Stacks of an item currency count wherever they are on the actor: at the top level, or stored inside other items at any depth (with the system's `IS_CONTAINED_PATH` item type handler), unless an item around them has a holder type with `ignoresCurrencyItems`. Top-level stacks are spent first, then stacks inside other items in sheet order. On merchants only stacks inside holders that are the merchant's money count, and loot piles, containers and vaults count only their top-level stacks. Item currencies have no `stores`.
 
 **Checks.** Currencies and holder types are checked against each other when they are saved (on Submit in the module settings window, a pile's currency editors, `addSystemIntegration`, `setCurrencyHolders`, `setCurrencies` and `setSecondaryCurrencies`): `stores` is a non-empty array on attribute currencies only, with at most one actor store, holder stores that name a holder type in the list with a non-empty `path`, and no holder type named twice; an actor store needs `data.path`, and a currency without one needs `data.key`; keys are unique. A holder type that a store names can't be removed while the store exists. Stored settings are not rechecked when read: a store naming a missing holder type reads as 0.
 
@@ -429,7 +429,8 @@ CURRENCY_HOLDERS: [{
 	id: "credstick",
 	name: "Credstick",
 	filter: [{ path: "type", filters: "treasure" }, { path: "system.category", filters: "credstick" }],
-	createItem: { name: "Credstick", type: "treasure", system: { category: "credstick", quantity: 1, price: { value: {} } } }
+	createItem: { name: "Credstick", type: "treasure", system: { category: "credstick", quantity: 1, price: { value: {} } } },
+	notSoldByMerchants: true
 }]
 ```
 
@@ -447,7 +448,7 @@ SECONDARY_CURRENCIES: [{
 
 #### Currency holders
 
-Currency holders are items that hold money, such as coin pouches, containers with coins, or credsticks. A holder keeps the currencies whose stores name its holder type (see [Currency stores](#currency-stores)). Holder types apply on every kind of actor, and holders are listed as items in every Item Piles window. On characters, their money counts as the character's. On merchants, only personal holders (Hidden and Not for sale) are the merchant's money. On loot piles, containers, vaults and other piles, money on holders stays on them; only currencies without an actor store count as the pile's money on its holders.
+Currency holders are items that hold money, such as coin pouches, containers with coins, or credsticks. A holder keeps the currencies whose stores name its holder type (see [Currency stores](#currency-stores)). Holder types apply on every kind of actor, and holders are listed as items in every Item Piles window. On characters, their money counts as the character's. On merchants, only holders whose type has `notSoldByMerchants`, and holders with Hidden and Not for sale both on, are the merchant's money. On loot piles, containers, vaults and other piles, money on holders stays on them; only currencies without an actor store count as the pile's money on its holders.
 
 Holder types are plain data. GMs configure them in the module's System settings (Currency Holders), and `CURRENCY_HOLDERS` in a system integration is that setting's default, the same as `ITEM_FILTERS`. Amounts are read from and written to the item's stored data (its `_source`), so a store's `path` must be the stored field, even where the system prepares the value under another name.
 
@@ -461,6 +462,7 @@ In a system integration's `SOFT_MIGRATIONS`, each `CURRENCY_HOLDERS` entry repla
 | createItem           | `undefined/Object`       | Item data for new holders; a new holder is a copy of it, with the received amount at its store's `path`                                                             |
 | deleteWhenEmpty      | `undefined/boolean`      | Whether a holder is deleted once spending empties it                                                                                                                |
 | ignoresCurrencyItems | `undefined/boolean`      | Whether currency items stored inside these items, at any depth, are left out of their owner's money                                                                 |
+| notSoldByMerchants   | `undefined/boolean`      | On merchants, holders of this kind are always the merchant's money, and merchants never sell them                                                                   |
 
 **Holders and quantity.** Money on a holder belongs to the whole item, whatever its quantity. Items that match a holder type never stack, including D&D 5e containers when containers are a holder type. Moving a holder moves the whole item at its full quantity (quantity inputs offer only all of it, and vaults can't split it). Holders made from item data (`createItem`, roll tables, compendium or sidebar drops, `addItems`, `createItemPile`) become one item per unit, each with the money in the data. A merchant or item with infinite quantity sells a holder like any item: each buyer gets a copy with its money.
 

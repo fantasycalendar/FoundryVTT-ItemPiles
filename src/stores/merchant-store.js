@@ -200,6 +200,7 @@ export default class MerchantStore extends ItemPileStore {
 			&& (
 				actorIsMerchant
 					? !(pileData?.hideItemsWithZeroCost && itemIsFree)
+						&& (this.actor.isOwner || !PileUtilities.isNotSoldByMerchants(entry.item))
 					: !(recipientPileData?.hideItemsWithZeroCost && itemIsFree) && PileUtilities.isItemValidBasedOnProperties(this.recipient, entry.item)
 			);
 	}

@@ -121,6 +121,22 @@ export function canItemStack(item, targetActor) {
 	}[itemFlagData?.canStack ?? "default"];
 }
 
+function findHolderType(item) {
+	return getHolderTypes().find(holderType => holderType.matches({ item })) ?? null;
+}
+
+function isMerchant(actor) {
+	return getActorKind(actor) === CONSTANTS.ACTOR_KINDS.MERCHANT;
+}
+
+/**
+ * Whether merchants never sell the item: it is a holder whose type has `notSoldByMerchants`. On a merchant such a
+ * holder is always the merchant's money.
+ */
+export function isNotSoldByMerchants(item) {
+	return !!findHolderType(item)?.notSoldByMerchants;
+}
+
 /**
  *
  * @param item
@@ -467,7 +483,7 @@ export function getCurrencyDecimals() {
 	return step.toString().split(".")?.[1]?.length ?? 0;
 }
 
-const HOLDER_OPTIONS = ["deleteWhenEmpty", "ignoresCurrencyItems"];
+const HOLDER_OPTIONS = ["deleteWhenEmpty", "ignoresCurrencyItems", "notSoldByMerchants"];
 
 function containsFunction(value) {
 	if (Helpers.isFunction(value)) return true;
@@ -735,10 +751,11 @@ export function isCurrencyHolder(item) {
 }
 
 /**
- * Whether a merchant's holder is personal: its effective Hidden and Not for sale flags are both on. Personal holders
- * are the merchant's till and their money is the merchant's; its other holders are stock, whose money is not.
+ * Whether a merchant's holder is the merchant's money: its type has `notSoldByMerchants`, or its Hidden and Not for
+ * sale flags are both on. The merchant's other holders are goods, whose money is not the merchant's.
  */
 export function isPersonalHolder(item) {
+	if (isNotSoldByMerchants(item)) return true;
 	const flagData = getItemFlagData(item);
 	return !!(flagData.hidden && flagData.notForSale);
 }
@@ -1005,8 +1022,8 @@ function listCurrencyHolders(actor, kind, exclude = []) {
 /**
  * Stacks of an item currency stored inside the actor's items, at any depth, in sheet order (a container before its
  * contents). A stack counts unless one of the items around it has a holder type with `ignoresCurrencyItems`. On
- * merchants a stack counts only inside a personal holder (isPersonalHolder); physical spaces count only their
- * top-level stacks, so they have none here. Items in `exclude`, and everything inside them, are left out.
+ * merchants a stack counts only inside a holder that is the merchant's money (isPersonalHolder); physical spaces count
+ * only their top-level stacks, so they have none here. Items in `exclude`, and everything inside them, are left out.
  */
 export function getContainedCurrencyStacks(target, currency, { kind = null, exclude = [] } = {}) {
 	const actor = Utilities.getActor(target);
@@ -1088,14 +1105,14 @@ function getItemsByContainer(actor, containedPath) {
 }
 
 // Whether currency items stored in the container with id `containerId` are the actor's money: no item around them has
-// a holder type with `ignoresCurrencyItems`, and on merchants one of them is a personal holder.
+// a holder type with `ignoresCurrencyItems`, and on merchants one of them is a holder that is the merchant's money.
 function countsCurrencyItemsIn(actor, containerId, kind, containedPath) {
 	let counted = kind !== CONSTANTS.ACTOR_KINDS.MERCHANT;
 	const seen = new Set();
 	for (let id = containerId; id && actor.items.has(id) && !seen.has(id); id = foundry.utils.getProperty(actor.items.get(id), containedPath)) {
 		seen.add(id);
 		const container = actor.items.get(id);
-		const holderType = getHolderTypes().find(type => type.matches({ item: container }));
+		const holderType = findHolderType(container);
 		if (holderType?.ignoresCurrencyItems) return false;
 		if (holderType && isPersonalHolder(container)) counted = true;
 	}
@@ -1217,8 +1234,8 @@ export function takeFromSources(sources, quantity) {
 /**
  * What can pay for a currency on the target, in spending order:
  * - attribute currencies: each store in list order, the actor's own value or the holders of a holder store in sheet
- *   order. On merchants only personal holders count (isPersonalHolder). Physical spaces pay a currency with an actor
- *   store from their own value only.
+ *   order. On merchants only holders that are the merchant's money count (isPersonalHolder). Physical spaces pay a
+ *   currency with an actor store from their own value only.
  * - item currencies: the target's own top-level stack, then the stacks stored inside its items
  *   (getContainedCurrencyStacks).
  *
@@ -1285,7 +1302,7 @@ function readCurrencySource(actor, source) {
 /**
  * Where received attribute currency goes on the target. The currency's stores are tried in list order.
  * - An actor store always takes it: `{ kind: "attribute", path }`.
- * - A holder store takes it on its first holder in sheet order (on merchants, a personal holder):
+ * - A holder store takes it on its first holder in sheet order (on merchants, a holder that is the merchant's money):
  *   `{ kind: "holder", item, holderType, path }`. With none, a new one from the holder type's `createItem` when
  *   `allowCreate` is set and the actor has room for it (canCreateHolderOn): `{ kind: "create", holderType, path }`.
  * Physical spaces keep a currency with an actor store on their own value. A merchant with infinite currencies takes a
