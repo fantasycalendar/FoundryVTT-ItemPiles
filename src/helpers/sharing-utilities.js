@@ -31,49 +31,45 @@ export function getCharactersForItemPile(target) {
 }
 
 /**
- * Determines whether a pile can be split
- *
- * @param target
- * @returns {boolean}
+ * Whether a pile can be split between its players' characters, `instigator` being the actor splitting it.
  */
-export function canItemPileBeSplit(target) {
-	const pileData = PileUtilities.getActorFlagData(target);
-	const shareData = getItemPileSharingData(target);
-	const playerActors = getCharactersForItemPile(target);
-	if (!playerActors.length) return false;
-	const items = pileData.shareItemsEnabled ? PileUtilities.getActorItems(target) : [];
-	const splitsCurrencies = pileData.shareCurrenciesEnabled || pileData.splitAllEnabled;
-	const currencies = splitsCurrencies
-		? PileUtilities.getActorCurrencies(target, { secondary: false }).filter(currency => currency.type === "item")
-		: [];
-	const mainPaths = new Set(splitsCurrencies
-		? PileUtilities.getActorCurrencies(target, { getAll: true, secondary: false }).map(currency => currency.path)
-		: []);
-	for (const item of items) {
-		if (playerActors.every(character => getItemSharesLeftForActor(target, item, character, {
-			shareData,
-			floor: true,
-			players: playerActors.length
-		}))) {
-			return true;
-		}
-	}
-	for (const currency of currencies) {
-		if (playerActors.every(character => getItemSharesLeftForActor(target, currency.item, character, {
-			shareData,
-			floor: true,
-			players: playerActors.length
-		}))) {
-			return true;
-		}
-	}
-	const splitCurrencies = mainPaths.size ? getSplitPlan(target, playerActors, { shareData }).currencies : [];
-	for (const { path, shares } of splitCurrencies) {
-		if (mainPaths.has(path) && playerActors.every(character => shares.get(character))) {
-			return true;
-		}
-	}
-	return false;
+export function canItemPileBeSplit(target, { instigator = null } = {}) {
+	return getSplitState(target, { instigator }).canSplit;
+}
+
+/**
+ * Whether a pile can be split, and the currencies that are left out because a character has nothing to hold them.
+ */
+export function getSplitState(target, { instigator = null } = {}) {
+	const actor = Utilities.getActor(target);
+	const shareData = getItemPileSharingData(actor);
+	const targets = getCharactersForItemPile(actor).filter(Boolean);
+	if (!targets.length) return { canSplit: false, refused: [] };
+	const instigatorUuid = instigator ? Utilities.getUuid(Utilities.getActor(instigator)) : null;
+	const splitter = targets.find(character => Utilities.getUuid(character) === instigatorUuid) ?? null;
+	const plan = getSplitPlan(actor, targets, { splitter, shareData });
+	const options = { shareData, floor: true, players: targets.length };
+	const everyoneGets = (share) => targets.every(share);
+	const canSplit = plan.items.some(item => everyoneGets(character => getItemSharesLeftForActor(actor, item, character, options)))
+		|| plan.itemCurrencies.some(currency => !currency.secondary
+			&& everyoneGets(character => getItemSharesLeftForActor(actor, currency.item, character, options)))
+		|| plan.currencies.some(currency => !currency.secondary && everyoneGets(character => currency.shares.get(character) > 0))
+		|| (!!plan.keeper && plan.splitHolders.length > 0);
+	return { canSplit, refused: plan.refused };
+}
+
+export function formatNames(names) {
+	return new Intl.ListFormat(game.i18n.lang, { type: "conjunction" }).format(names);
+}
+
+/**
+ * The Split button's tooltip, naming the characters with nothing to hold a currency when the pile can't be split.
+ */
+export function getSplitTooltip(state) {
+	if (state.canSplit) return "";
+	return state.refused.map(entry => game.i18n.format("ITEM-PILES.Inspect.SplitNothingToHold", {
+		currency: entry.name, names: formatNames(entry.names)
+	})).join("<br>");
 }
 
 /**
@@ -87,7 +83,7 @@ export function canItemPileBeSplit(target) {
  *   keptIds: Set<string>,
  *   items: Array<Item>,
  *   itemCurrencies: Array<object>,
- *   currencies: Array<{ path: string, name: string, holderOnly: boolean, own: number, held: Array<{ item: Item, holderType: object }>, total: number, shares: Map<Actor, number>, remainder: number }>
+ *   currencies: Array<{ path: string, name: string, secondary: boolean, holderOnly: boolean, own: number, held: Array<{ item: Item, holderType: object }>, total: number, shares: Map<Actor, number>, remainder: number }>
  * }}
  */
 export function getSplitPlan(pile, targets, { splitter = null, shareData = null } = {}) {
@@ -147,7 +143,7 @@ export function getSplitPlan(pile, targets, { splitter = null, shareData = null 
 			return [target, share];
 		}));
 		const remainder = left;
-		currencies.push({ path: currency.path, name: currency.name, holderOnly, own, held, total, shares, remainder });
+		currencies.push({ path: currency.path, name: currency.name, secondary: !!currency.secondary, holderOnly, own, held, total, shares, remainder });
 	}
 
 	return {

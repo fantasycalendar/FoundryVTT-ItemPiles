@@ -24,6 +24,7 @@
 
 	// Stores
 	let canBeSplit = false;
+	let splitTooltip = "";
 	let num_players = 0;
 	let searchStore = store.search;
 	let editQuantities = store.editQuantities;
@@ -44,7 +45,9 @@
 		$shareData;
 		$items;
 		$currencies;
-		canBeSplit = SharingUtilities.canItemPileBeSplit(actor);
+		const splitState = SharingUtilities.getSplitState(actor, { instigator: store.recipient });
+		canBeSplit = splitState.canSplit;
+		splitTooltip = SharingUtilities.getSplitTooltip(splitState);
 		num_players = SharingUtilities.getPlayersForItemPile(actor).length;
 	}
 
@@ -129,7 +132,7 @@
 
 				{#if $pileData.splitAllEnabled && !$deleted}
 					<button type="button" on:click={() => { store.splitAll() }} disabled="{isPileEmpty || !canBeSplit}"
-					        data-tooltip={num_players === 0 && !isPileEmpty ? localize("ITEM-PILES.Inspect.SplitNoPlayers") : ""}>
+					        data-tooltip={num_players === 0 && !isPileEmpty ? localize("ITEM-PILES.Inspect.SplitNoPlayers") : splitTooltip}>
 						<i class="fas fa-handshake"></i>
 						{#if $pileData.shareItemsEnabled}
 							{localize("ITEM-PILES.Inspect.SplitAll", { num_players })}
