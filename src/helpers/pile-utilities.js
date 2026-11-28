@@ -1154,6 +1154,23 @@ export function getMoneyHeldByItem(item, actor = item?.parent) {
 }
 
 /**
+ * The ids of the items on `actor` that store the given items, at any depth, together with the given ids.
+ */
+export function getItemContainers(actor, itemIds) {
+	const containedPath = Utilities.getItemTypeHandler(CONSTANTS.ITEM_TYPE_METHODS.IS_CONTAINED_PATH);
+	const ids = new Set(itemIds);
+	if (!containedPath) return ids;
+	for (const id of itemIds) {
+		let containerId = foundry.utils.getProperty(actor.items.get(id), containedPath);
+		while (containerId && actor.items.has(containerId) && !ids.has(containerId)) {
+			ids.add(containerId);
+			containerId = foundry.utils.getProperty(actor.items.get(containerId), containedPath);
+		}
+	}
+	return ids;
+}
+
+/**
  * The ids of the items stored inside the given items on `actor`, at any depth, together with the given ids.
  */
 export function getItemContents(actor, itemIds) {
