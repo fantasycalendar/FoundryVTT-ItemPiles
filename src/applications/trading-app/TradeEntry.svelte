@@ -11,6 +11,8 @@
 	export let data;
 	export let editable = true;
 
+	$: quantityEditable = editable && !data.holder;
+
 	const canPreview = data.id && (Helpers.getSetting(SETTINGS.INSPECT_ITEMS_IN_TRADE) || editable)
 
 	const ownerActor = [store.leftTraderActor, store.rightTraderActor].find(actor => actor?.items.has(data.id));
@@ -71,7 +73,7 @@
 		</div>
 	</div>
 
-	{#if editable}
+	{#if quantityEditable}
 		<div style="flex: 0 1 17px; margin: 0 5px;">
 			{#if data.editing}
 				<a class="item-piles-clickable-green item-piles-confirm-quantity" on:click="{updateQuantity}">
@@ -81,9 +83,9 @@
 		</div>
 	{/if}
 
-	<div class="item-piles-text-right" class:item-piles-quantity-container={editable}
+	<div class="item-piles-text-right" class:item-piles-quantity-container={quantityEditable}
 	     on:click={(evt) => evt.stopPropagation()}>
-		{#if editable}
+		{#if quantityEditable}
 			<div class="item-piles-quantity-container">
 				{#if data.editing}
 					<div class="item-piles-quantity-input-container">

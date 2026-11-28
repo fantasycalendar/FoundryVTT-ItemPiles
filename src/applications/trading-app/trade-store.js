@@ -36,6 +36,11 @@ export default class TradeStore {
 		return get(this.leftTraderAccepted) && get(this.rightTraderAccepted);
 	}
 
+	// GMs are unbound: their offers are never capped by what their character has.
+	get leftTraderIsGM() {
+		return !!this.leftTraderUser?.isGM;
+	}
+
 	static import(tradeData) {
 
 		const leftTrader = {
@@ -185,7 +190,10 @@ export default class TradeStore {
 
 		const item = Utilities.findSimilarItem(items, newItem)
 
-		const maxQuantity = game.user.isGM ? Infinity : Utilities.getItemQuantity(newItem);
+		// A holder's money belongs to the whole item, so it is only ever offered at its full quantity.
+		const holder = !currency && PileUtilities.isCurrencyHolder(newItem);
+		const maxQuantity = (this.leftTraderIsGM && !holder) ? Infinity : Utilities.getItemQuantity(newItem);
+		if (holder && quantity) quantity = maxQuantity;
 
 		if (item && PileUtilities.canItemStack(item)) {
 			if (item.quantity >= maxQuantity) return;
@@ -204,6 +212,7 @@ export default class TradeStore {
 				img: newItem?.img ?? "",
 				type: newItem?.type,
 				currency: currency,
+				holder,
 				quantity: quantity ? quantity : 1,
 				newQuantity: quantity ? quantity : 1,
 				maxQuantity: maxQuantity,

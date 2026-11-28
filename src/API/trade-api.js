@@ -6,6 +6,7 @@ import CONSTANTS from "../constants/constants.js";
 import ItemPileSocket from "../socket.js";
 import * as Helpers from "../helpers/helpers.js";
 import * as Utilities from "../helpers/utilities.js";
+import * as PileUtilities from "../helpers/pile-utilities.js";
 import TradeStore from "../applications/trading-app/trade-store.js";
 import TradingApp from "../applications/trading-app/trading-app.js";
 import Transaction from "../helpers/transaction.js";
@@ -454,7 +455,11 @@ export default class TradeAPI {
 				?? (entry.uuid ? await foundry.utils.fromUuid(entry.uuid) : null);
 			const itemData = item?.toObject() ?? foundry.utils.deepClone(entry.data);
 			if (!itemData) continue;
-			itemsToAdd.push(Utilities.setItemQuantity(itemData, entry.quantity, true));
+			// A holder moves whole, whatever quantity the offer names.
+			const quantity = !entry.currency && PileUtilities.isCurrencyHolder(itemData)
+				? Utilities.getItemQuantity(itemData)
+				: entry.quantity;
+			itemsToAdd.push(Utilities.setItemQuantity(itemData, quantity, true));
 		}
 
 		const itemsToRemove = []
