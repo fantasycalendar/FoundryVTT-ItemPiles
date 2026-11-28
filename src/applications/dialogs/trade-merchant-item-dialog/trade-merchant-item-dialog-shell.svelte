@@ -82,7 +82,10 @@
 
 	$: receiveTree = toReceiveTree(paymentData.buyerReceive ?? []);
 
-	const heldMoney = settings?.selling ? PileUtilities.describeMoneyHeldByItem(item.item, seller) : "";
+	const heldMoney = PileUtilities.describeMoneyHeldByItem(item.item, seller);
+	// Holders are bought and sold whole (getPaymentData), so the dialog shows their full quantity.
+	const wholeItem = PileUtilities.isCurrencyHolder(item.item);
+	$: wholeQuantity = paymentData.buyerReceive?.[0]?.quantity ?? 1;
 
 	let submitted = false;
 	async function submit() {
@@ -123,16 +126,22 @@
 				{#if paymentData.canBuy}
 					<div style="display: flex; flex-direction: column; align-items: flex-end; margin-right: 0.5rem;">
 						<small>{localize("ITEM-PILES.Applications.TradeMerchantItem.Quantity")}</small>
-						<small style="font-style:italic;">
-							({localize("ITEM-PILES.Applications.TradeMerchantItem.MaxQuantity", {
-							quantity: maxItemPurchaseQuantity
-						})})
-						</small>
+						{#if !wholeItem}
+							<small style="font-style:italic;">
+								({localize("ITEM-PILES.Applications.TradeMerchantItem.MaxQuantity", {
+								quantity: maxItemPurchaseQuantity
+							})})
+							</small>
+						{/if}
 					</div>
-					<input style="max-width: 40px; max-height: 24px;" type="number" bind:value={currentQuantityToBuy} on:change={(evt) => {
-            $quantityToBuy = Math.max(1, Math.min(currentQuantityToBuy, maxItemPurchaseQuantity));
-            currentQuantityToBuy = $quantityToBuy;
-          }}/>
+					{#if wholeItem}
+						<span class="item-piles-whole-quantity">{wholeQuantity}</span>
+					{:else}
+						<input style="max-width: 40px; max-height: 24px;" type="number" bind:value={currentQuantityToBuy} on:change={(evt) => {
+              $quantityToBuy = Math.max(1, Math.min(currentQuantityToBuy, maxItemPurchaseQuantity));
+              currentQuantityToBuy = $quantityToBuy;
+            }}/>
+					{/if}
 				{:else}
 					<small>
 						{#each paymentData.reasons ?? [] as reason}
