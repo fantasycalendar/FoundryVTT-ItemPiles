@@ -42,9 +42,13 @@ export function canItemPileBeSplit(target) {
 	const playerActors = getCharactersForItemPile(target);
 	if (!playerActors.length) return false;
 	const items = pileData.shareItemsEnabled ? PileUtilities.getActorItems(target) : [];
-	const currencies = pileData.shareCurrenciesEnabled || pileData.splitAllEnabled
-		? PileUtilities.getActorCurrencies(target, { secondary: false })
+	const splitsCurrencies = pileData.shareCurrenciesEnabled || pileData.splitAllEnabled;
+	const currencies = splitsCurrencies
+		? PileUtilities.getActorCurrencies(target, { secondary: false }).filter(currency => currency.type === "item")
 		: [];
+	const mainPaths = new Set(splitsCurrencies
+		? PileUtilities.getActorCurrencies(target, { getAll: true, secondary: false }).map(currency => currency.path)
+		: []);
 	for (const item of items) {
 		if (playerActors.every(character => getItemSharesLeftForActor(target, item, character, {
 			shareData,
@@ -54,23 +58,19 @@ export function canItemPileBeSplit(target) {
 			return true;
 		}
 	}
-	const splitCurrencies = currencies.some(currency => currency.type !== "item")
-		? getSplitPlan(target, playerActors, { shareData }).currencies
-		: [];
 	for (const currency of currencies) {
-		if (currency.type === "item") {
-			if (playerActors.every(character => getItemSharesLeftForActor(target, currency.item, character, {
-				shareData,
-				floor: true,
-				players: playerActors.length
-			}))) {
-				return true;
-			}
-		} else {
-			const shares = splitCurrencies.find(entry => entry.path === currency.path)?.shares;
-			if (shares && playerActors.every(character => shares.get(character))) {
-				return true;
-			}
+		if (playerActors.every(character => getItemSharesLeftForActor(target, currency.item, character, {
+			shareData,
+			floor: true,
+			players: playerActors.length
+		}))) {
+			return true;
+		}
+	}
+	const splitCurrencies = mainPaths.size ? getSplitPlan(target, playerActors, { shareData }).currencies : [];
+	for (const { path, shares } of splitCurrencies) {
+		if (mainPaths.has(path) && playerActors.every(character => shares.get(character))) {
+			return true;
 		}
 	}
 	return false;
@@ -117,8 +117,11 @@ export function getSplitPlan(pile, targets, { splitter = null, shareData = null 
 		untouched.push(...carriers.map(({ item }) => item.id));
 	}
 	const refusedPaths = new Set(refused.map(entry => entry.path));
-	// An item storing an untouched holder stays with it, so the holder keeps its container.
-	const untouchedIds = PileUtilities.getItemContents(actor, PileUtilities.getItemContainers(actor, untouched));
+	// The items storing an untouched holder stay with it, so the holder keeps its container.
+	const untouchedIds = new Set([
+		...PileUtilities.getItemContents(actor, untouched),
+		...PileUtilities.getItemContainers(actor, untouched)
+	]);
 	const splitPaths = attributeCurrencies.map(currency => currency.path).filter(path => !refusedPaths.has(path));
 	const splitHolders = holders.filter(holder => {
 		return !untouchedIds.has(holder.item.id) && splitPaths.some(path => amountOn(holder, path) > 0);
@@ -137,7 +140,7 @@ export function getSplitPlan(pile, targets, { splitter = null, shareData = null 
 		// Shares taken before by actors outside the split can add up to more than is left; later targets get less.
 		let left = total;
 		const shares = new Map(targets.map(target => {
-			const share = Math.min(left, getAttributeSharesLeftForActor(actor, currency.path, target, {
+			const share = Math.min(Math.floor(left), getAttributeSharesLeftForActor(actor, currency.path, target, {
 				total, players: targets.length, shareData, floor: true
 			}));
 			left = round(left - share);
