@@ -689,6 +689,8 @@ Called after an item has been dropped on the canvas.
 
 Called before an item is added to the target. This is not called in any transfers.
 
+With `removeExistingActorItems`, holders that are kept (see [Currency holders on merchants](api.md#currency-holders-on-merchants)) but stored in a container being removed are moved to the top level after this hook and before the items are written. These moves are not in `itemsToUpdate`.
+
 | Param                  | Type                             | Description                                                                               |
 |------------------------|----------------------------------|-------------------------------------------------------------------------------------------|
 | target                 | <code>Actor/TokenDocument</code> | The target that is going to receive the items                                             |
@@ -716,6 +718,8 @@ Called after an item has been added to the target. This is not called in any tra
 ### item-piles-preRemoveItems
 
 Called before an item is removed from the target. This is not called in any transfers.
+
+The merchant window's Clear All Items moves kept holders out of containers it removes before calling `removeItems`, so these moves happen before this hook and are not in its payload.
 
 | Param                  | Type                             | Description                                                                               |
 |------------------------|----------------------------------|-------------------------------------------------------------------------------------------|
@@ -818,6 +822,8 @@ Called before a trade between a merchant and an actor has determined what items 
 ### item-piles-preTradeItems
 
 Called before a trade between a merchant and an actor has been finalized.
+
+`sellerUpdates.itemsToCreate` and `buyerUpdates.itemsToCreate` include holders created to receive money for a holder store.
 
 | Param         | Type                        | Description                                               |
 |---------------|-----------------------------|-----------------------------------------------------------|
