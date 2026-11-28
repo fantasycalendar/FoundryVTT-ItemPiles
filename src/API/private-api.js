@@ -2500,12 +2500,13 @@ export default class PrivateAPI {
 		const sellingActor = Utilities.getActor(sellerUuid);
 		const buyingActor = Utilities.getActor(buyerUuid);
 
+		const requestingUser = game.users.get(userId);
 		const itemPrices = PileUtilities.getPaymentData({
 			purchaseData: items.map(data => {
 				return {
 					...data, item: sellingActor.items.get(data.id)
 				}
-			}), seller: sellingActor, buyer: buyingActor
+			}), seller: sellingActor, buyer: buyingActor, user: requestingUser
 		});
 
 		if (!itemPrices.canBuy) return false;
@@ -2513,7 +2514,9 @@ export default class PrivateAPI {
 		const preCalcHookResult = Helpers.hooks.call(CONSTANTS.HOOKS.ITEM.PRE_CALC_TRADE, sellingActor, buyingActor, itemPrices, userId, interactionId);
 		if (preCalcHookResult === false) return false;
 
-		const sellerTransaction = new Transaction(sellingActor);
+		const sellerTransaction = new Transaction(sellingActor, {
+			allowCreate: PileUtilities.canCreateHolderInDeal(sellingActor, requestingUser)
+		});
 		const sellerFlagData = PileUtilities.getActorFlagData(sellingActor);
 		const sellerIsMerchant = PileUtilities.isItemPileMerchant(sellingActor, sellerFlagData);
 		const sellerInfiniteQuantity = sellerIsMerchant && sellerFlagData.infiniteQuantity;
@@ -2574,7 +2577,9 @@ export default class PrivateAPI {
 			}
 		}
 
-		const buyerTransaction = new Transaction(buyingActor);
+		const buyerTransaction = new Transaction(buyingActor, {
+			allowCreate: PileUtilities.canCreateHolderInDeal(buyingActor, requestingUser)
+		});
 		const buyerFlagData = PileUtilities.getActorFlagData(buyingActor);
 		const buyerIsMerchant = PileUtilities.isItemPileMerchant(buyingActor, buyerFlagData);
 		const buyerInfiniteCurrencies = buyerIsMerchant && buyerFlagData.infiniteCurrencies;

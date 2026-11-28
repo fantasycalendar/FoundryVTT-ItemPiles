@@ -219,6 +219,16 @@ export function getMerchantItemsToClear(target, { services = false } = {}) {
 }
 
 /**
+ * Whether a merchant deal may create a holder on `target` to receive money for a holder store: the requesting user is
+ * a GM, or `target` is a merchant no player owns.
+ */
+export function canCreateHolderInDeal(target, user) {
+	if (user?.isGM) return true;
+	const actor = Utilities.getActor(target);
+	return !!actor && isMerchant(actor) && !actor.hasPlayerOwner;
+}
+
+/**
  * Whether item piles of this type are merchants: the merchant type, or a custom type registered as merchant-like.
  */
 export function isMerchantPileType(type) {
@@ -2820,12 +2830,37 @@ export function getPriceData({
 	return priceData;
 }
 
+/**
+ * The reason a deal is refused because one side has nothing to hold money it would receive: the seller's payment, or
+ * the buyer's change. Only deals between a seller and a buyer are checked.
+ */
+function getUnreceivableMoney(paymentData, { seller, buyer, user, tradedItemIds }) {
+	if (!seller || !buyer) return null;
+	const receivers = [
+		{ actor: seller, entries: paymentData.sellerReceive, excludeHolders: tradedItemIds },
+		{ actor: buyer, entries: paymentData.buyerChange, excludeHolders: [] }
+	];
+	for (const { actor, entries, excludeHolders } of receivers) {
+		const allowCreate = canCreateHolderInDeal(actor, user);
+		for (const entry of entries) {
+			const path = getCurrencyKey(entry);
+			if (entry.type !== "attribute" || !entry.quantity || !path) continue;
+			if (canReceiveCurrency(actor, path, { allowCreate, excludeHolders })) continue;
+			return ["ITEM-PILES.Errors.NothingToHold", {
+				actor: Utilities.getActor(actor).name, currency: game.i18n.localize(entry.name)
+			}];
+		}
+	}
+	return null;
+}
+
 export function getPaymentData({
 	purchaseData = [],
 	seller = false,
 	buyer = false,
 	sellerFlagData = false,
-	buyerFlagData = false
+	buyerFlagData = false,
+	user = game.user
 } = {}) {
 
 	buyerFlagData = getActorFlagData(buyer, { data: buyerFlagData });
@@ -3180,6 +3215,12 @@ export function getPaymentData({
 
 	paymentData.finalPrices = paymentData.finalPrices.concat(paymentData.otherPrices);
 	paymentData.sellerReceive = paymentData.sellerReceive.concat(paymentData.otherPrices);
+
+	const unreceivable = getUnreceivableMoney(paymentData, { seller, buyer, user, tradedItemIds });
+	if (unreceivable) {
+		paymentData.canBuy = false;
+		paymentData.reasons.push(unreceivable);
+	}
 
 	paymentData.basePriceString = paymentData.finalPrices
 		.filter(price => price.cost)
