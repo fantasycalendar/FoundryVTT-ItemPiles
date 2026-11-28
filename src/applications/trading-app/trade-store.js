@@ -3,6 +3,18 @@ import * as Utilities from "../../helpers/utilities.js";
 import * as PileUtilities from "../../helpers/pile-utilities.js";
 import * as Helpers from "../../helpers/helpers.js";
 
+/**
+ * How many of an item currency `actor` can offer: their own stack and stacks stored in holders outside the items in
+ * `offeredItemIds`.
+ */
+export function countOfferableItemCurrency(actor, offeredItemIds, itemData) {
+	if (!actor || !itemData) return 0;
+	const currency = PileUtilities.getActorCurrencies(actor, {
+		getAll: true, includeHolders: true, excludeHolders: offeredItemIds
+	}).find(currency => currency.type === "item" && Utilities.findSimilarItem([currency.data.item], itemData));
+	return currency?.quantity ?? 0;
+}
+
 export default class TradeStore {
 
 	constructor(instigator, leftTrader, rightTrader, publicTradeId, privateTradeId = false, isPrivate = false) {
@@ -91,6 +103,7 @@ export default class TradeStore {
 		return {
 			sourceActor: this.leftTraderActor,
 			targetActor: this.rightTraderActor,
+			giverIsGM: this.leftTraderIsGM,
 			remove: {
 				items: get(this.leftTraderItems).concat(get(this.leftTraderItemCurrencies)),
 				attributes: get(this.leftTraderCurrencies)
@@ -116,19 +129,28 @@ export default class TradeStore {
 		}).filter(currency => currency.type === "attribute");
 	}
 
-	// Caps each offered currency at what the trader can still offer. Returns whether an amount was lowered.
+	getOfferableItemCurrencyQuantity(itemData) {
+		return countOfferableItemCurrency(this.leftTraderActor, this.getOfferedItemIds(), itemData);
+	}
+
+	// Caps each offered currency and coin item at what the trader can still offer. Returns whether an amount was
+	// lowered.
 	limitOfferedCurrencies() {
 		const offerable = this.getOfferableCurrencies();
-		let changed = false;
 		let lowered = false;
-		const currencies = get(this.leftTraderCurrencies).map(entry => {
-			const maxQuantity = offerable.find(currency => currency.path === entry.path)?.quantity ?? 0;
-			if (entry.maxQuantity !== maxQuantity) changed = true;
-			if (entry.quantity <= maxQuantity) return { ...entry, maxQuantity };
-			lowered = true;
-			return { ...entry, quantity: maxQuantity, newQuantity: maxQuantity, maxQuantity };
-		}).filter(entry => entry.quantity > 0);
-		if (changed) this.leftTraderCurrencies.set(currencies);
+		const limit = (store, getMaxQuantity) => {
+			let changed = false;
+			const entries = get(store).map(entry => {
+				const maxQuantity = getMaxQuantity(entry);
+				if (entry.maxQuantity !== maxQuantity) changed = true;
+				if (entry.quantity <= maxQuantity) return { ...entry, maxQuantity };
+				lowered = true;
+				return { ...entry, quantity: maxQuantity, newQuantity: maxQuantity, maxQuantity };
+			}).filter(entry => entry.quantity > 0);
+			if (changed) store.set(entries);
+		};
+		limit(this.leftTraderCurrencies, entry => offerable.find(currency => currency.path === entry.path)?.quantity ?? 0);
+		limit(this.leftTraderItemCurrencies, entry => this.getOfferableItemCurrencyQuantity(entry.data));
 		return lowered;
 	}
 
@@ -192,8 +214,18 @@ export default class TradeStore {
 
 		// A holder's money belongs to the whole item, so it is only ever offered at its full quantity.
 		const holder = !currency && PileUtilities.isCurrencyHolder(newItem);
-		const maxQuantity = (this.leftTraderIsGM && !holder) ? Infinity : Utilities.getItemQuantity(newItem);
+		let maxQuantity = Utilities.getItemQuantity(newItem);
+		if (this.leftTraderIsGM && !holder) maxQuantity = Infinity;
+		else if (currency) maxQuantity = this.getOfferableItemCurrencyQuantity(newItem);
 		if (holder && quantity) quantity = maxQuantity;
+		if (currency && quantity > maxQuantity && this.getOfferedItemIds().length) {
+			Helpers.custom_warning(game.i18n.format("ITEM-PILES.Trade.OfferLowered", {
+				actor_name: this.leftTraderActor.name,
+				item_name: new Intl.ListFormat(game.i18n.lang, { type: "conjunction" })
+					.format(get(this.leftTraderItems).map(entry => entry.name))
+			}), true);
+		}
+		if (quantity) quantity = Math.min(quantity, maxQuantity);
 
 		if (item && PileUtilities.canItemStack(item)) {
 			if (item.quantity >= maxQuantity) return;
@@ -224,7 +256,7 @@ export default class TradeStore {
 
 		if (!currency) {
 			this.leftTraderItems.set(items);
-			if (!game.user.isGM && this.limitOfferedCurrencies()) {
+			if (!this.leftTraderIsGM && this.limitOfferedCurrencies()) {
 				Helpers.custom_warning(game.i18n.format("ITEM-PILES.Trade.OfferLowered", {
 					actor_name: this.leftTraderActor.name, item_name: newItem.name
 				}), true);
@@ -264,7 +296,7 @@ export default class TradeStore {
 					.filter(item => item.id !== entry.id);
 
 				this.leftTraderItems.set(items);
-				if (!game.user.isGM) this.limitOfferedCurrencies();
+				if (!this.leftTraderIsGM) this.limitOfferedCurrencies();
 
 			} else {
 

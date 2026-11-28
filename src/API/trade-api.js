@@ -7,7 +7,7 @@ import ItemPileSocket from "../socket.js";
 import * as Helpers from "../helpers/helpers.js";
 import * as Utilities from "../helpers/utilities.js";
 import * as PileUtilities from "../helpers/pile-utilities.js";
-import TradeStore from "../applications/trading-app/trade-store.js";
+import TradeStore, { countOfferableItemCurrency } from "../applications/trading-app/trade-store.js";
 import TradingApp from "../applications/trading-app/trading-app.js";
 import Transaction from "../helpers/transaction.js";
 
@@ -477,12 +477,19 @@ export default class TradeAPI {
 			}
 		}
 
-		const itemsToRemove = []
+		const itemsToRemove = [];
+		const itemCurrenciesToRemove = [];
 		for (const entry of updates.remove.items) {
 			const item = updates.sourceActor.items.get(entry.id);
+			if (entry.currency) {
+				// A GM's coin items dropped from the sidebar come from no actor.
+				if (!item && updates.giverIsGM) continue;
+				const itemData = item?.toObject() ?? entry.data;
+				if (itemData) itemCurrenciesToRemove.push({ type: "item", data: { item: itemData }, quantity: entry.quantity });
+				continue;
+			}
 			if (!item || contentsToRemove.has(item.id)) continue;
-			const itemData = item.toObject();
-			itemsToRemove.push(Utilities.setItemQuantity(itemData, entry.quantity, true));
+			itemsToRemove.push(Utilities.setItemQuantity(item.toObject(), entry.quantity, true));
 		}
 
 		const toCurrencyEntries = (attributes) => attributes.map(attribute => ({
@@ -496,15 +503,31 @@ export default class TradeAPI {
 			.map(entry => entry.id)
 			.filter(Boolean);
 
+		// GMs are unbound: only what the GM's character has outside the offer is taken, and the GM supplies the rest.
+		let attributesToRemove = updates.remove.attributes;
+		if (updates.giverIsGM) {
+			const available = PileUtilities.getActorCurrencies(updates.sourceActor, {
+				getAll: true, includeHolders: true, excludeHolders: offeredItemIds
+			});
+			attributesToRemove = attributesToRemove.map(attribute => ({
+				...attribute,
+				quantity: Math.min(attribute.quantity, available.find(currency => currency.path === attribute.path)?.quantity ?? 0)
+			}));
+			for (const entry of itemCurrenciesToRemove) {
+				entry.quantity = Math.min(entry.quantity, countOfferableItemCurrency(updates.sourceActor, offeredItemIds, entry.data.item));
+			}
+		}
+
 		const transaction = new Transaction(updates.sourceActor);
 		await transaction.appendItemChanges(itemsToAdd.filter(itemData => !contentsToAdd.has(itemData._id)), { moved: true });
 		await transaction.appendItemChanges(Array.from(contentsToAdd.values()), { moved: true, create: true });
 		await transaction.appendItemChanges(itemsToRemove, { remove: true });
 		await transaction.appendItemChanges(Array.from(contentsToRemove.values()), { remove: true, type: "item" });
 		await transaction.appendCurrencyChanges(toCurrencyEntries(updates.add.attributes), { excludeHolders: offeredItemIds });
-		await transaction.appendCurrencyChanges(toCurrencyEntries(updates.remove.attributes), {
+		await transaction.appendCurrencyChanges(toCurrencyEntries(attributesToRemove), {
 			remove: true, excludeHolders: offeredItemIds
 		});
+		await transaction.appendCurrencyChanges(itemCurrenciesToRemove, { remove: true, excludeHolders: offeredItemIds });
 		return transaction.commit();
 	}
 

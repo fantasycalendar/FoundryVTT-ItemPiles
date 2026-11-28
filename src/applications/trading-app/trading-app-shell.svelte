@@ -122,7 +122,7 @@
 
 		currenciesToAdd.items.forEach(item => {
 			const itemData = store.leftTraderActor.items.get(item.item._id).toObject();
-			const quantity = asGM ? item.quantity : Math.min(item.quantity, Utilities.getItemQuantity(itemData));
+			const quantity = store.leftTraderIsGM ? item.quantity : Math.min(item.quantity, store.getOfferableItemCurrencyQuantity(itemData));
 			store.addItem(itemData, { quantity, currency: true })
 		});
 
