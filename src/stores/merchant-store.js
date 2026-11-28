@@ -216,6 +216,7 @@ export default class MerchantStore extends ItemPileStore {
 	}
 
 	createItem(item) {
+		this.refreshHeldCurrencies();
 		if (PileUtilities.isItemInvalid(this.actor, item)) return;
 		this.allItems.update(items => {
 			const itemClass = new this.ItemClass(this, item);
@@ -227,6 +228,7 @@ export default class MerchantStore extends ItemPileStore {
 	}
 
 	deleteItem(item) {
+		this.refreshHeldCurrencies();
 		if (PileUtilities.isItemInvalid(this.actor, item)) return;
 		let refresh = false;
 		this.allItems.update(items => {
@@ -488,6 +490,7 @@ class PileMerchantItem extends PileItem {
 
 		const quantityToBuy = get(this.quantityToBuy);
 		const itemFlagData = get(this.itemFlagData);
+		const wholeItem = PileUtilities.isCurrencyHolder(this.item);
 		sellerFlagData = sellerFlagData ?? get(this.store.pileData);
 		buyerFlagData = buyerFlagData ?? get(this.store.recipientPileData);
 		const priceData = PileUtilities.getPriceData({
@@ -497,7 +500,7 @@ class PileMerchantItem extends PileItem {
 			sellerFlagData,
 			buyerFlagData,
 			itemFlagData,
-			quantity: quantityToBuy
+			quantity: wholeItem ? PileUtilities.getWholeItemPriceQuantity(this.item) : quantityToBuy
 		});
 
 		let selectedPriceGroup = get(this.selectedPriceGroup);
@@ -506,7 +509,15 @@ class PileMerchantItem extends PileItem {
 			this.selectedPriceGroup.set(selectedPriceGroup)
 		}
 
-		this.prices.set(priceData);
+		// A holder is bought whole, so its price label shows the cost of its full quantity.
+		this.prices.set(wholeItem ? priceData.map(group => {
+			const basePrices = group.prices.map(price => ({ ...price, string: price.priceString || price.string }));
+			return {
+				...group,
+				basePrices,
+				basePriceString: basePrices.filter(price => price.cost).map(price => price.string).join(" ")
+			};
+		}) : priceData);
 
 		this.quantityForPrice.set(game.itempiles.API.QUANTITY_FOR_PRICE_ATTRIBUTE ? foundry.utils.getProperty(this.item, game.itempiles.API.QUANTITY_FOR_PRICE_ATTRIBUTE) ?? 1 : 1);
 

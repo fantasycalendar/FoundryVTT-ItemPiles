@@ -387,9 +387,10 @@ export class PileAttribute extends PileBaseItem {
 	}
 
 	updateQuantity() {
-		return this.parent.update({
-			[this.path]: get(this.quantity)
-		});
+		const quantity = get(this.quantity);
+		// A held row's money is on holders; setAttributes applies the difference to them.
+		if (this.isHeld) return game.itempiles.API.setAttributes(this.parent, { [this.path]: quantity });
+		return this.parent.update({ [this.path]: quantity });
 	}
 
 }
