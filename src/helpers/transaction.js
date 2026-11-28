@@ -265,6 +265,21 @@ export default class Transaction {
 		}
 	}
 
+	/**
+	 * Sets every attribute currency the holder holds to 0. The item itself is kept or removed by the other changes made
+	 * to it.
+	 */
+	emptyHolder(item) {
+		this.payload = null;
+		const holderType = PileUtilities.getHolderTypes().find(type => type.matches({ item }));
+		if (!holderType) return;
+		const change = this.getItemChange(item);
+		change.holderType ??= holderType;
+		for (const path of PileUtilities.getHolderCurrencyKeys(holderType, this.document)) {
+			applyValueChange(this.getFieldValueRecord(change, path), 0, { set: true });
+		}
+	}
+
 	addCurrencyDelta(path, quantity, { own = false } = {}) {
 		const delta = (this.currencyDeltas.get(path) ?? 0) + quantity;
 		this.currencyDeltas.set(path, Helpers.roundToDecimals(delta, PileUtilities.getCurrencyDecimals()));
@@ -471,7 +486,7 @@ export default class Transaction {
 	}
 
 	shouldItemBeDeleted(change) {
-		if (change.holderType?.deleteWhenEmpty && change.fields.size) {
+		if (change.holderType?.deleteWhenEmpty && change.fields.size && !change.keepIfZero) {
 			const amounts = {
 				...PileUtilities.getHolderAmounts(change.source, change.holderType, this.document),
 				...getFieldValues(change)

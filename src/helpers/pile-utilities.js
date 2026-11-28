@@ -2831,6 +2831,22 @@ export function getPriceData({
 }
 
 /**
+ * The price quantity that covers the item's full quantity; at least 1, so a sold-out item still shows a price.
+ */
+export function getWholeItemPriceQuantity(item) {
+	const quantityPerPrice = foundry.utils.getProperty(item, game.itempiles.API.QUANTITY_FOR_PRICE_ATTRIBUTE) ?? 1;
+	return Math.max(1, Math.ceil(Utilities.getItemQuantity(item) / quantityPerPrice));
+}
+
+// Whether the merchant sells the item in infinite quantity: the item's own setting, or the merchant's by default.
+function isItemInfiniteOnMerchant(item, merchantFlagData) {
+	const itemFlagData = getItemFlagData(item);
+	return {
+		"default": merchantFlagData.infiniteQuantity ?? false, "yes": true, "no": false
+	}[itemFlagData.infiniteQuantity ?? "default"] ?? false;
+}
+
+/**
  * The reason a deal is refused because one side has nothing to hold money it would receive: the seller's payment, or
  * the buyer's change. Only deals between a seller and a buyer are checked.
  */
@@ -2888,6 +2904,8 @@ export function getPaymentData({
 	const buyerInfiniteCurrencies = buyerFlagData?.infiniteCurrencies;
 
 	const paymentData = purchaseData.map(data => {
+			// Holders are bought and sold whole, at their full quantity and price.
+			const wholeItem = !!data.item && isCurrencyHolder(data.item);
 			const prices = getPriceData({
 				cost: data.cost,
 				item: data.item,
@@ -2897,11 +2915,12 @@ export function getPaymentData({
 				sellerFlagData,
 				buyerFlagData,
 				itemFlagData: data.itemFlagData,
-				quantity: data.quantity || 1
+				quantity: wholeItem ? getWholeItemPriceQuantity(data.item) : (data.quantity || 1)
 			})[data.paymentIndex || 0];
 			return {
 				...prices,
-				item: data.item
+				item: data.item,
+				wholeItem
 			};
 		})
 		.reduce((priceData, priceGroup) => {
@@ -2966,7 +2985,20 @@ export function getPaymentData({
 
 					const quantityPerPrice = foundry.utils.getProperty(itemData.item, game.itempiles.API.QUANTITY_FOR_PRICE_ATTRIBUTE) ?? 1;
 
-					const requiredQuantity = Math.floor(priceGroup.quantity * quantityPerPrice);
+					const requiredQuantity = priceGroup.wholeItem
+						? Math.max(1, itemQuantity)
+						: Math.floor(priceGroup.quantity * quantityPerPrice);
+
+					const soldOut = priceGroup.wholeItem && !itemData.contained && itemQuantity <= 0
+						&& !(sellerFlagData && isItemInfiniteOnMerchant(itemData.item, sellerFlagData));
+					if (priceData.canBuy && soldOut) {
+						priceData.canBuy = false;
+						const reason = buyer === merchant ? "You" : "They";
+						priceData.reasons.push([`ITEM-PILES.Applications.TradeMerchantItem.${reason}LackQuantity`, {
+							quantity: itemQuantity,
+							requiredQuantity
+						}]);
+					}
 
 					if (priceData.canBuy && requiredQuantity > itemQuantity && requiredQuantity > (priceGroup.maxQuantity * quantityPerPrice)) {
 						priceData.canBuy = false;

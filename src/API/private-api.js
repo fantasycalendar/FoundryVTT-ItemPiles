@@ -2565,15 +2565,20 @@ export default class PrivateAPI {
 					"default": sellerFlagData?.infiniteQuantity ?? false, "yes": true, "no": false
 				}[itemFlagData.infiniteQuantity ?? "default"];
 				if (sellerIsMerchant && itemInfiniteQuantity) continue;
+				const keepsSoldOut = sellerKeepZeroQuantity || itemFlagData.keepZeroQuantity;
 				// Items with infinite quantity were skipped above, so only infinite currencies leave the stock untouched.
 				await sellerTransaction.appendItemChanges([{
 					item: entry.item, quantity: entry.quantity
 				}], {
 					remove: true,
 					type: entry.isCurrency ? "currency" : entry.type,
-					keepIfZero: itemFlagData.isService || sellerKeepZeroQuantity || itemFlagData.keepZeroQuantity,
+					keepIfZero: itemFlagData.isService || keepsSoldOut,
 					onlyDelta: sellerInfiniteCurrencies && entry.isCurrency
 				});
+				// The buyer receives the holder's money with it, so the copy kept at zero holds none.
+				if (keepsSoldOut && !itemFlagData.isService && PileUtilities.isCurrencyHolder(entry.item)) {
+					sellerTransaction.emptyHolder(entry.item);
+				}
 			}
 		}
 
@@ -2622,11 +2627,8 @@ export default class PrivateAPI {
 				if (buyerHidesNewItems) {
 					foundry.utils.setProperty(flags, CONSTANTS.FLAGS.ITEM.replace(/^flags\./, "") + ".hidden", true);
 				}
-				const quantity = PileUtilities.isCurrencyHolder(entry.item)
-					? Utilities.getItemQuantity(entry.item)
-					: entry.quantity;
 				await buyerTransaction.appendItemChanges([{
-					item: item, quantity, flags
+					item: item, quantity: entry.quantity, flags
 				}], { type: entry.type, moved: true });
 			}
 		}
