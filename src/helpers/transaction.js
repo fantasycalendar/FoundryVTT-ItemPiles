@@ -589,6 +589,12 @@ export default class Transaction {
 		if (change.holderType) {
 			const itemData = PileUtilities.createHolderItem(change.holderType, getFieldValues(change), this.document);
 			itemData._id ??= foundry.utils.randomID();
+			// A holder made to receive a merchant's money is the merchant's money.
+			const merchant = PileUtilities.getActorKind(this.document) === CONSTANTS.ACTOR_KINDS.MERCHANT;
+			if (merchant && !change.holderType.notSoldByMerchants) {
+				foundry.utils.setProperty(itemData, CONSTANTS.FLAGS.ITEM + ".hidden", true);
+				foundry.utils.setProperty(itemData, CONSTANTS.FLAGS.ITEM + ".notForSale", true);
+			}
 			return itemData;
 		}
 		const itemData = Utilities.setItemQuantity(foundry.utils.deepClone(change.source), change.quantity.value);

@@ -145,6 +145,25 @@ export function isMerchantHolder(item, actor = item?.parent) {
 }
 
 /**
+ * Removes the stored Hidden and Not for sale flags from holder item data entering a merchant, so the holder arrives as
+ * goods. Other item data is returned as it is.
+ */
+export function clearHolderSaleFlags(itemData) {
+	if (!isCurrencyHolder(itemData)) return itemData;
+	Utilities.deleteProperty(itemData, CONSTANTS.FLAGS.ITEM + ".hidden");
+	Utilities.deleteProperty(itemData, CONSTANTS.FLAGS.ITEM + ".notForSale");
+	return itemData;
+}
+
+/**
+ * Whether item piles of this type are merchants: the merchant type, or a custom type registered as merchant-like.
+ */
+export function isMerchantPileType(type) {
+	return type === CONSTANTS.PILE_TYPES.MERCHANT
+		|| CONSTANTS.CUSTOM_PILE_KINDS[type] === CONSTANTS.ACTOR_KINDS.MERCHANT;
+}
+
+/**
  *
  * @param item
  * @param options
@@ -245,10 +264,7 @@ export function getActorKind(target) {
 	if (!actor) return CONSTANTS.ACTOR_KINDS.CHARACTER;
 	const pileData = getActorFlagData(actor);
 	if (!pileData?.enabled) return CONSTANTS.ACTOR_KINDS.CHARACTER;
-	if (pileData.type === CONSTANTS.PILE_TYPES.MERCHANT
-		|| CONSTANTS.CUSTOM_PILE_KINDS[pileData.type] === CONSTANTS.ACTOR_KINDS.MERCHANT) {
-		return CONSTANTS.ACTOR_KINDS.MERCHANT;
-	}
+	if (isMerchantPileType(pileData.type)) return CONSTANTS.ACTOR_KINDS.MERCHANT;
 	return CONSTANTS.ACTOR_KINDS.PHYSICAL;
 }
 
@@ -775,6 +791,7 @@ export function isPersonalHolder(item) {
  * - `moved: false` (template data: addItems, createItemPile, roll tables, restocks, sidebar and compendium drops):
  *   each unit becomes its own item with the template's money. A single unit keeps the template's id, which items
  *   inside it refer to.
+ * - On a merchant, a holder's stored Hidden and Not for sale flags are cleared (clearHolderSaleFlags).
  *
  * @param actor                     The actor receiving the items
  * @param {Array<object>} itemsData
@@ -783,10 +800,13 @@ export function isPersonalHolder(item) {
  * @returns {Array<object>}
  */
 export function normalizeHolderItems(actor, itemsData, { moved = false } = {}) {
+	const toMerchant = getActorKind(actor) === CONSTANTS.ACTOR_KINDS.MERCHANT;
 	return itemsData.flatMap(entry => {
 		const source = entry?.item ?? entry;
 		if (!isCurrencyHolder(source)) return [entry];
 		const itemData = source instanceof Item ? source.toObject() : foundry.utils.deepClone(source);
+		// A holder entering a merchant arrives as goods.
+		if (toMerchant) clearHolderSaleFlags(itemData);
 		const quantity = Math.abs(Utilities.getRequestedQuantity(entry, itemData)) || 1;
 		const wrap = (data, count) => entry?.item ? { ...entry, item: data, quantity: count } : data;
 		if (moved || quantity === 1) {
@@ -952,11 +972,15 @@ export function getHolderAmounts(item, holderType, target = item?.parent ?? fals
 }
 
 /**
- * The data of a new holder: a copy of the holder type's createItem holding `amounts`, keyed by currency path.
+ * The data of a new holder: a copy of the holder type's createItem without its Hidden and Not for sale flags, holding
+ * `amounts`, keyed by currency key of the target's currency list.
  */
 export function createHolderItem(holderType, amounts = {}, target = false) {
 	const itemData = foundry.utils.deepClone(holderType.createItem ?? {});
 	delete itemData._id;
+	// Transaction decides a created holder's Hidden and Not for sale flags.
+	Utilities.deleteProperty(itemData, CONSTANTS.FLAGS.ITEM + ".hidden");
+	Utilities.deleteProperty(itemData, CONSTANTS.FLAGS.ITEM + ".notForSale");
 	Utilities.setItemQuantity(itemData, 1, true);
 	for (const [path, amount] of Object.entries(amounts)) {
 		const entry = getHolderCurrencyEntry(holderType, path, target);

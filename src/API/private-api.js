@@ -1339,6 +1339,11 @@ export default class PrivateAPI {
 		}) : [];
 		items = PileUtilities.normalizeHolderItems(pileActor, items, { moved: itemsMoved });
 
+		const pileType = itemPileFlags.type ?? PileUtilities.getActorFlagData(pileActor).type;
+		if (PileUtilities.isMerchantPileType(pileType)) {
+			items = items.map(itemData => PileUtilities.clearHolderSaleFlags(itemData));
+		}
+
 		const addItemsToLinkedActor = async () => {
 			if (!items.length || !pileActor.prototypeToken.actorLink) return;
 			await Helpers.hooks.runWithout(async () => {
@@ -2603,14 +2608,16 @@ export default class PrivateAPI {
 				const itemFlagData = PileUtilities.getItemFlagData(entry.item);
 				if (itemFlagData.isService) continue;
 				const item = entry.item.toObject();
+				// Wrapper flags apply to a new item after holders' sale flags are cleared, so holders follow the setting.
+				const flags = {};
 				if (buyerHidesNewItems) {
-					foundry.utils.setProperty(item, CONSTANTS.FLAGS.ITEM + '.hidden', true);
+					foundry.utils.setProperty(flags, CONSTANTS.FLAGS.ITEM.replace(/^flags\./, "") + ".hidden", true);
 				}
 				const quantity = PileUtilities.isCurrencyHolder(entry.item)
 					? Utilities.getItemQuantity(entry.item)
 					: entry.quantity;
 				await buyerTransaction.appendItemChanges([{
-					item: item, quantity
+					item: item, quantity, flags
 				}], { type: entry.type, moved: true });
 			}
 		}
@@ -2747,11 +2754,11 @@ export default class PrivateAPI {
 
 		const items = await PileUtilities.rollMerchantTables({ actor: merchant });
 
-		const itemsToAdd = items.map((item) => {
-			const actualItem = item.item.toObject();
-			foundry.utils.setProperty(actualItem, "flags", item.flags);
-			return Utilities.setItemQuantity(actualItem, item.quantity);
-		});
+		const itemsToAdd = items.map((item) => ({
+			item: item.item.toObject(),
+			quantity: item.quantity,
+			flags: item.flags
+		}));
 
 		return this._addItems(merchantUuid, itemsToAdd, userId, { removeExistingActorItems });
 
