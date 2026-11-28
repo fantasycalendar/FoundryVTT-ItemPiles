@@ -602,7 +602,7 @@ export default class Transaction {
 		const quantityChanged = change.quantity.value !== Utilities.getItemQuantity(change.source);
 		if (!quantityChanged && !change.itemFlagData) return null;
 		const update = Utilities.setItemQuantity(change.source.toObject(), change.quantity.value);
-		if (change.notForSaleIfZero) {
+		if (change.notForSaleIfZero && !PileUtilities.isMerchantHolder(change.source, this.document)) {
 			foundry.utils.setProperty(update, CONSTANTS.FLAGS.ITEM + ".notForSale", change.quantity.value === 0);
 		}
 		for (const [key, value] of Object.entries(change.itemFlagData ?? {})) {

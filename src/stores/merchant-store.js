@@ -547,7 +547,8 @@ class PileMerchantItem extends PileItem {
 		const roll = await new Roll(quantity).evaluate({ allowInteractive: false });
 		this.quantity.set(roll.total);
 		const baseData = {};
-		if (itemFlagData.isService || pileFlagData.keepZeroQuantity || itemFlagData.keepZeroQuantity) {
+		const setsNotForSale = itemFlagData.isService || pileFlagData.keepZeroQuantity || itemFlagData.keepZeroQuantity;
+		if (setsNotForSale && !PileUtilities.isMerchantHolder(this.item, this.store.actor)) {
 			baseData[CONSTANTS.FLAGS.ITEM + ".notForSale"] = roll.total <= 0;
 		}
 		if (pileFlagData.logMerchantActivity) {

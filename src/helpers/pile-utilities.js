@@ -138,6 +138,13 @@ export function isNotSoldByMerchants(item) {
 }
 
 /**
+ * Whether the item is a holder on a merchant. Writes that set Not for sale from quantity skip such items.
+ */
+export function isMerchantHolder(item, actor = item?.parent) {
+	return !!actor && isCurrencyHolder(item) && isMerchant(actor);
+}
+
+/**
  *
  * @param item
  * @param options
