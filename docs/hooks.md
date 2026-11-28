@@ -974,6 +974,10 @@ Called before an attribute's value is transferred from the source to the target.
 | target        | <code>Actor/TokenDocument</code> | The target whose attributes' values will added to                                                                          |
 | targetUpdates | <code>object</code>              | The changes that will be written to the target, where the keys are the attribute paths and the values are their new values |
 | interactionId | <code>string/boolean</code>      | The ID of this interaction, to identify ongoing transfers                                                                  |
+| sourceChanges | <code>object</code>              | Every change to the source, including currency holder items, in the shape `sourceUpdates` has in `item-piles-preTransferCurrencies` |
+| targetChanges | <code>object</code>              | Every change to the target, including currency holder items, in the shape `targetUpdates` has in `item-piles-preTransferCurrencies` |
+
+`sourceUpdates` and `targetUpdates` only have the changes to the actors themselves; money on currency holder items is in `sourceChanges` and `targetChanges`.
 
 If the hook returns `false`, the action is interrupted.
 

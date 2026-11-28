@@ -787,6 +787,25 @@ export function getAttributeCurrencyQuantity(target, path) {
 	return Helpers.roundToDecimals(total, getCurrencyDecimals());
 }
 
+/**
+ * Attribute amounts as `{ path, quantity }` entries. `attributes` is amounts keyed by path, or an array of paths
+ * meaning all of each: an attribute currency's total (getAttributeCurrencyQuantity) on an actor, or the value at the
+ * path otherwise.
+ */
+export function resolveAttributeAmounts(target, attributes) {
+	if (!Array.isArray(attributes)) {
+		return Object.entries(attributes).map(([path, quantity]) => ({ path, quantity }));
+	}
+	const document = Utilities.getDocument(target);
+	const currencyKeys = document instanceof Item ? new Set() : getCurrencyKeys(Utilities.getActor(target));
+	return attributes.map(path => ({
+		path,
+		quantity: currencyKeys.has(path)
+			? getAttributeCurrencyQuantity(target, path)
+			: Utilities.sanitizeNumber(foundry.utils.getProperty(document, path))
+	}));
+}
+
 // A currency kept on the actor alone: one without stores, or a key the currency list doesn't have.
 const ACTOR_STORE = Object.freeze({ on: "actor" });
 const ACTOR_ONLY = Object.freeze({ stores: Object.freeze([ACTOR_STORE]), actor: true });

@@ -1823,20 +1823,22 @@ class API {
 		const targetUuid = Utilities.getUuid(target);
 		if (!targetUuid) throw Helpers.custom_error(`transferAttributes | Could not determine the UUID, please provide a valid target`);
 		const targetActor = Utilities.getActor(target);
+		const currencyPaths = PileUtilities.getCurrencyKeys(sourceActor);
+		const hasAttribute = (path) => currencyPaths.has(path) || foundry.utils.hasProperty(sourceActor, path);
 
 		if (Array.isArray(attributes)) {
 			attributes.forEach(attribute => {
 				if (typeof attribute !== "string") {
 					throw Helpers.custom_error(`transferAttributes | Each attribute in the array must be of type string`);
 				}
-				if (!foundry.utils.hasProperty(sourceActor, attribute)) {
+				if (!hasAttribute(attribute)) {
 					throw Helpers.custom_error(`transferAttributes | Could not find attribute ${attribute} on source's actor with UUID "${targetUuid}"`);
 				}
 			});
 		} else {
 			Object.entries(attributes).forEach(entry => {
 				const [attribute, quantity] = entry;
-				if (!foundry.utils.hasProperty(sourceActor, attribute)) {
+				if (!hasAttribute(attribute)) {
 					throw Helpers.custom_error(`transferAttributes | Could not find attribute ${attribute} on source's actor with UUID "${targetUuid}"`);
 				}
 				if (!Helpers.isRealNumber(quantity) || quantity <= 0) {

@@ -1028,7 +1028,7 @@ Subtracts attributes on the target. Currency keys are added or removed as money,
 
 `game.itempiles.API.transferAttributes(source, target, attributes, options)` ⇒ `Promise<object>`
 
-Transfers a set quantity of an attribute from a source to a target, removing it or subtracting from the source and adds it the target
+Transfers a set quantity of an attribute from a source to a target, removing it or subtracting from the source and adds it the target. Attribute currencies move as money, never as items: from a character or merchant, its own value and then its currency holders; from an item pile, its own money and, for currencies without an actor store, the money on its currency holders. The target receives them by the receiving rules of currency holders, and a currency it has nothing to hold refuses the whole transfer. Currencies are transferred by their key (`data.key`, or `data.path`).
 
 **Returns
 **: `Promise<object>` - An object containing a key value pair of each attribute transferred, the key being the attribute path and its value being the quantity that was transferred

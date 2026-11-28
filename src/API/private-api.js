@@ -818,18 +818,19 @@ export default class PrivateAPI {
 		const targetDocument = Utilities.getDocument(targetUuid);
 
 		const sourceTransaction = new Transaction(sourceDocument);
-		await sourceTransaction.appendDocumentChanges(attributes, { remove: true });
+		await sourceTransaction.appendAttributeChanges(PileUtilities.resolveAttributeAmounts(sourceDocument, attributes), { remove: true });
 		const sourceUpdates = sourceTransaction.prepare();
 
 		const targetTransaction = new Transaction(targetDocument, { allowCreate: isGMUser(userId) });
 		await targetTransaction.appendDeltas(sourceTransaction);
 		const targetUpdates = targetTransaction.prepare();
 
-		const hookResult = Helpers.hooks.call(CONSTANTS.HOOKS.ATTRIBUTE.PRE_TRANSFER, sourceDocument, sourceUpdates.documentChanges, targetDocument, targetUpdates.documentChanges, interactionId);
+		const hookResult = Helpers.hooks.call(CONSTANTS.HOOKS.ATTRIBUTE.PRE_TRANSFER, sourceDocument, sourceUpdates.documentChanges, targetDocument, targetUpdates.documentChanges, interactionId, sourceUpdates, targetUpdates);
 		if (hookResult === false) return false;
 
 		await sourceTransaction.commit();
-		const { attributeDeltas } = await targetTransaction.commit();
+		const committed = await targetTransaction.commit();
+		const attributeDeltas = { ...committed.attributeDeltas, ...committed.currencyDeltas };
 
 		await ItemPileSocket.executeForEveryone(ItemPileSocket.HANDLERS.CALL_HOOK, CONSTANTS.HOOKS.ATTRIBUTE.TRANSFER, sourceUuid, targetUuid, attributeDeltas, userId, interactionId);
 
