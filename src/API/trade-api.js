@@ -449,23 +449,38 @@ export default class TradeAPI {
 	static async _applyTradeData(updates) {
 
 		const itemsToAdd = [];
+		const contentsToAdd = new Map();
 		for (const entry of updates.add.items) {
 			// The other trader's client may already have handed the item over, so the entry's copy stands in for it.
-			const item = updates.targetActor.items.get(entry.id)
-				?? (entry.uuid ? await foundry.utils.fromUuid(entry.uuid) : null);
+			const liveItem = updates.targetActor.items.get(entry.id);
+			const item = liveItem ?? (entry.uuid ? await foundry.utils.fromUuid(entry.uuid) : null);
 			const itemData = item?.toObject() ?? foundry.utils.deepClone(entry.data);
 			if (!itemData) continue;
+			const holder = !entry.currency && PileUtilities.isCurrencyHolder(itemData);
+			if (holder) {
+				const contents = liveItem
+					? PileUtilities.getStoredItemsData(updates.targetActor, liveItem.id)
+					: foundry.utils.deepClone(entry.contents ?? []);
+				for (const content of contents) contentsToAdd.set(content._id, content);
+			}
 			// A holder moves whole, whatever quantity the offer names.
-			const quantity = !entry.currency && PileUtilities.isCurrencyHolder(itemData)
-				? Utilities.getItemQuantity(itemData)
-				: entry.quantity;
+			const quantity = holder ? Utilities.getItemQuantity(itemData) : entry.quantity;
 			itemsToAdd.push(Utilities.setItemQuantity(itemData, quantity, true));
+		}
+
+		const contentsToRemove = new Map();
+		for (const entry of updates.remove.items) {
+			const item = updates.sourceActor.items.get(entry.id);
+			if (entry.currency || !item || !PileUtilities.isCurrencyHolder(item)) continue;
+			for (const content of PileUtilities.getStoredItemsData(updates.sourceActor, item.id)) {
+				contentsToRemove.set(content._id, content);
+			}
 		}
 
 		const itemsToRemove = []
 		for (const entry of updates.remove.items) {
 			const item = updates.sourceActor.items.get(entry.id);
-			if (!item) continue;
+			if (!item || contentsToRemove.has(item.id)) continue;
 			const itemData = item.toObject();
 			itemsToRemove.push(Utilities.setItemQuantity(itemData, entry.quantity, true));
 		}
@@ -482,8 +497,10 @@ export default class TradeAPI {
 			.filter(Boolean);
 
 		const transaction = new Transaction(updates.sourceActor);
-		await transaction.appendItemChanges(itemsToAdd, { moved: true });
+		await transaction.appendItemChanges(itemsToAdd.filter(itemData => !contentsToAdd.has(itemData._id)), { moved: true });
+		await transaction.appendItemChanges(Array.from(contentsToAdd.values()), { moved: true, create: true });
 		await transaction.appendItemChanges(itemsToRemove, { remove: true });
+		await transaction.appendItemChanges(Array.from(contentsToRemove.values()), { remove: true, type: "item" });
 		await transaction.appendCurrencyChanges(toCurrencyEntries(updates.add.attributes), { excludeHolders: offeredItemIds });
 		await transaction.appendCurrencyChanges(toCurrencyEntries(updates.remove.attributes), {
 			remove: true, excludeHolders: offeredItemIds

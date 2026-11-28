@@ -1311,6 +1311,15 @@ export function getItemContents(actor, itemIds) {
 }
 
 /**
+ * The data of every item stored inside the item with `itemId` on `actor`, at any depth.
+ */
+export function getStoredItemsData(actor, itemId) {
+	const ids = getItemContents(actor, [itemId]);
+	ids.delete(itemId);
+	return Array.from(ids, id => actor.items.get(id).toObject());
+}
+
+/**
  * The money an item holds as one line of text, such as "10GP and 5SP"; empty when it holds none.
  */
 export function describeMoneyHeldByItem(item, actor = item?.parent) {

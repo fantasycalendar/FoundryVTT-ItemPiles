@@ -216,7 +216,9 @@ export default class TradeStore {
 				quantity: quantity ? quantity : 1,
 				newQuantity: quantity ? quantity : 1,
 				maxQuantity: maxQuantity,
-				data: newItem instanceof Item ? newItem.toObject() : newItem
+				data: newItem instanceof Item ? newItem.toObject() : newItem,
+				// The receiver's copy of what a holder takes with it, for when the holder has already left this actor.
+				...(holder ? { contents: PileUtilities.getStoredItemsData(this.leftTraderActor, newItem._id ?? newItem.id) } : {})
 			})
 		}
 
