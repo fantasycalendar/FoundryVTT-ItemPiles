@@ -2267,73 +2267,94 @@ export default class PrivateAPI {
 
 	}
 
-	static async _splitItemPileContents(itemPileUuid, actorUuids, userId, instigator) {
+	static async _splitItemPileContents(itemPileUuid, actorUuids, userId, instigator, instigatorUuid = false) {
 
 		const itemPileActor = Utilities.getActor(itemPileUuid);
-
-		const items = PileUtilities.getActorItems(itemPileActor);
-		const currencies = PileUtilities.getActorCurrencies(itemPileActor, { includeHolders: true });
-
 		const pileData = PileUtilities.getActorFlagData(itemPileActor);
 		const shareData = SharingUtilities.getItemPileSharingData(itemPileActor);
+		const decimals = PileUtilities.getCurrencyDecimals();
+		const round = (value) => Helpers.roundToDecimals(value, decimals);
+
+		const targets = actorUuids.map(uuid => Utilities.getActor(uuid));
+		const splitter = targets.find(actor => Utilities.getUuid(actor) === instigatorUuid) ?? null;
+		const plan = SharingUtilities.getSplitPlan(itemPileActor, targets, { splitter, shareData });
+		const numPlayers = targets.length;
 
 		const tempPileTransaction = new Transaction(itemPileActor);
-
-		const numPlayers = actorUuids.length;
+		const transactionMap = actorUuids.map((uuid, index) => [uuid, new Transaction(targets[index])]);
 
 		if (pileData.shareItemsEnabled) {
-			const itemsToRemove = items.map(item => {
+			const itemsToRemove = plan.items.map(item => {
 				const itemData = item.toObject();
 				const quantity = Math.floor(Utilities.getItemQuantity(itemData) / numPlayers) * numPlayers;
-				return {
-					item: itemData, quantity
-				}
+				return { item: itemData, quantity };
 			}).filter(entry => entry.quantity);
 			await tempPileTransaction.appendItemChanges(itemsToRemove, { remove: true });
 		}
 
-		const currencyItems = currencies.filter(entry => entry.type === "item").map(entry => {
+		const currencyItems = plan.itemCurrencies.map(entry => {
 			const itemData = entry.item.toObject();
 			const quantity = Math.floor(Utilities.getItemQuantity(itemData) / numPlayers) * numPlayers;
-			return {
-				item: itemData, quantity
-			}
+			return { item: itemData, quantity };
 		}).filter(entry => entry.quantity);
 		await tempPileTransaction.appendItemChanges(currencyItems, { remove: true, type: "currency" });
 
-		const attributes = currencies.filter(entry => entry.type === "attribute").map(attribute => {
-			return {
-				...attribute, quantity: Math.floor(attribute.quantity / numPlayers) * numPlayers
-			}
-		});
-		await tempPileTransaction.appendCurrencyChanges(attributes, { remove: true });
+		// Split holders the keeper takes leave the pile as items; the money taken off them is taken from copies.
+		const keptData = new Map(Array.from(plan.keptIds).map(id => [id, itemPileActor.items.get(id).toObject()]));
+		const looseByTarget = new Map(targets.map(target => [target, []]));
 
-		if (SYSTEMS.DATA.ITEM_TYPE_HANDLERS) {
-			for (const item of items) {
-				if (!Utilities.hasItemTypeHandler(CONSTANTS.ITEM_TYPE_METHODS.HAS_CURRENCY, item.type)) continue;
-				const itemCurrencies = PileUtilities.getCurrenciesInItem(item, { forActor: itemPileActor });
+		for (const currency of plan.currencies) {
+			const { path, holderOnly, own, held, total, shares, remainder } = currency;
+			const heldTotal = round(total - own);
+			const keeperShare = plan.keeper ? shares.get(plan.keeper) : 0;
+			const leftInHolders = holderOnly
+				? round((plan.keeper ? keeperShare : 0) + remainder)
+				: (plan.keeper ? Math.min(heldTotal, keeperShare) : 0);
+			const takenFromHolders = round(heldTotal - leftInHolders);
 
-				const attributes = itemCurrencies.filter(entry => entry.type === "attribute").map(attribute => {
-					return {
-						...attribute, quantity: Math.floor(attribute.quantity / numPlayers) * numPlayers
-					}
-				});
-				await tempPileTransaction.appendEmbeddedChanges(item, attributes, { remove: true, type: "currency" });
+			const sources = held.map(({ item, holderType }) => {
+				if (!plan.keeper) {
+					return tempPileTransaction.getCurrencySourceAccess({ kind: "holder", item, holderType, path });
+				}
+				const data = keptData.get(item.id);
+				const fieldPath = PileUtilities.getHolderCurrencyEntry(holderType, path, itemPileActor).path;
+				return {
+					read: () => Utilities.sanitizeNumber(foundry.utils.getProperty(data, fieldPath)),
+					write: (amount) => foundry.utils.setProperty(data, fieldPath, amount)
+				};
+			});
+			PileUtilities.takeFromSources(sources, takenFromHolders);
+
+			if (!holderOnly) {
+				tempPileTransaction.getCurrencySourceAccess({ kind: "attribute", path }).write(remainder);
 			}
+			const leavingLoose = round(total - (holderOnly ? 0 : remainder) - leftInHolders);
+			tempPileTransaction.addCurrencyDelta(path, -leavingLoose);
+
+			for (const target of targets) {
+				const quantity = target === plan.keeper
+					? (holderOnly ? 0 : round(keeperShare - leftInHolders))
+					: shares.get(target);
+				if (quantity > 0) looseByTarget.get(target).push({ type: "attribute", data: { path }, quantity });
+			}
+		}
+
+		if (keptData.size) {
+			await tempPileTransaction.appendItemChanges(Array.from(plan.keptIds).map(id => {
+				const item = itemPileActor.items.get(id);
+				return { item: item.toObject(), quantity: Utilities.getItemQuantity(item) };
+			}), { remove: true });
 		}
 
 		const preparedData = tempPileTransaction.prepare();
 
-		const transactionMap = actorUuids.map(uuid => {
-			return [uuid, new Transaction(Utilities.getActor(uuid))];
-		});
-
 		for (const [uuid, transaction] of transactionMap) {
 
 			const clonedData = foundry.utils.deepClone(preparedData);
+			const sharedDeltas = clonedData.itemDeltas.filter(delta => !plan.keptIds.has(delta.item._id));
 
 			if (pileData.shareItemsEnabled) {
-				await transaction.appendItemChanges(clonedData.itemDeltas.filter(delta => delta.type === "item").map(delta => {
+				await transaction.appendItemChanges(sharedDeltas.filter(delta => delta.type === "item").map(delta => {
 					delta.quantity = SharingUtilities.getItemSharesLeftForActor(itemPileActor, delta.item, transaction.document, {
 						players: numPlayers, shareData: shareData, floor: true
 					});
@@ -2341,22 +2362,17 @@ export default class PrivateAPI {
 				}), { moved: true });
 			}
 
-			if (pileData.shareCurrenciesEnabled || pileData.splitAllEnabled) {
-				await transaction.appendItemChanges(clonedData.itemDeltas.filter(delta => delta.type === "currency").map(delta => {
-					delta.quantity = SharingUtilities.getItemSharesLeftForActor(itemPileActor, delta.item, transaction.document, {
-						players: numPlayers, shareData: shareData, floor: true
-					});
-					return delta;
-				}), { type: "currency", moved: true });
+			await transaction.appendItemChanges(sharedDeltas.filter(delta => delta.type === "currency").map(delta => {
+				delta.quantity = SharingUtilities.getItemSharesLeftForActor(itemPileActor, delta.item, transaction.document, {
+					players: numPlayers, shareData: shareData, floor: true
+				});
+				return delta;
+			}), { type: "currency", moved: true });
 
-				const paths = new Set(Object.keys(clonedData.attributeDeltas).concat(Object.keys(clonedData.currencyDeltas)));
-				await transaction.appendCurrencyChanges(Array.from(paths).map(path => {
-					const quantity = SharingUtilities.getAttributeSharesLeftForActor(itemPileActor, path, transaction.document, {
-						players: numPlayers, shareData: shareData, floor: true
-					});
-					return { type: "attribute", data: { path }, quantity };
-				}));
+			await transaction.appendCurrencyChanges(looseByTarget.get(transaction.document));
 
+			if (transaction.document === plan.keeper && keptData.size) {
+				await transaction.appendItemChanges(Array.from(keptData.values()), { moved: true, create: true });
 			}
 		}
 

@@ -1154,6 +1154,25 @@ export function getMoneyHeldByItem(item, actor = item?.parent) {
 }
 
 /**
+ * The ids of the items stored inside the given items on `actor`, at any depth, together with the given ids.
+ */
+export function getItemContents(actor, itemIds) {
+	const containedPath = Utilities.getItemTypeHandler(CONSTANTS.ITEM_TYPE_METHODS.IS_CONTAINED_PATH);
+	const ids = new Set(itemIds);
+	if (!containedPath) return ids;
+	let added = true;
+	while (added) {
+		added = false;
+		for (const item of actor.items) {
+			if (ids.has(item.id) || !ids.has(foundry.utils.getProperty(item, containedPath))) continue;
+			ids.add(item.id);
+			added = true;
+		}
+	}
+	return ids;
+}
+
+/**
  * The money an item holds as one line of text, such as "10GP and 5SP"; empty when it holds none.
  */
 export function describeMoneyHeldByItem(item, actor = item?.parent) {

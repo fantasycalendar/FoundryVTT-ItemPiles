@@ -163,9 +163,10 @@ export default class Transaction {
 	 * @param {object} options
 	 * @param {boolean} [options.moved]   Whether added items are removed from a source in the same operation, which
 	 *                                    keeps a holder one item at its full quantity (normalizeHolderItems)
+	 * @param {boolean} [options.create]  Whether added items are always new items, never stacked onto existing ones
 	 */
 	async appendItemChanges(items, {
-		set = false, remove = false, type = null, keepIfZero = false, onlyDelta = false, moved = false
+		set = false, remove = false, type = null, keepIfZero = false, onlyDelta = false, moved = false, create = false
 	} = {}) {
 		this.payload = null;
 
@@ -184,7 +185,7 @@ export default class Transaction {
 
 			// Nothing stacks onto a holder, and a holder leaves its source whole.
 			const addsHolder = !remove && PileUtilities.isCurrencyHolder(itemData);
-			const { existingItem, pendingCreation } = addsHolder ? {} : this.findTargetForItem(itemData, { remove, type: entryType });
+			const { existingItem, pendingCreation } = (addsHolder || (create && !remove)) ? {} : this.findTargetForItem(itemData, { remove, type: entryType });
 			if (remove && existingItem && PileUtilities.isCurrencyHolder(existingItem)) {
 				quantity = Utilities.getItemQuantity(existingItem);
 			}

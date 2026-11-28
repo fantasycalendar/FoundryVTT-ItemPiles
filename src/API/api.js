@@ -1307,7 +1307,8 @@ class API {
 			.map(u => u.character))
 			.map(actor => Utilities.getUuid(actor));
 
-		return ItemPileSocket.executeAsGM(ItemPileSocket.HANDLERS.SPLIT_PILE, itemPileUuid, actorUuids, game.user.id, instigator);
+		const instigatorUuid = instigator ? Utilities.getUuid(Utilities.getActor(instigator)) : false;
+		return ItemPileSocket.executeAsGM(ItemPileSocket.HANDLERS.SPLIT_PILE, itemPileUuid, actorUuids, game.user.id, instigator, instigatorUuid);
 
 	}
 

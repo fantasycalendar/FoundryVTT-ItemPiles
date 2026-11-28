@@ -800,7 +800,7 @@ Deletes a pile, calling the relevant hooks.
 
 `game.itempiles.API.splitItemPileContents(target, options)` ⇒ `Promise<object/boolean>`
 
-Splits an item pile's content between all players (or a specified set of target actors).
+Splits an item pile's content between all players (or a specified set of target actors). When `instigator` is one of the targets and item sharing is on, it keeps the pile's currency holders that have money being split, with its share left on them. Currencies without an actor store that a target has nothing to hold are not split, and stay on the pile with their holders. The returned item deltas include the currency holders given to the instigator.
 
 **Returns
 **: `Promise<object/boolean>` - An object containing the changes to the pile actor and each actor that received items and attributes. It returns `false` if the given actor was not an item pile.
