@@ -28,10 +28,14 @@
 		}
 	}
 
+	const seenIds = new Set();
+
 	function toForm(holderType) {
 		const { id, name, filter, createItem, ...rest } = holderType;
+		const formId = typeof id === "string" && id && !seenIds.has(id) ? id : foundry.utils.randomID();
+		seenIds.add(formId);
 		return {
-			id,
+			id: formId,
 			name: name ?? "",
 			filter: (filter ?? []).map(entry => ({
 				path: entry.path,
