@@ -461,6 +461,13 @@ export function getTopLevelItems(actor) {
 	});
 }
 
+// Currency lists depend on whose currencies are used, so reads for another actor get their own cache entry. An
+// explicit currency list is never cached.
+function getCurrencyCacheKey(uuid, { forActor = false, currencyList = false } = {}) {
+	if (currencyList) return false;
+	return forActor ? `${uuid}|${Utilities.getUuid(forActor)}` : uuid;
+}
+
 // Lots happening here, but in essence, it gets the actor's currencies, and creates an array of them
 export function getActorCurrencies(target, {
 	forActor = false, currencyList = false, getAll = false, secondary = true, includeHolders = false, excludeHolders = []
@@ -468,7 +475,8 @@ export function getActorCurrencies(target, {
 	const actor = Utilities.getActor(target);
 	const actorUuid = Utilities.getUuid(actor);
 	const actorItems = getTopLevelItems(actor);
-	const cached = cachedActorCurrencies.get(actorUuid)
+	const cacheKey = getCurrencyCacheKey(actorUuid, { forActor, currencyList });
+	const cached = cacheKey && cachedActorCurrencies.get(cacheKey);
 	currencyList = cached
 		? false
 		: currencyList || getCurrencyList(forActor || actor);
@@ -491,7 +499,7 @@ export function getActorCurrencies(target, {
 		}
 	})).filter(Boolean);
 
-	cachedActorCurrencies.set(actorUuid, currencies);
+	if (cacheKey) cachedActorCurrencies.set(cacheKey, currencies);
 
 	currencies = currencies.map(currency => {
 		if (currency.type === "attribute") {
@@ -525,7 +533,8 @@ export function getCurrenciesInItem(targetItem, {
 	const subItems = handler
 		? handler({ item: itemDocument })
 		: [];
-	const cached = cachedCurrenciesInItem.get(itemUuid)
+	const cacheKey = getCurrencyCacheKey(itemUuid, { forActor, currencyList });
+	const cached = cacheKey && cachedCurrenciesInItem.get(cacheKey);
 	currencyList = cached
 		? false
 		: currencyList || getCurrencyList(forActor || itemDocument.parent);
@@ -548,7 +557,7 @@ export function getCurrenciesInItem(targetItem, {
 		}
 	})).filter(Boolean);
 
-	cachedCurrenciesInItem.set(itemUuid, currencies);
+	if (cacheKey) cachedCurrenciesInItem.set(cacheKey, currencies);
 
 	currencies = currencies.map(currency => {
 		currency.quantity = currency.type === "attribute"
@@ -1459,22 +1468,29 @@ function hasInfiniteCurrencies(actor, kind = getActorKind(actor)) {
 	return !!getActorFlagData(actor)?.infiniteCurrencies;
 }
 
-export function getHeldCurrencyBreakdown(target) {
+/**
+ * The target's currencies at their totals (getActorCurrencies with `includeHolders`), each with `sources`: what pays
+ * for it, in spending order (getCurrencySources), as `{ name, quantity }`.
+ */
+export function getHeldCurrencyBreakdown(target, { forActor = false } = {}) {
 	const actor = Utilities.getActor(target);
-	const ownCurrencies = getActorCurrencies(actor, { getAll: true });
-	const holders = getCurrencyHolders(actor);
-	const containedPath = Utilities.getItemTypeHandler(CONSTANTS.ITEM_TYPE_METHODS.IS_CONTAINED_PATH);
-	return getActorCurrencies(actor, { getAll: true, includeHolders: true }).map(currency => {
+	const kind = getActorKind(actor);
+	const ownCurrencies = getActorCurrencies(actor, { forActor, getAll: true });
+	const stackContext = getStackContext(actor, { kind });
+	const holders = listCurrencyHolders(actor, kind);
+	const currencyStores = getCurrencyStores(actor);
+	const containedPath = stackContext.containedPath;
+	return getActorCurrencies(actor, { forActor, getAll: true, includeHolders: true }).map(currency => {
 		const sources = [];
-		const ownQuantity = ownCurrencies.find(ownCurrency => ownCurrency.index === currency.index)?.quantity ?? 0;
-		if (ownQuantity) sources.push({ name: actor.name, quantity: ownQuantity });
 		if (currency.type === "attribute") {
-			for (const { item, holderType } of holders) {
-				const quantity = getHolderAmount(item, holderType, currency.path, actor);
-				if (quantity) sources.push({ name: item.name, quantity });
+			for (const source of listCurrencySources(actor, currency, { holders, kind, currencyStores, stackContext })) {
+				const quantity = readCurrencySource(actor, source);
+				if (quantity) sources.push({ name: source.kind === "attribute" ? actor.name : source.item.name, quantity });
 			}
 		} else {
-			for (const stack of getContainedCurrencyStacks(actor, currency)) {
+			const ownQuantity = ownCurrencies.find(ownCurrency => ownCurrency.index === currency.index)?.quantity ?? 0;
+			if (ownQuantity) sources.push({ name: actor.name, quantity: ownQuantity });
+			for (const stack of findContainedStacks(stackContext, currency.data?.item ?? currency.item)) {
 				const container = actor.items.get(foundry.utils.getProperty(stack, containedPath));
 				sources.push({ name: container?.name ?? stack.name, quantity: Utilities.getItemQuantity(stack) });
 			}

@@ -34,7 +34,7 @@
 	function refreshCurrencies() {
 		const actor = recipientStore?.actor;
 		if (!actor) return currencies.set([]);
-		currencies.set(PileUtilities.getHeldCurrencyBreakdown(actor).map(currency => {
+		currencies.set(PileUtilities.getHeldCurrencyBreakdown(actor, { forActor: store.actor }).map(currency => {
 			const entry = getEntry(`currency-${currency.index}`);
 			const sources = currency.sources.map(source => `${foundry.utils.escapeHTML(source.name)}: ${source.quantity}`);
 			entry.name.set(currency.name);
