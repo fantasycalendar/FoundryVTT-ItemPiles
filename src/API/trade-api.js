@@ -334,18 +334,44 @@ export default class TradeAPI {
 		trade.store.updateAcceptedState(userId, status);
 		if (userId === game.user.id && (trade.store.leftTraderUser.id === game.user.id || trade.store.rightTraderUser.id === game.user.id)) {
 			if (trade.store.tradeIsAccepted) {
-				setTimeout(async () => {
-					if (trade.store.tradeIsAccepted) {
-						ItemPileSocket.executeForUsers(
-							ItemPileSocket.HANDLERS.EXECUTE_TRADE,
-							[trade.store.leftTraderUser.id, trade.store.rightTraderUser.id],
-							trade.store.publicTradeId,
-							trade.store.privateTradeId,
-							userId);
-					}
-				}, 2000);
+				setTimeout(() => this._completeAcceptedTrade(trade, userId), 2000);
 			}
 		}
+	}
+
+	/**
+	 * Completes a trade both traders accepted, after checking the offers once more. When an offered item's money or
+	 * contents changed, a player's offer exceeds what their trader has, or a trader can't hold money offered to them,
+	 * both traders refresh their offers and nothing is traded. The check runs once, on the accepting client, against its
+	 * copy of both actors, just before the trade executes.
+	 *
+	 * @param {{ store: TradeStore }} trade   The ongoing trade
+	 * @param {string} userId                 The user whose acceptance completed the trade
+	 * @returns {Promise<boolean>}            Whether the trade was sent for completion
+	 */
+	static async _completeAcceptedTrade(trade, userId) {
+		const store = trade.store;
+		if (!store.tradeIsAccepted) return false;
+		const users = [store.leftTraderUser.id, store.rightTraderUser.id];
+		if (!store.offersStillValid()) {
+			ItemPileSocket.executeForUsers(ItemPileSocket.HANDLERS.REFRESH_TRADE_OFFER, users, store.publicTradeId, store.privateTradeId);
+			return false;
+		}
+		ItemPileSocket.executeForUsers(ItemPileSocket.HANDLERS.EXECUTE_TRADE, users, store.publicTradeId, store.privateTradeId, userId);
+		return true;
+	}
+
+	/**
+	 * Refreshes this client's side of an ongoing trade and withdraws its acceptance.
+	 *
+	 * @param {string} tradeId     The trade's public id
+	 * @param {string} privateId   The trade's private id, known only to the two traders
+	 */
+	static async _refreshTradeOffer(tradeId, privateId) {
+		const trade = this._getOngoingTrade(tradeId);
+		if (!trade?.store.isUserParticipant) return;
+		if (trade.store.privateTradeId !== privateId) return;
+		trade.store.refreshOffer();
 	}
 
 	static async _userDisconnected() {

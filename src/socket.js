@@ -88,6 +88,7 @@ export default class ItemPileSocket {
 		PRIVATE_TRADE_UPDATE_CURRENCIES: "privateTradeUpdateCurrencies",
 		PRIVATE_TRADE_STATE: "privateTradeAcceptedState",
 		EXECUTE_TRADE: "executeTrade",
+		REFRESH_TRADE_OFFER: "refreshTradeOffer",
 		TRADE_COMPLETED: "tradeCompleted",
 
 		/**
@@ -137,6 +138,7 @@ export default class ItemPileSocket {
 		[this.HANDLERS.TRADE_REQUEST_PROMPT]: (...args) => TradeAPI._respondPrompt(...args),
 		[this.HANDLERS.TRADE_REQUEST_CANCELLED]: (...args) => TradeAPI._tradeCancelled(...args),
 		[this.HANDLERS.EXECUTE_TRADE]: (...args) => TradeAPI._executeTrade(...args),
+		[this.HANDLERS.REFRESH_TRADE_OFFER]: (...args) => TradeAPI._refreshTradeOffer(...args),
 		[this.HANDLERS.TRADE_COMPLETED]: (...args) => TradeAPI._tradeCompleted(...args),
 		[this.HANDLERS.REQUEST_TRADE_DATA]: (...args) => TradeAPI._respondActiveTradeData(...args),
 		[this.HANDLERS.TRADE_CLOSED]: (...args) => TradeAPI._tradeClosed(...args),

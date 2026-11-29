@@ -15,6 +15,30 @@ export function countOfferableItemCurrency(actor, offeredItemIds, itemData) {
 	return currency?.quantity ?? 0;
 }
 
+// The money an offered item has, as [position in the owner's currency list, amount] pairs, so both traders' clients
+// compare it the same way in any language.
+function readHeldMoney(item, actor) {
+	const currencies = PileUtilities.getCurrencyList(actor);
+	return PileUtilities.getMoneyHeldByItem(item, actor)
+		.map(entry => [currencies.findIndex(currency => currency.name === entry.name), entry.quantity]);
+}
+
+// What is stored in a holder, at any depth, as sorted [id, quantity] pairs.
+function readContentsSignature(contents) {
+	return JSON.stringify(contents
+		.map(data => [data._id, Utilities.getItemQuantity(data)])
+		.sort(([a], [b]) => a.localeCompare(b)));
+}
+
+// What an offer entry records about the trader's item: the money on it and, for a holder, the receiver's copy of what
+// it takes with it, for when the holder has already left the trader.
+function recordOfferedItem(item, actor, holder) {
+	return {
+		heldMoneyRecord: readHeldMoney(item, actor),
+		...(holder ? { contents: PileUtilities.getStoredItemsData(actor, item.id) } : {})
+	};
+}
+
 export default class TradeStore {
 
 	constructor(instigator, leftTrader, rightTrader, publicTradeId, privateTradeId = false, isPrivate = false) {
@@ -184,6 +208,68 @@ export default class TradeStore {
 		return !foundry.utils.isEmpty(left) || !foundry.utils.isEmpty(right);
 	}
 
+	// Whether both offers can still be completed: every offered item is still on its trader with the money and, for a
+	// holder, the contents it had when it was offered, each player's trader still has what they offer outside their
+	// offered items, and each trader can hold the money offered to them. GMs are unbound, so their amounts are left
+	// unchecked.
+	offersStillValid() {
+		const sides = [
+			[this.leftTraderActor, this.leftTraderIsGM, this.leftTraderItems, this.leftTraderCurrencies, this.leftTraderItemCurrencies],
+			[this.rightTraderActor, !!this.rightTraderUser?.isGM, this.rightTraderItems, this.rightTraderCurrencies, this.rightTraderItemCurrencies]
+		];
+		const valid = sides.every(([actor, isGM, itemsStore, currenciesStore, itemCurrenciesStore]) => {
+			if (!actor) return true;
+			const items = get(itemsStore);
+			const unchanged = items.every(entry => {
+				if (!entry.heldMoneyRecord) return true;
+				const item = actor.items.get(entry.id);
+				if (!item) return false;
+				if (JSON.stringify(readHeldMoney(item, actor)) !== JSON.stringify(entry.heldMoneyRecord)) return false;
+				return !entry.holder || readContentsSignature(PileUtilities.getStoredItemsData(actor, item.id))
+					=== readContentsSignature(entry.contents ?? []);
+			});
+			if (!unchanged) return false;
+			if (isGM) return true;
+			const offeredItemIds = items.map(entry => entry.id).filter(Boolean);
+			const available = PileUtilities.getActorCurrencies(actor, { getAll: true, includeHolders: true, excludeHolders: offeredItemIds });
+			return get(currenciesStore).every(entry => entry.quantity <= (available.find(currency => currency.path === entry.path)?.quantity ?? 0))
+				&& get(itemCurrenciesStore).every(entry => entry.quantity <= countOfferableItemCurrency(actor, offeredItemIds, entry.data))
+				&& items.every(entry => {
+					const item = actor.items.get(entry.id);
+					return !item || entry.quantity <= Utilities.getItemQuantity(item);
+				});
+		});
+		return valid && !this.hasRefusals();
+	}
+
+	// Reads the trader's offer from their actor again: offered items they no longer have leave the offer, the others are
+	// recorded again, and on a player's side item quantities and offered money are capped at what the actor has.
+	// Withdraws the trader's acceptance.
+	refreshOffer() {
+		const actor = this.leftTraderActor;
+		const capped = !this.leftTraderIsGM;
+		const items = get(this.leftTraderItems)
+			.filter(entry => !entry.heldMoneyRecord || actor.items.has(entry.id))
+			.map(entry => {
+				const item = actor.items.get(entry.id);
+				if (!item) return { ...entry };
+				const refreshed = { ...entry, data: item.toObject(), ...recordOfferedItem(item, actor, entry.holder) };
+				if (capped || entry.holder) {
+					const quantity = Utilities.getItemQuantity(item);
+					refreshed.maxQuantity = quantity;
+					if (entry.holder || refreshed.quantity > quantity) {
+						refreshed.quantity = quantity;
+						refreshed.newQuantity = quantity;
+					}
+				}
+				return refreshed;
+			})
+			.filter(entry => entry.quantity > 0);
+		this.leftTraderItems.set(items);
+		if (capped) this.limitOfferedCurrencies();
+		this.leftTraderAccepted.set(false);
+	}
+
 	async toggleAccepted() {
 		const accepted = !get(this.leftTraderAccepted);
 		if (accepted && this.hasRefusals()) return;
@@ -269,6 +355,7 @@ export default class TradeStore {
 				items.splice(items.indexOf(item), 1);
 			}
 		} else if (!item && quantity) {
+			const ownItem = !currency ? this.leftTraderActor.items.get(newItem._id ?? newItem.id) : null;
 			items.push({
 				id: newItem._id ?? newItem.id,
 				uuid: uuid,
@@ -281,8 +368,9 @@ export default class TradeStore {
 				newQuantity: quantity ? quantity : 1,
 				maxQuantity: maxQuantity,
 				data: newItem instanceof Item ? newItem.toObject() : newItem,
-				// The receiver's copy of what a holder takes with it, for when the holder has already left this actor.
-				...(holder ? { contents: PileUtilities.getStoredItemsData(this.leftTraderActor, newItem._id ?? newItem.id) } : {})
+				heldMoneyRecord: null,
+				...(holder ? { contents: [] } : {}),
+				...(ownItem ? recordOfferedItem(ownItem, this.leftTraderActor, holder) : {})
 			})
 		}
 

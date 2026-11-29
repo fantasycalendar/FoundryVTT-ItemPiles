@@ -16,8 +16,8 @@
 
 	const canPreview = data.id && (Helpers.getSetting(SETTINGS.INSPECT_ITEMS_IN_TRADE) || editable)
 
-	const ownerActor = [store.leftTraderActor, store.rightTraderActor].find(actor => actor?.items.has(data.id));
-	const heldMoney = data.currency ? "" : PileUtilities.describeMoneyHeldByItem(
+	$: ownerActor = [store.leftTraderActor, store.rightTraderActor].find(actor => actor?.items.has(data.id));
+	$: heldMoney = data.currency ? "" : PileUtilities.describeMoneyHeldByItem(
 		ownerActor?.items.get(data.id) ?? data.data, ownerActor
 	);
 
