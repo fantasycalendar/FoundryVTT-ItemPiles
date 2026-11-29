@@ -48,6 +48,11 @@ export default class TradeStore {
 		return get(this.leftTraderAccepted) && get(this.rightTraderAccepted);
 	}
 
+	// A trade with a GM may create holders on either side for the money it moves.
+	get allowsHolderCreation() {
+		return !!(this.leftTraderUser?.isGM || this.rightTraderUser?.isGM);
+	}
+
 	// GMs are unbound: their offers are never capped by what their character has.
 	get leftTraderIsGM() {
 		return !!this.leftTraderUser?.isGM;
@@ -104,6 +109,7 @@ export default class TradeStore {
 			sourceActor: this.leftTraderActor,
 			targetActor: this.rightTraderActor,
 			giverIsGM: this.leftTraderIsGM,
+			allowCreate: this.allowsHolderCreation,
 			remove: {
 				items: get(this.leftTraderItems).concat(get(this.leftTraderItemCurrencies)),
 				attributes: get(this.leftTraderCurrencies)
@@ -154,8 +160,34 @@ export default class TradeStore {
 		return lowered;
 	}
 
+	// Offered currencies a trader has nothing to hold, as messages keyed by currency path, for each side's offer.
+	// Items in the receiving trader's own offer never receive.
+	getRefusals() {
+		const allowCreate = this.allowsHolderCreation;
+		const refusals = (currencies, receiver, receiverItems) => {
+			if (!receiver) return {};
+			const excludeHolders = receiverItems.map(entry => entry.id).filter(Boolean);
+			return Object.fromEntries(currencies
+				.filter(entry => !PileUtilities.canReceiveCurrency(receiver, entry.path, { allowCreate, excludeHolders }))
+				.map(entry => [entry.path, game.i18n.format("ITEM-PILES.Errors.NothingToHold", {
+					actor: receiver.name, currency: game.i18n.localize(entry.name)
+				})]));
+		};
+		return {
+			left: refusals(get(this.leftTraderCurrencies), this.rightTraderActor, get(this.rightTraderItems)),
+			right: refusals(get(this.rightTraderCurrencies), this.leftTraderActor, get(this.leftTraderItems))
+		};
+	}
+
+	hasRefusals() {
+		const { left, right } = this.getRefusals();
+		return !foundry.utils.isEmpty(left) || !foundry.utils.isEmpty(right);
+	}
+
 	async toggleAccepted() {
-		this.leftTraderAccepted.set(!get(this.leftTraderAccepted));
+		const accepted = !get(this.leftTraderAccepted);
+		if (accepted && this.hasRefusals()) return;
+		this.leftTraderAccepted.set(accepted);
 	}
 
 	updateItems(userId, inItems) {
