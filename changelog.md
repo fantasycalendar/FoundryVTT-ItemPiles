@@ -9,6 +9,7 @@
 - Fixed coins being lost in player trades when both players offered the same currency item
 - Fixed items in player trades sometimes not reaching the other player
 - Fixed buying several items from a merchant at once freezing the GM's game when the buyer could not afford them all together
+- Fixed players being unable to open an item pile after their selected token was deleted or the scene changed
 - Fixed saving an item pile's configuration replacing the pile's currencies with the amounts in one of its containers
 
 ## Version 3.3.4

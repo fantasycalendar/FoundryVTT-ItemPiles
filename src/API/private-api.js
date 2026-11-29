@@ -2226,7 +2226,7 @@ export default class PrivateAPI {
 
 		if (!validTokens.length && !game.user.isGM) {
 			validTokens.push(...canvas.tokens.placeables);
-			if (_token) {
+			if (_token && !_token.destroyed && _token.scene === canvas.scene) {
 				validTokens.unshift(_token);
 			}
 		}
