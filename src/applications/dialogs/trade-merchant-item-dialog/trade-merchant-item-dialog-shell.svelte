@@ -82,7 +82,9 @@
 
 	$: receiveTree = toReceiveTree(paymentData.buyerReceive ?? []);
 
-	const heldMoney = PileUtilities.describeMoneyHeldByItem(item.item, seller);
+	const heldMoney = PileUtilities.describeMoneyHeldByItem(item.item, seller, {
+		exclude: PileUtilities.getMerchantMoneyInSoldItems(seller, [item.item.id]).kept
+	});
 	// Holders are bought and sold whole (getPaymentData), so the dialog shows their full quantity.
 	const wholeItem = PileUtilities.isCurrencyHolder(item.item);
 	$: wholeQuantity = paymentData.buyerReceive?.[0]?.quantity ?? 1;

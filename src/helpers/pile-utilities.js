@@ -138,6 +138,27 @@ export function isNotSoldByMerchants(item) {
 }
 
 /**
+ * The merchant's money stored inside items it sells: holders whose type has `notSoldByMerchants`, at any depth, with
+ * everything stored inside them. They stay with the merchant; `moved` are the ones whose container is sold, which move
+ * to the merchant's top level.
+ *
+ * @param target
+ * @param {Array<string>} itemIds   Ids of the items being sold
+ * @returns {{ kept: Set<string>, moved: Array<string> }}
+ */
+export function getMerchantMoneyInSoldItems(target, itemIds) {
+	const actor = Utilities.getActor(target);
+	const containedPath = Utilities.getItemTypeHandler(CONSTANTS.ITEM_TYPE_METHODS.IS_CONTAINED_PATH);
+	if (!actor?.items || !containedPath || !isMerchant(actor)) return { kept: new Set(), moved: [] };
+	const sold = new Set(itemIds.filter(Boolean));
+	const holders = Array.from(getItemContents(actor, Array.from(sold)))
+		.filter(id => !sold.has(id) && isNotSoldByMerchants(actor.items.get(id)));
+	const kept = getItemContents(actor, holders);
+	const moved = holders.filter(id => !kept.has(foundry.utils.getProperty(actor.items.get(id), containedPath)));
+	return { kept, moved };
+}
+
+/**
  * Whether the item is a holder on a merchant. Writes that set Not for sale from quantity skip such items.
  */
 export function isMerchantHolder(item, actor = item?.parent) {
@@ -470,7 +491,8 @@ function getCurrencyCacheKey(uuid, { forActor = false, currencyList = false } = 
 
 // Lots happening here, but in essence, it gets the actor's currencies, and creates an array of them
 export function getActorCurrencies(target, {
-	forActor = false, currencyList = false, getAll = false, secondary = true, includeHolders = false, excludeHolders = []
+	forActor = false, currencyList = false, getAll = false, secondary = true, includeHolders = false, excludeHolders = [],
+	keepHolders = []
 } = {}) {
 	const actor = Utilities.getActor(target);
 	const actorUuid = Utilities.getUuid(actor);
@@ -510,7 +532,7 @@ export function getActorCurrencies(target, {
 		return currency;
 	});
 
-	currencies = addHeldCurrencies(actor, currencies, { includeHolders, excludeHolders });
+	currencies = addHeldCurrencies(actor, currencies, { includeHolders, excludeHolders, keepHolders });
 
 	if (!getAll) {
 		currencies = currencies.filter(currency => currency.quantity > 0);
@@ -1073,9 +1095,9 @@ export function createHolderItem(holderType, amounts = {}, target = false) {
 
 /**
  * The actor's items in sheet order, with the items inside a container directly after it (depth-first).
- * Items in `exclude`, and everything inside them, are left out.
+ * Items in `exclude`, and everything inside them, are left out, apart from items in `keep`.
  */
-function getItemsInSheetOrder(actor, exclude = new Set()) {
+function getItemsInSheetOrder(actor, exclude = new Set(), keep = new Set()) {
 	const items = Array.from(actor.items);
 	const containedPath = Utilities.getItemTypeHandler(CONSTANTS.ITEM_TYPE_METHODS.IS_CONTAINED_PATH);
 	const bySort = (a, b) => ((a.sort ?? 0) - (b.sort ?? 0)) || (items.indexOf(a) - items.indexOf(b));
@@ -1091,11 +1113,11 @@ function getItemsInSheetOrder(actor, exclude = new Set()) {
 		}
 	}
 	const ordered = [];
-	const visit = (list) => {
+	const visit = (list, excluded = false) => {
 		for (const item of list.sort(bySort)) {
-			if (exclude.has(item.id)) continue;
-			ordered.push(item);
-			visit(children.get(item.id) ?? []);
+			const leftOut = !keep.has(item.id) && (excluded || exclude.has(item.id));
+			if (!leftOut) ordered.push(item);
+			visit(children.get(item.id) ?? [], leftOut);
 		}
 	};
 	visit(roots);
@@ -1117,13 +1139,14 @@ export function getCurrencyHolders(target, { exclude = [] } = {}) {
 	return listCurrencyHolders(actor, getActorKind(actor), exclude);
 }
 
-function listCurrencyHolders(actor, kind, exclude = []) {
+// `items` is the actor's items in sheet order without `exclude` (getItemsInSheetOrder), when the caller has them.
+function listCurrencyHolders(actor, kind, exclude = [], keep = [], items = null) {
 	if (!actor?.items) return [];
 	const holderTypes = getHolderTypes();
 	if (!holderTypes.length) return [];
 	const merchant = kind === CONSTANTS.ACTOR_KINDS.MERCHANT;
 	const holders = [];
-	for (const item of getItemsInSheetOrder(actor, new Set(exclude))) {
+	for (const item of items ?? getItemsInSheetOrder(actor, new Set(exclude), new Set(keep))) {
 		const holderType = holderTypes.find(holderType => holderType.matches({ item }));
 		if (!holderType) continue;
 		if (merchant && !isPersonalHolder(item)) continue;
@@ -1136,26 +1159,27 @@ function listCurrencyHolders(actor, kind, exclude = []) {
  * Stacks of an item currency stored inside the actor's items, at any depth, in sheet order (a container before its
  * contents). A stack counts unless one of the items around it has a holder type with `ignoresCurrencyItems`. On
  * merchants a stack counts only inside a holder that is the merchant's money (isPersonalHolder); physical spaces count
- * only their top-level stacks, so they have none here. Items in `exclude`, and everything inside them, are left out.
+ * only their top-level stacks, so they have none here. Items in `exclude`, and everything inside them, are left out,
+ * apart from items in `keep`.
  */
-export function getContainedCurrencyStacks(target, currency, { kind = null, exclude = [] } = {}) {
+export function getContainedCurrencyStacks(target, currency, { kind = null, exclude = [], keep = [] } = {}) {
 	const actor = Utilities.getActor(target);
 	const containedPath = Utilities.getItemTypeHandler(CONSTANTS.ITEM_TYPE_METHODS.IS_CONTAINED_PATH);
 	const itemData = currency?.data?.item ?? currency?.item;
 	if (!actor?.items || !containedPath || !itemData) return [];
 	const actorKind = kind ?? getActorKind(actor);
 	if (actorKind === CONSTANTS.ACTOR_KINDS.PHYSICAL) return [];
-	return findContainedStacks(getStackContext(actor, { kind: actorKind, exclude }), itemData);
+	return findContainedStacks(getStackContext(actor, { kind: actorKind, exclude, keep }), itemData);
 }
 
 // What reading item-currency stacks stored inside the actor's items needs, worked out once per read: the actor's items
-// in sheet order without `exclude`, and whether currency items count inside each container.
-function getStackContext(actor, { kind, exclude = [] }) {
+// in sheet order without `exclude` (apart from `keep`), and whether currency items count inside each container.
+function getStackContext(actor, { kind, exclude = [], keep = [] }) {
 	return {
 		actor,
 		kind,
 		containedPath: Utilities.getItemTypeHandler(CONSTANTS.ITEM_TYPE_METHODS.IS_CONTAINED_PATH),
-		items: getItemsInSheetOrder(actor, new Set(exclude)),
+		items: getItemsInSheetOrder(actor, new Set(exclude), new Set(keep)),
 		counted: new Map()
 	};
 }
@@ -1237,9 +1261,10 @@ function countsCurrencyItemsIn(actor, containerId, kind, containedPath) {
  * it at any depth, apart from those inside a holder whose type has `ignoresCurrencyItems`. `item` may be item data
  * being moved, with `actor` holding what is stored inside it.
  *
+ * @param {Set<string>} [options.exclude]   Ids of items stored inside it whose money is left out, with everything inside them
  * @returns {Array<{ name: string, img: string, abbreviation: string, quantity: number }>}   In currency list order
  */
-export function getMoneyHeldByItem(item, actor = item?.parent) {
+export function getMoneyHeldByItem(item, actor = item?.parent, { exclude = new Set() } = {}) {
 	if (!item) return [];
 	const holderTypes = getHolderTypes();
 	const containedPath = Utilities.getItemTypeHandler(CONSTANTS.ITEM_TYPE_METHODS.IS_CONTAINED_PATH);
@@ -1254,6 +1279,7 @@ export function getMoneyHeldByItem(item, actor = item?.parent) {
 	const visited = new Set();
 	const visit = (holderItem, countsStacks) => {
 		const id = holderItem.id ?? holderItem._id;
+		if (id && holderItem !== item && exclude.has(id)) return;
 		if (id) {
 			if (visited.has(id)) return;
 			visited.add(id);
@@ -1331,8 +1357,8 @@ export function getStoredItemsData(actor, itemId) {
 /**
  * The money an item holds as one line of text, such as "10GP and 5SP"; empty when it holds none.
  */
-export function describeMoneyHeldByItem(item, actor = item?.parent) {
-	const amounts = getMoneyHeldByItem(item, actor).map(entry => entry.abbreviation.replace("{#}", entry.quantity));
+export function describeMoneyHeldByItem(item, actor = item?.parent, options = {}) {
+	const amounts = getMoneyHeldByItem(item, actor, options).map(entry => entry.abbreviation.replace("{#}", entry.quantity));
 	return amounts.length ? new Intl.ListFormat(game.i18n.lang, { type: "conjunction" }).format(amounts) : "";
 }
 
@@ -1371,21 +1397,25 @@ export function takeFromSources(sources, quantity) {
  * @param currency                            A currency entry ({ type, data })
  * @param {object} options
  * @param {Array<string>} [options.excludeHolders]   Items in the current sale or trade, which never pay
+ * @param {Array<string>} [options.keepHolders]      Items inside those that stay with the target, and still pay
  */
-export function getCurrencySources(target, currency, { excludeHolders = [] } = {}) {
+export function getCurrencySources(target, currency, { excludeHolders = [], keepHolders = [] } = {}) {
 	const actor = Utilities.getActor(target);
 	if (!actor) return [];
 	const kind = getActorKind(actor);
 	return listCurrencySources(actor, currency, {
-		holders: listCurrencyHolders(actor, kind, excludeHolders),
+		holders: listCurrencyHolders(actor, kind, excludeHolders, keepHolders),
 		kind,
 		currencyStores: getCurrencyStores(actor),
-		excludeHolders
+		excludeHolders,
+		keepHolders
 	});
 }
 
 // `stackContext` (getStackContext) is the caller's, when it reads several currencies.
-function listCurrencySources(actor, currency, { holders, kind, currencyStores, excludeHolders = [], stackContext = null }) {
+function listCurrencySources(actor, currency, {
+	holders, kind, currencyStores, excludeHolders = [], keepHolders = [], stackContext = null
+}) {
 	if (currency.type === "item") {
 		const itemData = currency.data?.item ?? currency.item;
 		if (!itemData) return [];
@@ -1395,7 +1425,7 @@ function listCurrencySources(actor, currency, { holders, kind, currencyStores, e
 		const sources = ownStack ? [{ kind: "stack", item: ownStack, own: true }] : [];
 		const stacks = stackContext
 			? findContainedStacks(stackContext, itemData)
-			: getContainedCurrencyStacks(actor, { data: { item: itemData } }, { kind, exclude: excludeHolders });
+			: getContainedCurrencyStacks(actor, { data: { item: itemData } }, { kind, exclude: excludeHolders, keep: keepHolders });
 		return sources.concat(stacks.map(item => ({ kind: "stack", item, own: false })));
 	}
 
@@ -1436,16 +1466,19 @@ function readCurrencySource(actor, source) {
  * @param {string} path                              The currency key
  * @param {object} options
  * @param {Array<string>} [options.excludeHolders]   Items in the current sale or trade, which never receive
+ * @param {Array<string>} [options.keepHolders]      Items inside those that stay with the target, and still receive
  * @param {boolean} [options.allowCreate]            Whether a new holder may be made
  * @param {User} [options.user]                      The user whose action sends the money
  */
-export function getCurrencyReceiver(target, path, { excludeHolders = [], allowCreate = false, user = null } = {}) {
+export function getCurrencyReceiver(target, path, {
+	excludeHolders = [], keepHolders = [], allowCreate = false, user = null
+} = {}) {
 	const actor = Utilities.getActor(target);
 	const kind = getActorKind(actor);
 	const entry = getCurrencyStores(actor).get(path) ?? ACTOR_ONLY;
 	if (entry.actor && kind === CONSTANTS.ACTOR_KINDS.PHYSICAL) return { kind: "attribute", path };
 	if (!entry.actor && hasInfiniteCurrencies(actor, kind)) return { kind: "none", path };
-	const holders = listCurrencyHolders(actor, kind, excludeHolders);
+	const holders = listCurrencyHolders(actor, kind, excludeHolders, keepHolders);
 	const mayCreate = allowCreate || (!!user && actor.testUserPermission(user, "OWNER"));
 	for (const store of entry.stores) {
 		if (store.on === "actor") return { kind: "attribute", path };
@@ -1461,8 +1494,10 @@ export function getCurrencyReceiver(target, path, { excludeHolders = [], allowCr
 /**
  * Whether the target has somewhere to receive the currency, for checks in windows and dialogs before anything moves.
  */
-export function canReceiveCurrency(target, path, { allowCreate = false, excludeHolders = [], user = null } = {}) {
-	return getCurrencyReceiver(target, path, { allowCreate, excludeHolders, user }) !== null;
+export function canReceiveCurrency(target, path, {
+	allowCreate = false, excludeHolders = [], keepHolders = [], user = null
+} = {}) {
+	return getCurrencyReceiver(target, path, { allowCreate, excludeHolders, keepHolders, user }) !== null;
 }
 
 // Whether a merchant, or a custom pile type registered as merchant-like, has its infiniteCurrencies flag on.
@@ -1480,7 +1515,7 @@ export function getHeldCurrencyBreakdown(target, { forActor = false } = {}) {
 	const kind = getActorKind(actor);
 	const ownCurrencies = getActorCurrencies(actor, { forActor, getAll: true });
 	const stackContext = getStackContext(actor, { kind });
-	const holders = listCurrencyHolders(actor, kind);
+	const holders = listCurrencyHolders(actor, kind, [], [], stackContext.items);
 	const currencyStores = getCurrencyStores(actor);
 	const containedPath = stackContext.containedPath;
 	return getActorCurrencies(actor, { forActor, getAll: true, includeHolders: true }).map(currency => {
@@ -1574,7 +1609,7 @@ export function getNothingToHoldMessage(actor, path) {
  * quantities. An actor with no holder types to match, and no item currency stored inside another item, has only its own
  * values, which are read without walking its items.
  */
-function addHeldCurrencies(actor, currencies, { includeHolders = false, excludeHolders = [] } = {}) {
+function addHeldCurrencies(actor, currencies, { includeHolders = false, excludeHolders = [], keepHolders = [] } = {}) {
 	if (!actor) return currencies;
 	const currencyStores = getCurrencyStores(actor);
 	const ownValues = () => currencies.map(currency => {
@@ -1589,8 +1624,8 @@ function addHeldCurrencies(actor, currencies, { includeHolders = false, excludeH
 	});
 	if (!getHolderTypes().length && !storesItems) return ownValues();
 	const kind = getActorKind(actor);
-	const stackContext = getStackContext(actor, { kind, exclude: excludeHolders });
-	const holders = listCurrencyHolders(actor, kind, excludeHolders);
+	const stackContext = getStackContext(actor, { kind, exclude: excludeHolders, keep: keepHolders });
+	const holders = listCurrencyHolders(actor, kind, excludeHolders, keepHolders, stackContext.items);
 	return currencies.map(currency => {
 		let total;
 		if (currency.type === "item") {
@@ -2875,21 +2910,32 @@ function isItemInfiniteOnMerchant(item, merchantFlagData) {
 }
 
 /**
+ * The reason a merchant deal can't include the item: merchants never sell holders whose type has
+ * `notSoldByMerchants`.
+ */
+function getMerchantItemRefusal(item, { seller, buyer, sellerFlagData, buyerFlagData }) {
+	if (sellerFlagData && isNotSoldByMerchants(item)) {
+		return ["ITEM-PILES.Errors.MerchantDoesntSell", { merchant: Utilities.getActor(seller).name, item: item.name }];
+	}
+	return null;
+}
+
+/**
  * The reason a deal is refused because one side has nothing to hold money it would receive: the seller's payment, or
  * the buyer's change. Only deals between a seller and a buyer are checked.
  */
-function getUnreceivableMoney(paymentData, { seller, buyer, user, tradedItemIds }) {
+function getUnreceivableMoney(paymentData, { seller, buyer, user, tradedItemIds, keptItemIds }) {
 	if (!seller || !buyer) return null;
 	const receivers = [
-		{ actor: seller, entries: paymentData.sellerReceive, excludeHolders: tradedItemIds },
-		{ actor: buyer, entries: paymentData.buyerChange, excludeHolders: [] }
+		{ actor: seller, entries: paymentData.sellerReceive, excludeHolders: tradedItemIds, keepHolders: keptItemIds },
+		{ actor: buyer, entries: paymentData.buyerChange, excludeHolders: [], keepHolders: [] }
 	];
-	for (const { actor, entries, excludeHolders } of receivers) {
+	for (const { actor, entries, excludeHolders, keepHolders } of receivers) {
 		const allowCreate = canCreateHolderInDeal(actor, user);
 		for (const entry of entries) {
 			const path = getCurrencyKey(entry);
 			if (entry.type !== "attribute" || !entry.quantity || !path) continue;
-			if (canReceiveCurrency(actor, path, { allowCreate, excludeHolders, user })) continue;
+			if (canReceiveCurrency(actor, path, { allowCreate, excludeHolders, keepHolders, user })) continue;
 			return ["ITEM-PILES.Errors.NothingToHold", {
 				actor: Utilities.getActor(actor).name, currency: game.i18n.localize(entry.name)
 			}];
@@ -2922,8 +2968,9 @@ export function getPaymentData({
 		: buyer;
 	const currencyList = getCurrencyList(merchant);
 	const tradedItemIds = purchaseData.map(data => data.item?.id).filter(Boolean);
+	const keptItemIds = Array.from(getMerchantMoneyInSoldItems(seller, tradedItemIds).kept);
 	const currencies = getActorCurrencies(merchant, {
-		currencyList, getAll: true, includeHolders: true, excludeHolders: tradedItemIds
+		currencyList, getAll: true, includeHolders: true, excludeHolders: tradedItemIds, keepHolders: keptItemIds
 	});
 	const decimals = getDecimalDifferenceBetweenExchangeRates(currencies);
 
@@ -2998,6 +3045,18 @@ export function getPaymentData({
 
 			if (priceGroup.item) {
 
+				const refusal = priceData.canBuy && getMerchantItemRefusal(priceGroup.item, {
+					seller, buyer, sellerFlagData, buyerFlagData
+				});
+				if (refusal) {
+					priceData.canBuy = false;
+					priceData.reasons.push(refusal);
+				}
+				// The merchant's money stored in a container it sells stays with the merchant.
+				const leftBehind = sellerFlagData
+					? getMerchantMoneyInSoldItems(seller, [priceGroup.item.id]).kept
+					: new Set();
+
 				let items = [{ item: priceGroup.item, contained: false }];
 				const containedPath = Utilities.getItemTypeHandler(CONSTANTS.ITEM_TYPE_METHODS.IS_CONTAINED_PATH);
 				const itemTypeHandler = Utilities.getItemTypeHandler(CONSTANTS.ITEM_TYPE_METHODS.TRANSFER, priceGroup.item.type);
@@ -3009,6 +3068,7 @@ export function getPaymentData({
 				}
 
 				for (const itemData of items) {
+					if (itemData.contained && leftBehind.has(itemData.item.id ?? itemData.item._id)) continue;
 
 					const itemQuantity = Utilities.getItemQuantity(itemData.item);
 
@@ -3277,7 +3337,7 @@ export function getPaymentData({
 	paymentData.finalPrices = paymentData.finalPrices.concat(paymentData.otherPrices);
 	paymentData.sellerReceive = paymentData.sellerReceive.concat(paymentData.otherPrices);
 
-	const unreceivable = getUnreceivableMoney(paymentData, { seller, buyer, user, tradedItemIds });
+	const unreceivable = getUnreceivableMoney(paymentData, { seller, buyer, user, tradedItemIds, keptItemIds });
 	if (unreceivable) {
 		paymentData.canBuy = false;
 		paymentData.reasons.push(unreceivable);

@@ -2528,11 +2528,14 @@ export default class PrivateAPI {
 		const sellerInfiniteCurrencies = sellerIsMerchant && sellerFlagData.infiniteCurrencies;
 		const sellerKeepZeroQuantity = sellerIsMerchant && sellerFlagData.keepZeroQuantity;
 		const tradedItemIds = items.map(data => data.id).filter(Boolean);
+		const keptItemIds = Array.from(PileUtilities.getMerchantMoneyInSoldItems(sellingActor, tradedItemIds).kept);
 
 		for (const payment of itemPrices.sellerReceive) {
 			if (!payment.quantity) continue;
 			if (payment.type === "attribute") {
-				await sellerTransaction.appendCurrencyChanges([payment], { excludeHolders: tradedItemIds });
+				await sellerTransaction.appendCurrencyChanges([payment], {
+					excludeHolders: tradedItemIds, keepHolders: keptItemIds
+				});
 			} else {
 				await sellerTransaction.appendItemChanges([{
 					item: payment.data.item, quantity: payment.quantity
@@ -2544,7 +2547,9 @@ export default class PrivateAPI {
 			for (const change of itemPrices.sellerChangeGiven) {
 				if (!change.quantity) continue;
 				if (change.type === "attribute") {
-					await sellerTransaction.appendCurrencyChanges([change], { remove: true, excludeHolders: tradedItemIds });
+					await sellerTransaction.appendCurrencyChanges([change], {
+						remove: true, excludeHolders: tradedItemIds, keepHolders: keptItemIds
+					});
 				} else {
 					await sellerTransaction.appendItemChanges([{
 						item: change.data.item, quantity: change.quantity
@@ -2583,6 +2588,12 @@ export default class PrivateAPI {
 				// The buyer receives the holder's money with it, so the copy kept at zero holds none.
 				if (keepsSoldOut && !itemFlagData.isService && PileUtilities.isCurrencyHolder(entry.item)) {
 					sellerTransaction.emptyHolder(entry.item);
+				}
+				// The merchant's money stored in a sold container stays with the merchant, at the top level.
+				if (sellerIsMerchant && !entry.contained) {
+					for (const id of PileUtilities.getMerchantMoneyInSoldItems(sellingActor, [entry.item.id]).moved) {
+						sellerTransaction.moveToTopLevel(sellingActor.items.get(id));
+					}
 				}
 			}
 		}

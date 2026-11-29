@@ -46,7 +46,8 @@
       "NoVaultAccess": "You don't have permission to view this vault.",
       "NoVaultAccessActor": "{actor_name} doesn't have permission to view this vault.",
       "ItemNoQuantity": "{item_name} has 0 quantity, so you can't transfer this item!",
-      "NothingToHold": "{actor} has nothing to hold {currency}."
+      "NothingToHold": "{actor} has nothing to hold {currency}.",
+      "MerchantDoesntSell": "{merchant} doesn't sell {item}."
     },
     "Warnings": {
       "NoGMsConnected": "WARNING - No GMs connected - Item Piles requires a GM to be connected for players to be able to utilize most of the module's features.",
