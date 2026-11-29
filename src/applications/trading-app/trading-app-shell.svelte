@@ -28,6 +28,22 @@
 	let isGM = game.user.isGM;
 	let systemHasCurrencies = game.itempiles.API.CURRENCIES.length > 0;
 
+	// Whether a trader can hold money depends on their items, so item changes on either actor recompute refusals.
+	let traderItemsChanged = 0;
+	const onTraderItemChange = (item) => {
+		if (item.parent === store.leftTraderActor || item.parent === store.rightTraderActor) traderItemsChanged++;
+	};
+	const itemHooks = ["createItem", "updateItem", "deleteItem"]
+		.map(hook => [hook, Hooks.on(hook, onTraderItemChange)]);
+	onDestroy(() => itemHooks.forEach(([hook, id]) => Hooks.off(hook, id)));
+
+	let refusals = { left: {}, right: {} };
+	$: {
+		$leftCurrencies; $rightCurrencies; $leftItems; $rightItems; traderItemsChanged;
+		refusals = store.getRefusals();
+	}
+	$: hasRefusals = !foundry.utils.isEmpty(refusals.left) || !foundry.utils.isEmpty(refusals.right);
+
 	async function dropItem(data) {
 
 		if (data.type !== "Item") return;
@@ -219,7 +235,8 @@
 								{/if}
 
 								{#each $leftCurrencies as currency (currency.path)}
-									<TradeEntry bind:data={currency} {store} editable={store.isUserParticipant}/>
+									<TradeEntry bind:data={currency} {store} editable={store.isUserParticipant}
+									            refusal={refusals.left[currency.path]}/>
 								{/each}
 
 								{#each $leftItemCurrencies as item (item.id)}
@@ -235,6 +252,7 @@
 					{#if store.isUserParticipant}
 
 					<button type="button" style="flex:0 1 auto; margin-top: 0.25rem;"
+					        disabled={!$leftTraderAccepted && hasRefusals}
 					        on:click={() => { store.toggleAccepted() }}>
 							{#if $leftTraderAccepted}
 								<i class="fas fa-times"></i>
@@ -282,7 +300,8 @@
 							     class:item-piles-top-divider={$rightCurrencies.length || $rightItemCurrencies.length}>
 
 								{#each $rightCurrencies as currency (currency.path)}
-									<TradeEntry bind:data={currency} {store} editable={false}/>
+									<TradeEntry bind:data={currency} {store} editable={false}
+									            refusal={refusals.right[currency.path]}/>
 								{/each}
 
 								{#each $rightItemCurrencies as item (item.id)}

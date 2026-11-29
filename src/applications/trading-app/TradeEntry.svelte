@@ -10,6 +10,7 @@
 	export let store;
 	export let data;
 	export let editable = true;
+	export let refusal = "";
 
 	$: quantityEditable = editable && !data.holder;
 
@@ -108,3 +109,17 @@
 		{/if}
 	</div>
 </div>
+
+{#if refusal}
+	<p class="item-piles-trade-refusal">{refusal}</p>
+{/if}
+
+<style lang="scss">
+
+  .item-piles-trade-refusal {
+    color: var(--item-piles-danger);
+    margin: 0 0.5rem 0.25rem;
+    font-size: 0.85em;
+  }
+
+</style>
