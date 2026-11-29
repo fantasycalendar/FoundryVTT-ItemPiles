@@ -765,6 +765,8 @@ If the hook returns `false`, the action is interrupted.
 
 Called after items have been transferred from the source to the target.
 
+Item-based currency deposited into item piles and vaults, or withdrawn from vaults, through their windows calls [item-piles-transferCurrencies](#item-piles-transferCurrencies).
+
 | Param         | Type                             | Description                                                                                     |
 |---------------|----------------------------------|-------------------------------------------------------------------------------------------------|
 | source        | <code>Actor/TokenDocument</code> | The source that transferred items                                                               |
@@ -993,6 +995,8 @@ If the hook returns `false`, the action is interrupted.
 
 Called after an attribute's value has been transferred from the source to the target.
 
+Currency deposited into item piles and vaults, or withdrawn from vaults, through their windows calls [item-piles-transferCurrencies](#item-piles-transferCurrencies).
+
 | Param           | Type                             | Description                                                                                                                   |
 |-----------------|----------------------------------|-------------------------------------------------------------------------------------------------------------------------------|
 | source          | <code>Actor/TokenDocument</code> | The source that transferred its attributes' values                                                                            |
@@ -1146,7 +1150,7 @@ If the hook returns `false`, the action is interrupted.
 
 ### item-piles-transferCurrencies
 
-Called after currencies have been transferred from the source to the target.
+Called after currencies have been transferred from the source to the target, including currency deposited into item piles and vaults, or withdrawn from vaults, through their windows.
 
 | Param           | Type                             | Description                                                                                                                                                                    |
 |-----------------|----------------------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
