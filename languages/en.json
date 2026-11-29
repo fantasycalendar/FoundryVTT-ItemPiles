@@ -47,7 +47,8 @@
       "NoVaultAccessActor": "{actor_name} doesn't have permission to view this vault.",
       "ItemNoQuantity": "{item_name} has 0 quantity, so you can't transfer this item!",
       "NothingToHold": "{actor} has nothing to hold {currency}.",
-      "MerchantDoesntSell": "{merchant} doesn't sell {item}."
+      "MerchantDoesntSell": "{merchant} doesn't sell {item}.",
+      "MerchantDoesntBuy": "{merchant} doesn't buy {item}."
     },
     "Warnings": {
       "NoGMsConnected": "WARNING - No GMs connected - Item Piles requires a GM to be connected for players to be able to utilize most of the module's features.",
@@ -577,6 +578,8 @@
         "PlayersCreateHint": "Players' actions can create this item on their own actors to receive money.",
         "NotSoldByMerchants": "Not sold by merchants",
         "NotSoldByMerchantsHint": "On merchants, these items are always the merchant's money and are never for sale.",
+        "NotBoughtByMerchants": "Not bought by merchants",
+        "NotBoughtByMerchantsHint": "Characters can't sell these items to merchants, on their own or inside a container.",
         "AddKind": "Add a kind of item",
         "NoKinds": "No currency holders yet.",
         "ErrorNoFilter": "Add at least one row under Which items.",

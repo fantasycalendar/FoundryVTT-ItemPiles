@@ -381,7 +381,7 @@ An attribute currency's `stores` list where its amounts are kept, in spending or
 | `{ on: "actor" }`                | The amount at `data.path` on the actor                                                                                                                 |
 | `{ on: "holder", holder, path }` | The amount at `path` in the stored data (`_source`) of each item of the holder type whose `id` is `holder` (see [Currency holders](#currency-holders)) |
 
-**Keys.** A currency's key is `data.key`, or `data.path` when it has none. A currency with an actor store is keyed by `data.path`; a currency without one needs `data.key`. Keys are unique among attribute currencies. `addAttributes`, `transferAttributes`, currency strings, hook payloads (`attributeDeltas`, `currencyDeltas`), sharing data and vault logs use the key.
+**Keys.** A currency's key is `data.key`, or `data.path` when it has none. A currency with an actor store is keyed by `data.path`; a currency without one needs `data.key`. Keys are unique among attribute currencies. `addAttributes`, `removeAttributes`, `setAttributes`, `transferAttributes`, currency strings, hook payloads (`attributeDeltas`, `currencyDeltas`), sharing data and vault logs use the key.
 
 **Spending.** Stores are spent in list order, and a holder store's holders in sheet order. On merchants only the merchant's own holders count (see [Currency holders on merchants](#currency-holders-on-merchants)).
 
@@ -431,7 +431,8 @@ CURRENCY_HOLDERS: [{
 	filter: [{ path: "type", filters: "treasure" }, { path: "system.category", filters: "credstick" }],
 	createItem: { name: "Credstick", type: "treasure", system: { category: "credstick", quantity: 1, price: { value: {} } } },
 	playersCreate: true,
-	notSoldByMerchants: true
+	notSoldByMerchants: true,
+	notBoughtByMerchants: true
 }]
 ```
 
@@ -455,16 +456,17 @@ Holder types are plain data. GMs configure them in the module's System settings 
 
 In a system integration's `SOFT_MIGRATIONS`, each `CURRENCY_HOLDERS` entry replaces the stored holder type with the same `id`, and entries with a new `id` are added. Stored holder types the migration leaves out are kept, and entries without an `id` are skipped. `CURRENCIES` and `SECONDARY_CURRENCIES` entries are matched by key (`data.key`, or `data.path`) to the currencies in the settings: each applies only the fields it gives, and its `stores` replace the list in the settings whole. Entries without a match are skipped, and currencies the migration leaves out are kept, along with a GM's names and deletions. For example, `{ data: { path: "system.currency.gp" }, stores: [...] }` gives the gold currency in the settings its stores and changes nothing else.
 
-| Key                  | Type                     | Description                                                                                                                                                         |
-|----------------------|--------------------------|---------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| id                   | `string`                 | A unique identifier for this kind of holder                                                                                                                         |
-| name                 | `undefined/string`       | A label for this kind of holder, shown in the Currency Holders editor and the currencies editors                                                                    |
-| filter               | `Array<{path, filters}>` | Filters in the same format as `ITEM_FILTERS`, all of which an item must match to be a holder; `filters` values can be strings, numbers or booleans                  |
-| createItem           | `undefined/Object`       | Item data for new holders; a new holder is a copy of it, with the received amount at its store's `path`                                                             |
-| deleteWhenEmpty      | `undefined/boolean`      | Whether a holder is deleted once spending empties it                                                                                                                |
-| ignoresCurrencyItems | `undefined/boolean`      | Whether currency items stored inside these items, at any depth, are left out of their owner's money                                                                 |
-| playersCreate        | `undefined/boolean`      | Whether a player's action may create a holder of this kind from `createItem` on an actor the player owns; see [Receiving](#receiving)                               |
-| notSoldByMerchants   | `undefined/boolean`      | On merchants, holders of this kind are always the merchant's money, and merchants never sell them                                                                   |
+| Key                  | Type                     | Description                                                                                                                                                                    |
+|----------------------|--------------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| id                   | `string`                 | A unique identifier for this kind of holder                                                                                                                                    |
+| name                 | `undefined/string`       | A label for this kind of holder, shown in the Currency Holders editor and the currencies editors                                                                               |
+| filter               | `Array<{path, filters}>` | Filters in the same format as `ITEM_FILTERS`, all of which an item must match to be a holder; `filters` values can be strings, numbers or booleans                             |
+| createItem           | `undefined/Object`       | Item data for new holders, used only where a holder may be created (see [Receiving](#receiving)); a new holder is a copy of it, with the received amount at its store's `path` |
+| deleteWhenEmpty      | `undefined/boolean`      | Whether a holder is deleted once spending empties it                                                                                                                           |
+| ignoresCurrencyItems | `undefined/boolean`      | Whether currency items stored inside these items, at any depth, are left out of their owner's money                                                                            |
+| playersCreate        | `undefined/boolean`      | Whether a player's action may create a holder of this kind from `createItem` on an actor the player owns; see [Receiving](#receiving)                                          |
+| notSoldByMerchants   | `undefined/boolean`      | On merchants, holders of this kind are always the merchant's money, and merchants never sell them                                                                              |
+| notBoughtByMerchants | `undefined/boolean`      | Merchants never buy holders of this kind                                                                                                                                       |
 
 **Holders and quantity.** Money on a holder belongs to the whole item, whatever its quantity. Items that match a holder type never stack, including D&D 5e containers when containers are a holder type. Moving a holder moves the whole item at its full quantity (quantity inputs offer only all of it, and vaults can't split it). Holders made from item data (`createItem`, roll tables, compendium or sidebar drops, `addItems`, `createItemPile`) become one item per unit, each with the money in the data. A merchant or item with infinite quantity sells a holder like any item: each buyer gets a copy with its money.
 
@@ -472,6 +474,7 @@ In a system integration's `SOFT_MIGRATIONS`, each `CURRENCY_HOLDERS` entry repla
 
 - Holders whose type has `notSoldByMerchants` are always the merchant's own money, whatever their Hidden and Not for sale flags, and only the merchant's owners see them in the merchant window. Buying one directly is refused before anything changes: `getPaymentData` returns `canBuy: false` with "{merchant} doesn't sell {item}.". A container the merchant sells goes without them: each one, with everything stored inside it, stays with the merchant and moves to its top level, and `buyerReceive` doesn't list them.
 - Other holders with Hidden and Not for sale both on are also the merchant's own money: they pay change and receive payments. A merchant's other holders are goods: they never pay or receive, and their money goes to the buyer with the item. Item flags on holders use the normal defaults.
+- Merchants never buy holders whose type has `notBoughtByMerchants`: the merchant window's sell list leaves them out, and `getPaymentData` refuses a sale that includes one, on its own or stored in an item being sold, with "{merchant} doesn't buy {item}.". Giving, dropping and transferring to a merchant outside a sale are unaffected.
 - A holder sold, deposited or added to a merchant, or created with one through `createItemPile`, loses its stored Hidden and Not for sale flags; the merchant's Hide New Items setting, and flags passed with an entry (`{ item, quantity, flags }`), are applied after that. Holders created from `createItem` don't copy its Hidden and Not for sale flags; its other Item Piles item flags, such as a vault size, are kept. A holder created on a merchant to receive its money starts Hidden and Not for sale, unless its type has `notSoldByMerchants`.
 - Holders are bought and sold whole, at their full quantity and price. A merchant (or item) with infinite quantity sells each buyer a copy of the holder with its money. A merchant that keeps sold-out items keeps a sold holder at quantity 0 with its money set to 0, and doesn't sell it again until it is restocked.
 - Replacing an actor's items (`addItems` with `removeExistingActorItems`, which `refreshMerchantInventory` and `rollItemTable` use) keeps holders with money on them on any actor and, on merchants, holders that are the merchant's own money. Only the holder and its money are kept: item-currency stacks stored directly inside it stay unless its holder type has `ignoresCurrencyItems`, other items stored inside it are removed like other items, and a kept holder inside a removed container is moved to the top level first. Simple Calendar restocks and the Populate tab's Clear All Items keep the same holders.

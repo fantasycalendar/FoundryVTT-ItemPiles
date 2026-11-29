@@ -138,6 +138,13 @@ export function isNotSoldByMerchants(item) {
 }
 
 /**
+ * Whether merchants never buy the item: it is a holder whose type has `notBoughtByMerchants`.
+ */
+export function isNotBoughtByMerchants(item) {
+	return !!findHolderType(item)?.notBoughtByMerchants;
+}
+
+/**
  * The merchant's money stored inside items it sells: holders whose type has `notSoldByMerchants`, at any depth, with
  * everything stored inside them. They stay with the merchant; `moved` are the ones whose container is sold, which move
  * to the merchant's top level.
@@ -610,7 +617,7 @@ export function getCurrencyDecimals() {
 	return step.toString().split(".")?.[1]?.length ?? 0;
 }
 
-const HOLDER_OPTIONS = ["deleteWhenEmpty", "ignoresCurrencyItems", "playersCreate", "notSoldByMerchants"];
+const HOLDER_OPTIONS = ["deleteWhenEmpty", "ignoresCurrencyItems", "playersCreate", "notSoldByMerchants", "notBoughtByMerchants"];
 
 function containsFunction(value) {
 	if (Helpers.isFunction(value)) return true;
@@ -2911,11 +2918,22 @@ function isItemInfiniteOnMerchant(item, merchantFlagData) {
 
 /**
  * The reason a merchant deal can't include the item: merchants never sell holders whose type has
- * `notSoldByMerchants`.
+ * `notSoldByMerchants`, and never buy holders whose type has `notBoughtByMerchants`, on their own or stored in an
+ * item being sold.
  */
 function getMerchantItemRefusal(item, { seller, buyer, sellerFlagData, buyerFlagData }) {
 	if (sellerFlagData && isNotSoldByMerchants(item)) {
 		return ["ITEM-PILES.Errors.MerchantDoesntSell", { merchant: Utilities.getActor(seller).name, item: item.name }];
+	}
+	if (buyerFlagData) {
+		const actor = Utilities.getActor(seller);
+		const sold = actor?.items && item.id
+			? Array.from(getItemContents(actor, [item.id]), id => actor.items.get(id))
+			: [item];
+		const refused = sold.find(soldItem => isNotBoughtByMerchants(soldItem));
+		if (refused) {
+			return ["ITEM-PILES.Errors.MerchantDoesntBuy", { merchant: Utilities.getActor(buyer).name, item: refused.name }];
+		}
 	}
 	return null;
 }
