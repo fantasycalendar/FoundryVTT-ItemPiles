@@ -287,15 +287,18 @@
         "GiveTitle": "Give Item",
         "DropTitle": "Drop Item",
         "DepositTitle": "Deposit Item",
+        "TradeTitle": "Offer Item",
         "GiveQuestion": "Give {item_name} to {target_name}?",
         "DropQuestion": "Drop {item_name}?",
         "DepositQuestion": "Deposit {item_name} in {target_name}?",
+        "TradeQuestion": "Offer {item_name} to {target_name}?",
         "Holds": "It has {money}.",
         "ItemHolds": "{item_name} has {money}.",
         "RowHolds": "Has {money}.",
         "Give": "Give",
         "Drop": "Drop",
         "Deposit": "Deposit",
+        "Trade": "Offer",
         "Keep": "Keep"
       },
       "GiveItemUserNotActive": {
