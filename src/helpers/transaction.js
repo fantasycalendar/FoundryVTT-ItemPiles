@@ -8,6 +8,15 @@ import CONSTANTS from "../constants/constants.js";
 
 const ITEM_FLAGS_KEY = CONSTANTS.FLAGS.ITEM.replace(/^flags\./, "");
 
+// Entries whose item-piles flags set a category (restock rolls, raw item data) carry it; other entries, including
+// wrapper flags that only set Hidden, use the category on the item they wrap. Anything but a string counts as none.
+function getIncomingCategory(entryFlagData, itemData) {
+	const category = entryFlagData && Object.hasOwn(entryFlagData, "customCategory")
+		? entryFlagData.customCategory
+		: foundry.utils.getProperty(itemData, CONSTANTS.FLAGS.CUSTOM_CATEGORY);
+	return typeof category === "string" ? category : "";
+}
+
 // value === original + written. delta - written is the delta-only part, reported but never written.
 function createValueRecord(original) {
 	const value = Utilities.sanitizeNumber(original);
@@ -217,8 +226,10 @@ export default class Transaction {
 			let flagData = null;
 			if (entryFlagData && change.isNew) {
 				flagData = entryFlagData;
-			} else if (entryFlagData?.customCategory !== undefined) {
-				flagData = { customCategory: entryFlagData.customCategory };
+			}
+			if (!remove && !set && !onlyDelta && entryType !== "currency") {
+				// The last item added decides the stack's category; an item without one clears it.
+				flagData = { ...(flagData ?? {}), customCategory: getIncomingCategory(entryFlagData, itemData) };
 			}
 			if (flagData) {
 				change.itemFlagData = foundry.utils.mergeObject(change.itemFlagData ?? {}, flagData, { inplace: false });
