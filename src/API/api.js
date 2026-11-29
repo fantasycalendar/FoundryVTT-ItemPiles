@@ -816,11 +816,12 @@ class API {
 			});
 		}
 
+		let pileActor = false;
 		if (actor && !createActor) {
 			if (typeof actor !== "string") {
 				throw Helpers.custom_error(`createItemPile | actor must be of type string`);
 			}
-			let pileActor = await foundry.utils.fromUuid(actor);
+			pileActor = await foundry.utils.fromUuid(actor);
 			if (!pileActor) {
 				pileActor = game.actors.getName(actor);
 			}
@@ -854,6 +855,12 @@ class API {
 			items = items.map(item => {
 				return item instanceof Item ? item.toObject() : item;
 			})
+		}
+
+		if (items && pileActor?.prototypeToken?.actorLink && PileUtilities.isItemPileVault(pileActor)) {
+			const itemsToFit = PileUtilities.normalizeHolderItems(pileActor, items.map(item => item.item ?? item), { moved: false });
+			const canItemsFit = PileUtilities.fitItemsIntoVault(itemsToFit, pileActor, { mergeItems: false });
+			if (!canItemsFit) throw Helpers.custom_error(`createItemPile | The vault actor ${pileActor.name} cannot fit these items`, true);
 		}
 
 		return ItemPileSocket.executeAsGM(ItemPileSocket.HANDLERS.CREATE_PILE, {

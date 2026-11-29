@@ -1355,7 +1355,7 @@ export default class PrivateAPI {
 		const addItemsToLinkedActor = async () => {
 			if (!items.length || !pileActor.prototypeToken.actorLink) return;
 			await Helpers.hooks.runWithout(async () => {
-				const newItems = Utilities.ensureValidIds(pileActor, items);
+				const newItems = PileUtilities.assignVaultPositions(pileActor, Utilities.ensureValidIds(pileActor, items));
 				await pileActor.createEmbeddedDocuments("Item", newItems, { keepId: true, keepEmbeddedIds: true });
 			});
 		};
