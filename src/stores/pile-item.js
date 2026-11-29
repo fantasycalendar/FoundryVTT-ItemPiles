@@ -374,7 +374,9 @@ export class PileAttribute extends PileBaseItem {
 
 	take() {
 		const quantity = Math.min(get(this.currentQuantity), get(this.quantityLeft));
-		if (this.isHeld && !PileUtilities.canReceiveCurrency(this.store.recipient, this.path, { allowCreate: game.user.isGM })) {
+		if (this.isHeld && !PileUtilities.canReceiveCurrency(this.store.recipient, this.path, {
+			allowCreate: game.user.isGM, user: game.user
+		})) {
 			Helpers.custom_warning(PileUtilities.getNothingToHoldMessage(this.store.recipient, this.path), true);
 			return;
 		}

@@ -134,6 +134,7 @@ export default class TradeStore {
 			targetActor: this.rightTraderActor,
 			giverIsGM: this.leftTraderIsGM,
 			allowCreate: this.allowsHolderCreation,
+			user: this.leftTraderUser,
 			remove: {
 				items: get(this.leftTraderItems).concat(get(this.leftTraderItemCurrencies)),
 				attributes: get(this.leftTraderCurrencies)
@@ -188,18 +189,18 @@ export default class TradeStore {
 	// Items in the receiving trader's own offer never receive.
 	getRefusals() {
 		const allowCreate = this.allowsHolderCreation;
-		const refusals = (currencies, receiver, receiverItems) => {
+		const refusals = (currencies, receiver, receiverItems, user) => {
 			if (!receiver) return {};
 			const excludeHolders = receiverItems.map(entry => entry.id).filter(Boolean);
 			return Object.fromEntries(currencies
-				.filter(entry => !PileUtilities.canReceiveCurrency(receiver, entry.path, { allowCreate, excludeHolders }))
+				.filter(entry => !PileUtilities.canReceiveCurrency(receiver, entry.path, { allowCreate, excludeHolders, user }))
 				.map(entry => [entry.path, game.i18n.format("ITEM-PILES.Errors.NothingToHold", {
 					actor: receiver.name, currency: game.i18n.localize(entry.name)
 				})]));
 		};
 		return {
-			left: refusals(get(this.leftTraderCurrencies), this.rightTraderActor, get(this.rightTraderItems)),
-			right: refusals(get(this.rightTraderCurrencies), this.leftTraderActor, get(this.leftTraderItems))
+			left: refusals(get(this.leftTraderCurrencies), this.rightTraderActor, get(this.rightTraderItems), this.rightTraderUser),
+			right: refusals(get(this.rightTraderCurrencies), this.leftTraderActor, get(this.leftTraderItems), this.leftTraderUser)
 		};
 	}
 

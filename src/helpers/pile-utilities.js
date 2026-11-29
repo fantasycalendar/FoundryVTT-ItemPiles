@@ -588,7 +588,7 @@ export function getCurrencyDecimals() {
 	return step.toString().split(".")?.[1]?.length ?? 0;
 }
 
-const HOLDER_OPTIONS = ["deleteWhenEmpty", "ignoresCurrencyItems", "notSoldByMerchants"];
+const HOLDER_OPTIONS = ["deleteWhenEmpty", "ignoresCurrencyItems", "playersCreate", "notSoldByMerchants"];
 
 function containsFunction(value) {
 	if (Helpers.isFunction(value)) return true;
@@ -1426,7 +1426,8 @@ function readCurrencySource(actor, source) {
  * - An actor store always takes it: `{ kind: "attribute", path }`.
  * - A holder store takes it on its first holder in sheet order (on merchants, a holder that is the merchant's money):
  *   `{ kind: "holder", item, holderType, path }`. With none, a new one from the holder type's `createItem` when
- *   `allowCreate` is set and the actor has room for it (canCreateHolderOn): `{ kind: "create", holderType, path }`.
+ *   `allowCreate` is set, or the type has `playersCreate` and `user` owns the target, and the actor has room for it
+ *   (canCreateHolderOn): `{ kind: "create", holderType, path }`.
  * Physical spaces keep a currency with an actor store on their own value. A merchant with infinite currencies takes a
  * currency without an actor store without keeping it (`{ kind: "none", path }`). Returns `null` when no store can take
  * it.
@@ -1436,21 +1437,23 @@ function readCurrencySource(actor, source) {
  * @param {object} options
  * @param {Array<string>} [options.excludeHolders]   Items in the current sale or trade, which never receive
  * @param {boolean} [options.allowCreate]            Whether a new holder may be made
+ * @param {User} [options.user]                      The user whose action sends the money
  */
-export function getCurrencyReceiver(target, path, { excludeHolders = [], allowCreate = false } = {}) {
+export function getCurrencyReceiver(target, path, { excludeHolders = [], allowCreate = false, user = null } = {}) {
 	const actor = Utilities.getActor(target);
 	const kind = getActorKind(actor);
 	const entry = getCurrencyStores(actor).get(path) ?? ACTOR_ONLY;
 	if (entry.actor && kind === CONSTANTS.ACTOR_KINDS.PHYSICAL) return { kind: "attribute", path };
 	if (!entry.actor && hasInfiniteCurrencies(actor, kind)) return { kind: "none", path };
 	const holders = listCurrencyHolders(actor, kind, excludeHolders);
+	const mayCreate = allowCreate || (!!user && actor.testUserPermission(user, "OWNER"));
 	for (const store of entry.stores) {
 		if (store.on === "actor") return { kind: "attribute", path };
 		const holder = holders.find(({ holderType }) => holderType.id === store.holder);
 		if (holder) return { kind: "holder", ...holder, path };
-		if (!allowCreate) continue;
 		const holderType = getHolderTypes().find(type => type.id === store.holder);
-		if (holderType?.createItem && canCreateHolderOn(actor, holderType)) return { kind: "create", holderType, path };
+		if (!holderType?.createItem || !mayCreate || (!allowCreate && !holderType.playersCreate)) continue;
+		if (canCreateHolderOn(actor, holderType)) return { kind: "create", holderType, path };
 	}
 	return null;
 }
@@ -1458,8 +1461,8 @@ export function getCurrencyReceiver(target, path, { excludeHolders = [], allowCr
 /**
  * Whether the target has somewhere to receive the currency, for checks in windows and dialogs before anything moves.
  */
-export function canReceiveCurrency(target, path, { allowCreate = false, excludeHolders = [] } = {}) {
-	return getCurrencyReceiver(target, path, { allowCreate, excludeHolders }) !== null;
+export function canReceiveCurrency(target, path, { allowCreate = false, excludeHolders = [], user = null } = {}) {
+	return getCurrencyReceiver(target, path, { allowCreate, excludeHolders, user }) !== null;
 }
 
 // Whether a merchant, or a custom pile type registered as merchant-like, has its infiniteCurrencies flag on.
@@ -1537,8 +1540,8 @@ export function canAffordExactCurrencies(target, currencies) {
  * The currencies a currency dialog lists, with the amounts it starts from.
  * - `edit`: a GM setting `source`'s currencies; every currency, at its total.
  * - otherwise money moving from `source` to `target`, or onto the canvas when `target` is false: what `source` can
- *   pay. Money moving into a physical space or onto the canvas leaves out currencies that would need a new holder
- *   there, unless `user` is a GM.
+ *   pay. Money moving onto the canvas leaves out currencies without an actor store, unless `user` is a GM. Money moving
+ *   into a physical space leaves out currencies that would need a new holder there that `user` may not create.
  */
 export function getCurrencyDialogEntries(source, target = false, { edit = false, user = game.user } = {}) {
 	const currencies = getActorCurrencies(source, { getAll: edit, includeHolders: true });
@@ -1547,7 +1550,7 @@ export function getCurrencyDialogEntries(source, target = false, { edit = false,
 		if (currency.type !== "attribute") return true;
 		if (!target) return user.isGM || !isHolderOnlyCurrency(source, currency.path);
 		if (getActorKind(target) !== CONSTANTS.ACTOR_KINDS.PHYSICAL) return true;
-		return canReceiveCurrency(target, currency.path, { allowCreate: user.isGM });
+		return canReceiveCurrency(target, currency.path, { allowCreate: user.isGM, user });
 	});
 }
 
@@ -2886,7 +2889,7 @@ function getUnreceivableMoney(paymentData, { seller, buyer, user, tradedItemIds 
 		for (const entry of entries) {
 			const path = getCurrencyKey(entry);
 			if (entry.type !== "attribute" || !entry.quantity || !path) continue;
-			if (canReceiveCurrency(actor, path, { allowCreate, excludeHolders })) continue;
+			if (canReceiveCurrency(actor, path, { allowCreate, excludeHolders, user })) continue;
 			return ["ITEM-PILES.Errors.NothingToHold", {
 				actor: Utilities.getActor(actor).name, currency: game.i18n.localize(entry.name)
 			}];

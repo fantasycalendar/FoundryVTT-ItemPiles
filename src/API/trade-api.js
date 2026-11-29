@@ -544,7 +544,9 @@ export default class TradeAPI {
 			}
 		}
 
-		const transaction = new Transaction(updates.sourceActor, { allowCreate: !!updates.allowCreate });
+		const transaction = new Transaction(updates.sourceActor, {
+			allowCreate: !!updates.allowCreate, user: updates.user ?? null
+		});
 		await transaction.appendItemChanges(itemsToAdd.filter(itemData => !contentsToAdd.has(itemData._id)), { moved: true });
 		await transaction.appendItemChanges(Array.from(contentsToAdd.values()), { moved: true, create: true });
 		await transaction.appendItemChanges(itemsToRemove, { remove: true });

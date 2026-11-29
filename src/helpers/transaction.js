@@ -93,10 +93,13 @@ export default class Transaction {
 	 * @param {object} [options]
 	 * @param {boolean} [options.allowCreate]   Whether money for a holder store with no holder to receive it may
 	 *                                          create one
+	 * @param {User} [options.user]             The user whose action this is, who may create holders of types players
+	 *                                          can create on actors they own
 	 */
-	constructor(document, { allowCreate = false } = {}) {
+	constructor(document, { allowCreate = false, user = null } = {}) {
 		this.document = document;
 		this.allowCreate = allowCreate;
+		this.user = user;
 		this.pileData = PileUtilities.getActorFlagData(this.document);
 		this.attributes = new Map();
 		this.embeddedDeltas = new Map();
@@ -446,7 +449,9 @@ export default class Transaction {
 
 	receiveAttributeCurrency(path, quantity, { excludeHolders }) {
 		this.addCurrencyDelta(path, quantity);
-		const receiver = PileUtilities.getCurrencyReceiver(this.document, path, { excludeHolders, allowCreate: this.allowCreate });
+		const receiver = PileUtilities.getCurrencyReceiver(this.document, path, {
+			excludeHolders, allowCreate: this.allowCreate, user: this.user
+		});
 		if (!receiver) {
 			throw Helpers.custom_error(PileUtilities.getNothingToHoldMessage(this.document, path));
 		}

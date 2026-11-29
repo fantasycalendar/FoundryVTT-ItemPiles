@@ -386,9 +386,9 @@ An attribute currency's `stores` list where its amounts are kept, in spending or
 **Spending.** Stores are spent in list order, and a holder store's holders in sheet order. On merchants only the merchant's own holders count (see [Currency holders on merchants](#currency-holders-on-merchants)).
 
 <a id="receiving"></a>
-**Receiving.** Income goes to the first store; when that store can't take it, the other stores are tried in list order. An actor store always takes it. A holder store takes it on its first holder, in sheet order; with none, on a new holder made from the holder type's `createItem` when the requesting user is a GM, or in the merchant deals described in [Currency holders on merchants](#currency-holders-on-merchants). When no store can take it, the action is refused with "{actor} has nothing to hold {currency}." before anything changes. Spending more than the actor has is refused the same way. A holder created to receive money has quantity 1 and is reported as a created item. A merchant with infinite currencies stores no money: income in a currency without an actor store is recorded in the currency changes and goes nowhere.
+**Receiving.** Income goes to the first store; when that store can't take it, the other stores are tried in list order. An actor store always takes it. A holder store takes it on its first holder, in sheet order; with none, on a new holder made from the holder type's `createItem` when the requesting user is a GM, in the merchant deals described in [Currency holders on merchants](#currency-holders-on-merchants), or when the holder type has `playersCreate` and the requesting user owns the receiving actor (in a trade, the receiving trader's user), and the actor has room for it (a vault needs a free slot). When no store can take it, the action is refused with "{actor} has nothing to hold {currency}." before anything changes. Spending more than the actor has is refused the same way. A holder created to receive money has quantity 1 and is reported as a created item. A merchant with infinite currencies stores no money: income in a currency without an actor store is recorded in the currency changes and goes nowhere.
 
-**Loose money.** A currency without an actor store never lies loose in piles, vaults or on the canvas, and the actor's own data is never read or written for it.
+**Loose money.** A currency with an actor store can lie loose: loot piles, containers, vaults and other piles keep it on their own value, and their holders keep their own money. A currency without an actor store never lies loose: it is never dropped on the canvas, deposited loose, taken by Take All or split as loose money, and piles keep it only on their holders.
 
 **Item currencies.** Stacks of an item currency count wherever they are on the actor: at the top level, or stored inside other items at any depth (with the system's `IS_CONTAINED_PATH` item type handler), unless an item around them has a holder type with `ignoresCurrencyItems`. Top-level stacks are spent first, then stacks inside other items in sheet order; income goes onto the top-level stack. On merchants only stacks inside the merchant's own holders count, and loot piles, containers and vaults count only their top-level stacks. Item currencies have no `stores`.
 
@@ -430,6 +430,7 @@ CURRENCY_HOLDERS: [{
 	name: "Credstick",
 	filter: [{ path: "type", filters: "treasure" }, { path: "system.category", filters: "credstick" }],
 	createItem: { name: "Credstick", type: "treasure", system: { category: "credstick", quantity: 1, price: { value: {} } } },
+	playersCreate: true,
 	notSoldByMerchants: true
 }]
 ```
@@ -462,6 +463,7 @@ In a system integration's `SOFT_MIGRATIONS`, each `CURRENCY_HOLDERS` entry repla
 | createItem           | `undefined/Object`       | Item data for new holders; a new holder is a copy of it, with the received amount at its store's `path`                                                             |
 | deleteWhenEmpty      | `undefined/boolean`      | Whether a holder is deleted once spending empties it                                                                                                                |
 | ignoresCurrencyItems | `undefined/boolean`      | Whether currency items stored inside these items, at any depth, are left out of their owner's money                                                                 |
+| playersCreate        | `undefined/boolean`      | Whether a player's action may create a holder of this kind from `createItem` on an actor the player owns; see [Receiving](#receiving)                               |
 | notSoldByMerchants   | `undefined/boolean`      | On merchants, holders of this kind are always the merchant's money, and merchants never sell them                                                                   |
 
 **Holders and quantity.** Money on a holder belongs to the whole item, whatever its quantity. Items that match a holder type never stack, including D&D 5e containers when containers are a holder type. Moving a holder moves the whole item at its full quantity (quantity inputs offer only all of it, and vaults can't split it). Holders made from item data (`createItem`, roll tables, compendium or sidebar drops, `addItems`, `createItemPile`) become one item per unit, each with the money in the data. A merchant or item with infinite quantity sells a holder like any item: each buyer gets a copy with its money.

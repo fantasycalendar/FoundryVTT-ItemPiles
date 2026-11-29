@@ -21,8 +21,9 @@ import ChatAPI from "./chat-api.js";
 const preloadedFiles = new Set();
 
 // The requesting user is the one who started the action; handlers run on a GM client whatever user that is.
-function isGMUser(userId) {
-	return !!game.users.get(userId)?.isGM;
+function holderCreation(userId) {
+	const user = game.users.get(userId) ?? null;
+	return { allowCreate: !!user?.isGM, user };
 }
 
 // The currency handlers move money only, so any holder in their item deltas was created to receive it.
@@ -435,7 +436,7 @@ export default class PrivateAPI {
 
 		const targetActor = Utilities.getActor(targetUuid);
 
-		const transaction = new Transaction(targetActor, { allowCreate: isGMUser(userId) });
+		const transaction = new Transaction(targetActor, holderCreation(userId));
 
 		const currenciesToUpdate = PileUtilities.getPriceFromString(currencies, PileUtilities.getCurrencyList(targetActor)).currencies
 			.filter(currency => Helpers.isRealNumber(currency.quantity) && currency.quantity >= 0);
@@ -477,7 +478,7 @@ export default class PrivateAPI {
 
 		const targetActor = Utilities.getActor(targetUuid);
 
-		const transaction = new Transaction(targetActor, { allowCreate: isGMUser(userId) });
+		const transaction = new Transaction(targetActor, holderCreation(userId));
 
 		const currenciesToAdd = PileUtilities.getPriceFromString(currencies, PileUtilities.getCurrencyList(targetActor)).currencies
 			.filter(currency => Helpers.isRealNumber(currency.quantity) && currency.quantity > 0);
@@ -519,7 +520,7 @@ export default class PrivateAPI {
 
 		const targetActor = Utilities.getActor(targetUuid);
 
-		const transaction = new Transaction(targetActor, { allowCreate: isGMUser(userId) });
+		const transaction = new Transaction(targetActor, holderCreation(userId));
 
 		const priceData = PileUtilities.getPriceFromString(currencies, PileUtilities.getCurrencyList(targetActor))
 		const secondaryPrices = priceData.currencies.filter(currency => currency.secondary && currency.quantity);
@@ -590,12 +591,12 @@ export default class PrivateAPI {
 			received = paymentData.sellerReceive.filter(currency => currency.quantity);
 		}
 
-		const sourceTransaction = new Transaction(sourceActor, { allowCreate: isGMUser(userId) });
+		const sourceTransaction = new Transaction(sourceActor, holderCreation(userId));
 		await sourceTransaction.appendCurrencyChanges(payments, { remove: true });
 		await sourceTransaction.appendCurrencyChanges(change);
 		const sourceUpdates = sourceTransaction.prepare();
 
-		const targetTransaction = new Transaction(targetActor, { allowCreate: isGMUser(userId) });
+		const targetTransaction = new Transaction(targetActor, holderCreation(userId));
 		await targetTransaction.appendCurrencyChanges(received);
 		const targetUpdates = targetTransaction.prepare();
 
@@ -664,7 +665,7 @@ export default class PrivateAPI {
 		await sourceTransaction.appendCurrencyChanges(sourceCurrencyList, { remove: true });
 		const sourceUpdates = sourceTransaction.prepare();
 
-		const targetTransaction = new Transaction(targetActor, { allowCreate: isGMUser(userId) });
+		const targetTransaction = new Transaction(targetActor, holderCreation(userId));
 		await targetTransaction.appendDeltas(sourceTransaction);
 		const targetUpdates = targetTransaction.prepare();
 
@@ -712,7 +713,7 @@ export default class PrivateAPI {
 
 		const targetDocument = Utilities.getDocument(targetUuid);
 
-		const transaction = new Transaction(targetDocument, { allowCreate: isGMUser(userId) });
+		const transaction = new Transaction(targetDocument, holderCreation(userId));
 		await transaction.appendAttributeChanges(attributes, { set: true });
 		const changes = transaction.prepare();
 
@@ -747,7 +748,7 @@ export default class PrivateAPI {
 
 		const targetDocument = Utilities.getDocument(targetUuid);
 
-		const transaction = new Transaction(targetDocument, { allowCreate: isGMUser(userId) });
+		const transaction = new Transaction(targetDocument, holderCreation(userId));
 		await transaction.appendAttributeChanges(attributes);
 		const changes = transaction.prepare();
 
@@ -784,7 +785,7 @@ export default class PrivateAPI {
 
 		const targetDocument = Utilities.getDocument(targetUuid);
 
-		const transaction = new Transaction(targetDocument, { allowCreate: isGMUser(userId) });
+		const transaction = new Transaction(targetDocument, holderCreation(userId));
 		await transaction.appendAttributeChanges(attributes, { remove: true });
 		const changes = transaction.prepare();
 
@@ -831,7 +832,7 @@ export default class PrivateAPI {
 		await sourceTransaction.appendAttributeChanges(PileUtilities.resolveAttributeAmounts(sourceDocument, attributes), { remove: true });
 		const sourceUpdates = sourceTransaction.prepare();
 
-		const targetTransaction = new Transaction(targetDocument, { allowCreate: isGMUser(userId) });
+		const targetTransaction = new Transaction(targetDocument, holderCreation(userId));
 		await targetTransaction.appendDeltas(sourceTransaction);
 		const targetUpdates = targetTransaction.prepare();
 
@@ -909,7 +910,7 @@ export default class PrivateAPI {
 		await sourceTransaction.appendDocumentChanges(attributesToTransfer, { remove: true });
 		const sourceUpdates = sourceTransaction.prepare();
 
-		const targetTransaction = new Transaction(targetDocument, { allowCreate: isGMUser(userId) });
+		const targetTransaction = new Transaction(targetDocument, holderCreation(userId));
 		await targetTransaction.appendDeltas(sourceTransaction);
 		const targetUpdates = targetTransaction.prepare();
 
@@ -970,7 +971,7 @@ export default class PrivateAPI {
 		await sourceTransaction.appendCurrencyChanges(attributesToTransfer, { remove: true, excludeHolders: itemIds });
 		const sourceUpdates = sourceTransaction.prepare();
 
-		const targetTransaction = new Transaction(targetActor, { allowCreate: isGMUser(userId) });
+		const targetTransaction = new Transaction(targetActor, holderCreation(userId));
 		await targetTransaction.appendDeltas(sourceTransaction);
 		const targetUpdates = targetTransaction.prepare();
 
@@ -1015,7 +1016,7 @@ export default class PrivateAPI {
 		const sourceActors = sourceUuids.map(Utilities.getActor);
 		const targetActor = Utilities.getActor(targetUuid);
 
-		const targetTransaction = new Transaction(targetActor, { allowCreate: isGMUser(userId) });
+		const targetTransaction = new Transaction(targetActor, holderCreation(userId));
 
 		const sourceTransactions = [];
 		for (const sourceActor of sourceActors) {
@@ -2519,7 +2520,7 @@ export default class PrivateAPI {
 		if (preCalcHookResult === false) return false;
 
 		const sellerTransaction = new Transaction(sellingActor, {
-			allowCreate: PileUtilities.canCreateHolderInDeal(sellingActor, requestingUser)
+			allowCreate: PileUtilities.canCreateHolderInDeal(sellingActor, requestingUser), user: requestingUser
 		});
 		const sellerFlagData = PileUtilities.getActorFlagData(sellingActor);
 		const sellerIsMerchant = PileUtilities.isItemPileMerchant(sellingActor, sellerFlagData);
@@ -2587,7 +2588,7 @@ export default class PrivateAPI {
 		}
 
 		const buyerTransaction = new Transaction(buyingActor, {
-			allowCreate: PileUtilities.canCreateHolderInDeal(buyingActor, requestingUser)
+			allowCreate: PileUtilities.canCreateHolderInDeal(buyingActor, requestingUser), user: requestingUser
 		});
 		const buyerFlagData = PileUtilities.getActorFlagData(buyingActor);
 		const buyerIsMerchant = PileUtilities.isItemPileMerchant(buyingActor, buyerFlagData);

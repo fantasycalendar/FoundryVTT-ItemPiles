@@ -720,7 +720,7 @@ export default class ItemPileStore {
 		} else {
 
 			for (const path of Object.keys(currencies.attributes ?? {})) {
-				if (PileUtilities.canReceiveCurrency(target, path, { allowCreate: game.user.isGM })) continue;
+				if (PileUtilities.canReceiveCurrency(target, path, { allowCreate: game.user.isGM, user: game.user })) continue;
 				Helpers.custom_warning(PileUtilities.getNothingToHoldMessage(target, path), true);
 				return;
 			}
