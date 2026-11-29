@@ -301,13 +301,14 @@ export default class PrivateAPI {
 
 		const sourceTransaction = new Transaction(sourceActor);
 		if (SYSTEMS.DATA.ITEM_TYPE_HANDLERS) {
-			const newItems = [];
+			let newItems = [];
 			for (const data of items) {
 				const itemData = data?.item ?? data;
 				const item = sourceActor.items.get(itemData._id ?? itemData.id);
 				const handler = Utilities.getItemTypeHandler(CONSTANTS.ITEM_TYPE_METHODS.TRANSFER, item.type);
 				if (!handler) continue;
-				await handler({ item, items: newItems });
+				const handlerItems = await handler({ item, items: newItems });
+				if (Array.isArray(handlerItems)) newItems = handlerItems;
 			}
 			newItems.forEach(newItem => {
 				if (items.some(item => (item?.id ?? item?.item?._id) === newItem._id)) return;
@@ -1152,10 +1153,13 @@ export default class PrivateAPI {
 		const levelOverride = level ? { level } : {};
 
 		foundry.utils.setProperty(itemData.item, game.itempiles.API.ITEM_QUANTITY_ATTRIBUTE, itemData?.quantity ?? 1);
-		const containerItems = [itemData.item];
+		let containerItems = [itemData.item];
 		const item = foundry.utils.fromUuidSync(itemData.uuid) ?? itemData.item;
 		const handler = item ? Utilities.getItemTypeHandler(CONSTANTS.ITEM_TYPE_METHODS.TRANSFER, item.type) : false;
-		if (handler) await handler({ item, items: containerItems });
+		if (handler) {
+			const handlerItems = await handler({ item, items: containerItems });
+			if (Array.isArray(handlerItems)) containerItems = handlerItems;
+		}
 		const items = containerItems.map(item => ({
 			item,
 			flags: undefined,

@@ -2984,8 +2984,9 @@ export function getPaymentData({
 				const itemTypeHandler = Utilities.getItemTypeHandler(CONSTANTS.ITEM_TYPE_METHODS.TRANSFER, priceGroup.item.type);
 				if (itemTypeHandler) {
 					const containedItems = [];
-					itemTypeHandler({ item: priceGroup.item, items: containedItems, raw: true })
-					items = items.concat(containedItems.map(item => ({ item, contained: true })))
+					// getPaymentData is synchronous: an async handler's promise is skipped and the items it pushed are used.
+					const handlerItems = itemTypeHandler({ item: priceGroup.item, items: containedItems, raw: true });
+					items = items.concat((Array.isArray(handlerItems) ? handlerItems : containedItems).map(item => ({ item, contained: true })))
 				}
 
 				for (const itemData of items) {
