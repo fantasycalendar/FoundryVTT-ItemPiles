@@ -96,6 +96,16 @@ export async function patchCurrencySettings() {
 	return Helpers.setSetting(SETTINGS.CURRENCIES, currencies);
 }
 
+// Up to 3.3.4 the vault styles setting had no effect, so an empty list stored by those versions is no GM's choice.
+// It gets the integration's styles once; after that an empty list means the GM removed every style.
+export async function seedVaultStyles() {
+	if (!SYSTEMS.HAS_SYSTEM_SUPPORT || Helpers.getSetting(SETTINGS.VAULT_STYLES_SEEDED)) return;
+	if (!Helpers.getSetting(SETTINGS.VAULT_STYLES)?.length) {
+		await Helpers.setSetting(SETTINGS.VAULT_STYLES, foundry.utils.deepClone(SYSTEMS.DATA.VAULT_STYLES ?? []));
+	}
+	await Helpers.setSetting(SETTINGS.VAULT_STYLES_SEEDED, true);
+}
+
 const cssVariableSheet = new CSSStyleSheet();
 
 export function applySystemSpecificStyles(data = false) {

@@ -3,7 +3,7 @@ import "./styles/styles.scss";
 import CONSTANTS from "./constants/constants.js";
 import registerUIOverrides from "./foundry-ui-overrides.js";
 import { registerLibwrappers, registerSystemLibwrappers } from "./libwrapper.js";
-import { applySystemSpecificStyles, checkSystem, patchCurrencySettings, registerSettings } from "./settings.js";
+import { applySystemSpecificStyles, checkSystem, patchCurrencySettings, registerSettings, seedVaultStyles } from "./settings.js";
 import { registerHotkeysPost, registerHotkeysPre } from "./hotkeys.js";
 import Socket from "./socket.js";
 import API from "./API/api.js";
@@ -144,6 +144,7 @@ Hooks.once(CONSTANTS.HOOKS.READY, async () => {
 		if (game.user.isGM) {
 			await checkSystem();
 			await patchCurrencySettings();
+			await seedVaultStyles();
 			await runMigrations();
 		}
 
@@ -160,7 +161,8 @@ Hooks.on(CONSTANTS.HOOKS.RESET_SETTINGS, async () => {
 	for (let setting of game.settings.storage.get("world").filter(setting => setting.key.startsWith(`${CONSTANTS.MODULE_NAME}.`))) {
 		await setting.delete();
 	}
-	checkSystem();
+	await checkSystem();
+	await seedVaultStyles();
 })
 
 

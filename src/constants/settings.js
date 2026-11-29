@@ -56,6 +56,7 @@ const SETTINGS = {
 	SYSTEM_NOT_FOUND_WARNING_SHOWN: "systemNotFoundWarningShown",
 	SYSTEM_VERSION: "systemVersion",
 	CUSTOM_ITEM_CATEGORIES: "customItemCategories",
+	VAULT_STYLES_SEEDED: "vaultStylesSeeded",
 
 	HIDE_TOKEN_BORDER_OPTIONS: {
 		EVERYONE: "everyone",
@@ -236,6 +237,7 @@ const SETTINGS = {
 			application: "vault-styles",
 			scope: "world",
 			config: false,
+			system: true,
 			default: SYSTEMS.DATA.VAULT_STYLES,
 			type: Array
 		},
@@ -379,6 +381,13 @@ const SETTINGS = {
 		},
 
 		[SETTINGS.SYSTEM_NOT_FOUND_WARNING_SHOWN]: {
+			scope: "world",
+			config: false,
+			default: false,
+			type: Boolean
+		},
+
+		[SETTINGS.VAULT_STYLES_SEEDED]: {
 			scope: "world",
 			config: false,
 			default: false,
