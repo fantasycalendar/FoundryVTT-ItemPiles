@@ -1061,7 +1061,7 @@ export default class PrivateAPI {
 		const { itemDeltas, attributeDeltas, currencyDeltas } = await targetTransaction.commit();
 
 		if (targetItemPileFlags) {
-			const flags = PileUtilities.cleanFlagData(foundry.utils.mergeObject(PileUtilities.getPileDefaults(), targetItemPileFlags));
+			const flags = PileUtilities.cleanFlagData(foundry.utils.mergeObject(PileUtilities.getActorFlagData(targetActor), targetItemPileFlags));
 			await PileUtilities.updateItemPileData(targetActor, flags);
 		}
 

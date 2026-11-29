@@ -2006,7 +2006,7 @@ class API {
 		}
 
 		return ItemPileSocket.executeAsGM(ItemPileSocket.HANDLERS.COMBINE_ITEM_PILES, targetUuid, sourceUuids, game.user.id, {
-			itemFilters, interactionId
+			itemFilters, targetItemPileFlags, interactionId
 		});
 
 	}
