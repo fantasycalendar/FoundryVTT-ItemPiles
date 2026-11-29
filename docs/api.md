@@ -987,15 +987,15 @@ Transfers all items between the source and the target.
 
 Sets attributes on an actor. Setting a currency applies the difference from the actor's total, holders included: an increase is received like any income, a decrease is spent in spending order.
 
-**Returns
-**: `Promise<object>` - An array containing a key value pair of the attribute path and the quantity of that attribute that was set
+**Returns**: `Promise<object>` - An object with each attribute path and how much its quantity changed, such as `-7` when 10 is set to 3
 
-| Param                   | Type                        | Default | Description                                                                              |
-|-------------------------|-----------------------------|---------|------------------------------------------------------------------------------------------|
-| target                  | `Actor/Token/TokenDocument` |         | The target whose attribute will have their quantity set                                  |
-| attributes              | `object`                    |         | An object with each key being an attribute path, and its value being the quantity to set |
-| options                 | `object`                    |         | Options to pass to the function                                                          |
-| [options.interactionId] | `string/boolean`            | `false` | The interaction ID of this action                                                        |
+| Param                      | Type                        | Default | Description                                                                              |
+|----------------------------|-----------------------------|---------|------------------------------------------------------------------------------------------|
+| target                     | `Actor/Token/TokenDocument` |         | The target whose attribute will have their quantity set                                  |
+| attributes                 | `object`                    |         | An object with each key being an attribute path, and its value being the quantity to set |
+| options                    | `object`                    |         | Options to pass to the function                                                          |
+| [options.skipVaultLogging] | `boolean`                   | `false` | Whether to skip logging this action to the target actor if it is a vault                 |
+| [options.interactionId]    | `string/boolean`            | `false` | The interaction ID of this action                                                        |
 
 ---
 
@@ -1078,7 +1078,7 @@ Transfers all dynamic attributes from a source to a target, removing it or subtr
 
 Transfers all items and attributes between the source and the target.
 
-**Returns**: `Promise<object>` - An object containing all items and attributes transferred to the target
+**Returns**: `Promise<object>` - An object containing `itemsTransferred` and `attributesTransferred` for the target, and `currenciesTransferred`, the change to each attribute currency by key, including currency on currency holders
 
 | Param                      | Type                        | Default | Description                                                                       |
 |----------------------------|-----------------------------|---------|-----------------------------------------------------------------------------------|
@@ -1484,18 +1484,19 @@ Get the prices array for a given item
 
 ### tradeItems
 
-`game.itempiles.API.tradeItems(seller, buyer, items, [interactionId])` ⇒ `Promise<Object>`
+`game.itempiles.API.tradeItems(seller, buyer, items, options)` ⇒ `Promise<Object>`
 
 Trades multiple items between one actor to another, and currencies and/or change is exchanged between them
 
-**Returns**: `Promise<Object>` - The items that were created and the attributes that were changed
+**Returns**: `Promise<Object>` - An object containing the buyer's `itemDeltas` and `attributeDeltas`, `currencyDeltas`, the change to each of the buyer's attribute currencies by key, including currency on currency holders, and `itemPrices`, the payment data of the trade
 
-| Param           | Type                                                                         | Default | Description                                                                                                                                                                                                                                                                                                                   |
-|-----------------|------------------------------------------------------------------------------|---------|-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| seller          | `Actor/Token/TokenDocument`                                                  |         | The actor that is selling the item                                                                                                                                                                                                                                                                                            |
-| buyer           | `Actor/Token/TokenDocument`                                                  |         | The actor that is buying the item                                                                                                                                                                                                                                                                                             |
-| items           | `Array<Object<{item: Item/string, quantity: number, paymentIndex: number}>>` |         | An array of objects containing the item or the id of the                                                                                              item to be sold, the quantity to be sold, and the payment                                                                                              index to be used |
-| [interactionId] | `string/boolean`                                                             | `false` | The ID of this interaction                                                                                                                                                                                                                                                                                                    |
+| Param                   | Type                                                                         | Default | Description                                                                                                                                                                                                                                                                                                                   |
+|-------------------------|------------------------------------------------------------------------------|---------|-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| seller                  | `Actor/Token/TokenDocument`                                                  |         | The actor that is selling the item                                                                                                                                                                                                                                                                                            |
+| buyer                   | `Actor/Token/TokenDocument`                                                  |         | The actor that is buying the item                                                                                                                                                                                                                                                                                             |
+| items                   | `Array<Object<{item: Item/string, quantity: number, paymentIndex: number}>>` |         | An array of objects containing the item or the id of the                                                                                              item to be sold, the quantity to be sold, and the payment                                                                                              index to be used |
+| options                 | `object`                                                                     |         | Options to pass to the function                                                                                                                                                                                                                                                                                               |
+| [options.interactionId] | `string/boolean`                                                             | `false` | The ID of this interaction                                                                                                                                                                                                                                                                                                    |
 
 ---
 

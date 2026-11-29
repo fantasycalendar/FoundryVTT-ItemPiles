@@ -9,6 +9,8 @@
 - [Specific](#Specific)
   - [item-piles-preTransferEverything](#item-piles-preTransferEverything)
   - [item-piles-transferEverything](#item-piles-transferEverything)
+  - [item-piles-preCombineItemPiles](#item-piles-preCombineItemPiles)
+  - [item-piles-combineItemPiles](#item-piles-combineItemPiles)
 
 - [Interfaces](#Interfaces)
   - [item-piles-preRenderInterface](#item-piles-preRenderInterface)
@@ -134,6 +136,8 @@ Called when any document stops being dragged and is dropped - at least by native
 
 Called before all items and currencies are going to be transferred from the source to the target.
 
+When item piles are combined, this hook is called right after [item-piles-preCombineItemPiles](#item-piles-preCombineItemPiles) with the same arguments, so `source` is an array of the item piles and `sourceUpdates` an array with an object for each of them.
+
 | Param         | Type                             | Description                                                         |
 |---------------|----------------------------------|---------------------------------------------------------------------|
 | source        | <code>Actor/TokenDocument</code> | The source that is going to transfer all of its content             |
@@ -154,6 +158,40 @@ Called after all items and attributes have been transferred from the source to t
 |-----------------|----------------------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
 | source          | <code>Actor/TokenDocument</code> | The source that had all of its content transferred                                                                                                                             |
 | target          | <code>Actor/TokenDocument</code> | The target that received all of the content                                                                                                                                    |
+| itemDeltas      | <code>array</code>               | An array of objects each containing the item id and the quantity that was changed on the target                                                                                |
+| attributeDeltas | <code>object</code>              | An object, where the keys are the attribute that was updated, and the value being the quantity that was changed on the target                                                  |
+| userId          | <code>string</code>              | The ID of the user that initiated this action                                                                                                                                  |
+| interactionId   | <code>string/boolean</code>      | The ID of this interaction, to identify ongoing transfers                                                                                                                      |
+| currencyDeltas  | <code>object</code>              | An object, where the keys are the currency keys (`data.path`, or `data.key`) and the values the amount that changed, including currency on currency holders such as credsticks |
+
+When item piles are combined, this hook is called right after [item-piles-combineItemPiles](#item-piles-combineItemPiles) with the same arguments, so `source` is an array of the item piles' UUIDs.
+
+---
+
+### item-piles-preCombineItemPiles
+
+Called before several item piles are combined into one.
+
+| Param         | Type                             | Description                                                                         |
+|---------------|----------------------------------|-------------------------------------------------------------------------------------|
+| sources       | <code>array</code>               | The actors or token documents of the item piles that are going to be emptied        |
+| sourceUpdates | <code>array</code>               | An object for each source, containing the updated items and attributes on it        |
+| target        | <code>Actor/TokenDocument</code> | The item pile that is going to receive the content                                  |
+| targetUpdates | <code>object</code>              | An object containing the updated items and attributes on the target                 |
+| interactionId | <code>string/boolean</code>      | The ID of this interaction, to identify ongoing transfers                           |
+
+If the hook returns `false`, the action is interrupted. If it doesn't, [item-piles-preTransferEverything](#item-piles-preTransferEverything) is called next with the same arguments, and returning `false` there interrupts the action too.
+
+---
+
+### item-piles-combineItemPiles
+
+Called after several item piles have been combined into one.
+
+| Param           | Type                             | Description                                                                                                                                                                    |
+|-----------------|----------------------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| sources         | <code>array</code>               | The UUIDs of the item piles that were emptied                                                                                                                                  |
+| target          | <code>Actor/TokenDocument</code> | The item pile that received the content                                                                                                                                        |
 | itemDeltas      | <code>array</code>               | An array of objects each containing the item id and the quantity that was changed on the target                                                                                |
 | attributeDeltas | <code>object</code>              | An object, where the keys are the attribute that was updated, and the value being the quantity that was changed on the target                                                  |
 | userId          | <code>string</code>              | The ID of the user that initiated this action                                                                                                                                  |
@@ -842,16 +880,15 @@ If the hook returns `false`, the action is interrupted.
 
 ### item-piles-tradeItems
 
-Called before a trade between a merchant and an actor has been finalized.
+Called after a trade between a merchant and an actor has been finalized.
 
-| Param         | Type                        | Description                                               |
-|---------------|-----------------------------|-----------------------------------------------------------|
-| sellingActor  | <code>Actor</code>          | The source actor that will sell the items                 |
-| sellerUpdates | <code>object</code>         | An object containing the updates to apply to the seller   |
-| buyingActor   | <code>Actor</code>          | The target actor that will purchase the items             |
-| buyerUpdates  | <code>object</code>         | An object containing the updates to apply to the buyer    |
-| userId        | <code>string</code>         | The ID of the user that initiated this action             |
-| interactionId | <code>string/boolean</code> | The ID of this interaction, to identify ongoing transfers |
+| Param         | Type                             | Description                                                                                                                                                                                                  |
+|---------------|----------------------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| seller        | <code>Actor</code>               | The actor that sold the items                                                                                                                                                                                |
+| buyer         | <code>Actor</code>               | The actor that bought the items                                                                                                                                                                              |
+| itemPrices    | <code>object</code>              | The payment data of the trade, as [getPaymentData](api.md#getpaymentdata) returns it                                                                                                                         |
+| userId        | <code>string</code>              | The ID of the user that initiated this action                                                                                                                                                                |
+| interactionId | <code>string/boolean</code>      | The ID of this interaction, to identify ongoing transfers                                                                                                                                                    |
 
 ---
 
