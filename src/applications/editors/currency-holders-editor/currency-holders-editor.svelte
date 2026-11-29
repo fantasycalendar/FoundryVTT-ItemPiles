@@ -60,8 +60,11 @@
 	}
 
 	let holderTypes = foundry.utils.deepClone(data || getSetting(SETTINGS.CURRENCY_HOLDERS) || []).map(toForm);
-	let cardErrors = {};
+	let saveAttempted = false;
 	let errors = [];
+
+	// Card messages appear after the first Save and then follow the GM's edits.
+	$: cardErrors = saveAttempted ? getFormErrors(holderTypes) : {};
 
 	function addHolderType() {
 		holderTypes = [...holderTypes, toForm({ id: foundry.utils.randomID(), filter: [] })];
@@ -119,9 +122,9 @@
 	}
 
 	function save() {
-		cardErrors = getFormErrors(holderTypes);
+		saveAttempted = true;
 		errors = [];
-		if (Object.keys(cardErrors).length) return;
+		if (Object.keys(getFormErrors(holderTypes)).length) return;
 		const result = holderTypes.map(fromForm);
 		errors = validateCurrencyHolders(result);
 		if (errors.length) return;
