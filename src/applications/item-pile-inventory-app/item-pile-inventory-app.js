@@ -63,6 +63,7 @@ export default class ItemPileInventoryApp extends SvelteApplication {
 		const apps = this.getActiveApps(source);
 		if (apps.length) {
 			for (let app of apps) {
+				if (options.tokenUuid) app.tokenUuid = options.tokenUuid;
 				app.render(false, { focus: true });
 			}
 			return;

@@ -51,7 +51,10 @@ export default class MerchantApp extends SvelteApplication {
 		const result = Helpers.hooks.call(CONSTANTS.HOOKS.PRE_OPEN_INTERFACE, merchantActor, recipientActor, options, dialogData);
 		if (result === false) return;
 		const app = this.getActiveApp(merchant);
-		if (app) return app.render(false, { focus: true });
+		if (app) {
+			if (options.tokenUuid) app.tokenUuid = options.tokenUuid;
+			return app.render(false, { focus: true });
+		}
 		return new Promise((resolve) => {
 			options.resolve = resolve;
 			new this(merchant, recipientActor, options, dialogData).render(true, { focus: true, bypassItemPiles: true });
