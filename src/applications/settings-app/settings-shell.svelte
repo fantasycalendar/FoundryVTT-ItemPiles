@@ -1,7 +1,7 @@
 <script>
 	import SETTINGS from "../../constants/settings.js";
 
-	import { getContext } from 'svelte';
+	import { getContext, setContext } from 'svelte';
 	import { localize } from '#runtime/util/i18n';
 	import { ApplicationShell } from '#runtime/svelte/component/application';
 
@@ -15,6 +15,7 @@
 	import CustomDialog from "../components/CustomDialog.svelte";
 	import { getDocumentTemplates } from "../../helpers/utilities.js";
 	import { getCurrencySetupProblems, localizeCurrencySetupProblem } from "../../helpers/pile-utilities.js";
+	import { createPendingSettingsStore, SETTINGS_STORE_CONTEXT } from "../../stores/settings-store.js";
 
 	const { application } = getContext('#external');
 
@@ -25,6 +26,14 @@
 	let userCanChangeSettings = game.user.hasPermission("SETTINGS_MODIFY");
 
 	getSettings();
+
+	const settingsStore = createPendingSettingsStore(pendingValues(settings));
+	setContext(SETTINGS_STORE_CONTEXT, settingsStore);
+	$: settingsStore.set(pendingValues(settings));
+
+	function pendingValues(settings) {
+		return Object.fromEntries(Object.entries(settings).map(([key, setting]) => [key, setting.value]));
+	}
 
 	function getSettings() {
 		settings = Object.fromEntries(Object.entries(SETTINGS.GET_DEFAULT()).map(entry => {

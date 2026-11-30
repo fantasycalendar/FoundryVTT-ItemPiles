@@ -8,6 +8,7 @@
 	import SETTINGS from "../../../constants/settings.js";
 	import PropertyPathInput from "../../components/PropertyPathInput.svelte";
 	import DropZone from "../../components/DropZone.svelte";
+	import { worldSettingsStore } from "../../../stores/settings-store.js";
 
 	const { application } = getContext('#external');
 
@@ -17,15 +18,24 @@
 	const L = (key, data) => localize(`ITEM-PILES.Applications.CurrencyHoldersEditor.${key}`, data);
 	const OPTIONS = ["deleteWhenEmpty", "ignoresCurrencyItems", "playersCreate", "notSoldByMerchants", "notBoughtByMerchants"];
 
-	const savedCurrencies = getSetting(SETTINGS.CURRENCIES).concat(getSetting(SETTINGS.SECONDARY_CURRENCIES));
+	const settingsStore = application.options.settingsStore ?? worldSettingsStore;
+	const currencyStore = settingsStore.setting(SETTINGS.CURRENCIES);
+	const secondaryCurrencyStore = settingsStore.setting(SETTINGS.SECONDARY_CURRENCIES);
 
-	// The saved currencies kept on each holder type, by holder type id.
-	const storedOn = new Map();
-	for (const currency of savedCurrencies) {
-		for (const store of Array.isArray(currency.stores) ? currency.stores : []) {
-			if (store?.on !== "holder" || !store.holder) continue;
-			storedOn.set(store.holder, [...(storedOn.get(store.holder) ?? []), localize(currency.name)]);
+	$: allCurrencies = ($currencyStore ?? []).concat($secondaryCurrencyStore ?? []);
+
+	$: keptOn = getKeptOn(allCurrencies);
+
+	// The currencies kept on each holder type, by holder type id.
+	function getKeptOn(currencyList) {
+		const kept = new Map();
+		for (const currency of currencyList) {
+			for (const store of Array.isArray(currency.stores) ? currency.stores : []) {
+				if (store?.on !== "holder" || !store.holder) continue;
+				kept.set(store.holder, [...(kept.get(store.holder) ?? []), localize(currency.name)]);
+			}
 		}
+		return kept;
 	}
 
 	const seenIds = new Set();
@@ -146,9 +156,9 @@
 				<div class="item-piles-flexrow item-piles-holder-header">
 					<input type="text" name="name" placeholder={L("Name")} bind:value={holderType.name}/>
 					<span class="item-piles-holder-remove-wrap"
-					      data-tooltip={storedOn.has(holderType.id) ? L("StoresCurrency", { currency: storedOn.get(holderType.id).join(", ") }) : null}>
+					      data-tooltip={keptOn.has(holderType.id) ? L("StoresCurrency", { currency: keptOn.get(holderType.id).join(", ") }) : null}>
 						<button type="button" class="item-piles-holder-remove" data-action="delete-holder"
-						        disabled={storedOn.has(holderType.id)}
+						        disabled={keptOn.has(holderType.id)}
 						        on:click={() => removeHolderType(index)}>
 							<i class="fas fa-trash"></i>
 						</button>

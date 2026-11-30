@@ -8,6 +8,7 @@
 	import { getCurrencySetupProblems, localizeCurrencySetupProblem } from "../../../helpers/pile-utilities.js";
 	import CurrencyList from "./CurrencyList.svelte";
 	import CurrencyStore from "./currency-store.js"
+	import { worldSettingsStore } from "../../../stores/settings-store.js";
 
 	const { application } = getContext('#external');
 
@@ -17,6 +18,8 @@
 	export let elementRoot;
 
 	const store = new CurrencyStore(data || getSetting(SETTINGS.CURRENCIES), secondary);
+	const settingsStore = application.options.settingsStore ?? worldSettingsStore;
+	const holderTypes = settingsStore.setting(SETTINGS.CURRENCY_HOLDERS);
 
 	let form;
 	let errors = [];
@@ -26,13 +29,13 @@
 	// world settings are checked against the holder types when the module settings window is submitted.
 	function getProblems(currencies) {
 		if (!application.options.override) return [];
-		return getCurrencySetupProblems({ currencies, holderTypes: getSetting(SETTINGS.CURRENCY_HOLDERS) });
+		return getCurrencySetupProblems({ currencies, holderTypes: $holderTypes });
 	}
 
 	async function updateSettings() {
 		if (saving) return;
 		const currencies = store.export();
-		errors = getProblems(currencies).map(problem => localizeCurrencySetupProblem(problem, getSetting(SETTINGS.CURRENCY_HOLDERS)));
+		errors = getProblems(currencies).map(problem => localizeCurrencySetupProblem(problem, $holderTypes));
 		if (errors.length) return;
 		saving = true;
 		application.options.resolve(currencies);
@@ -61,7 +64,7 @@
 			{localize("ITEM-PILES.Applications.CurrenciesEditor.ExplanationSmallItems")}
 		</p>
 
-		<CurrencyList {store}/>
+		<CurrencyList {store} {holderTypes}/>
 
 		{#if errors.length}
 			<ul class="item-piles-currency-errors">

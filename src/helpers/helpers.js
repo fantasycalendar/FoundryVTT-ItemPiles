@@ -361,7 +361,7 @@ export function getApplicationPositions(application_1, application_2 = false) {
 
 }
 
-export async function openEditor(key, data = false) {
+export async function openEditor(key, data = false, options = {}) {
 
 	const setting = SETTINGS.DEFAULTS()[key];
 
@@ -374,8 +374,9 @@ export async function openEditor(key, data = false) {
 	const result = await editor.show(data, {
 		id: `item-piles-editor-${key}`,
 		...setting.applicationOptions,
-		customOnChange: setting.customOnChange
-	} ?? {});
+		customOnChange: setting.customOnChange,
+		...options
+	});
 
 	if (setting.customOnChange && result) setting.customOnChange(result);
 

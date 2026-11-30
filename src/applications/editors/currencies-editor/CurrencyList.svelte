@@ -5,14 +5,13 @@
 	import * as Helpers from "../../../helpers/helpers.js";
 	import { applyStyles } from '#runtime/svelte/action/dom/style';
 	import { localize } from "#runtime/util/i18n";
-	import { getSetting } from "../../../helpers/helpers.js";
-	import SETTINGS from "../../../constants/settings.js";
 
 	export let store;
+	export let holderTypes;
 
 	const currenciesStore = store.currencies;
 
-	const holderChoices = (getSetting(SETTINGS.CURRENCY_HOLDERS) ?? [])
+	$: holderChoices = ($holderTypes ?? [])
 		.filter(holderType => holderType?.id)
 		.map(holderType => ({ id: holderType.id, name: holderType.name || holderType.id }));
 
