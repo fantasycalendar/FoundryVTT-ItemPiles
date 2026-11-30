@@ -151,13 +151,22 @@
 
 		<p>{L("Explanation")}</p>
 
+		<div class="item-piles-sortable-list-columns header item-piles-holder-list-header">
+			<div>{L("Name")}</div>
+			<div>
+				<a class="item-piles-clickable" data-action="add-holder" data-tooltip={L("AddKind")} on:click={addHolderType}>
+					<i class="fas fa-plus"></i>
+				</a>
+			</div>
+		</div>
+
 		{#each holderTypes as holderType, index (holderType.id)}
 			<fieldset class="item-piles-holder-type">
-				<div class="item-piles-flexrow item-piles-holder-header">
+				<div class="item-piles-holder-name-row">
 					<input type="text" name="name" placeholder={L("Name")} bind:value={holderType.name}/>
 					<span class="item-piles-holder-remove-wrap"
 					      data-tooltip={keptOn.has(holderType.id) ? L("StoresCurrency", { currency: keptOn.get(holderType.id).join(", ") }) : null}>
-						<button type="button" class="item-piles-holder-remove" data-action="delete-holder"
+						<button type="button" class="item-piles-holder-remove delete-button" data-action="delete-holder"
 						        disabled={keptOn.has(holderType.id)}
 						        on:click={() => removeHolderType(index)}>
 							<i class="fas fa-trash"></i>
@@ -165,12 +174,16 @@
 					</span>
 				</div>
 
-				<h4 data-tooltip={L("WhichItemsHint")}>{L("WhichItems")}</h4>
 				<table>
-					<tr>
-						<th>{localize("ITEM-PILES.Applications.FilterEditor.Path")}</th>
+					<colgroup>
+						<col/>
+						<col/>
+						<col class="custom-small"/>
+					</colgroup>
+					<tr class="item-piles-holder-columns">
+						<th data-tooltip={L("WhichItemsHint")}>{localize("ITEM-PILES.Applications.FilterEditor.Path")}</th>
 						<th>{localize("ITEM-PILES.Applications.FilterEditor.Filters")}</th>
-						<th class="custom-small">
+						<th>
 							<a class="item-piles-clickable" data-action="add-filter" on:click={() => addFilter(holderType)}>
 								<i class="fas fa-plus"></i>
 							</a>
@@ -180,32 +193,33 @@
 						<tr class="item-piles-holder-filter">
 							<td><PropertyPathInput name="path" placeholder="type" templateType="Item" bind:value={entry.path}/></td>
 							<td><input type="text" name="filters" placeholder="loot, container" bind:value={entry.filters}/></td>
-							<td class="custom-small">
-								<button type="button" on:click={() => removeFilter(holderType, filterIndex)}><i class="fas fa-times"></i></button>
+							<td>
+								<button type="button" class="delete-button" on:click={() => removeFilter(holderType, filterIndex)}>
+									<i class="fas fa-times"></i>
+								</button>
 							</td>
 						</tr>
 					{/each}
 				</table>
 
-				<h4 data-tooltip={L("ItemToCreateHint")}>{L("ItemToCreate")}</h4>
+				<div class="item-piles-holder-section-label" data-tooltip={L("ItemToCreateHint")}>{L("ItemToCreate")}</div>
 				<DropZone class="item-piles-holder-item" callback={(dropData) => dropItem(holderType, dropData)}>
 					{#if holderType.createItem}
-						<div class="item-piles-flexrow item-piles-holder-item-row">
+						<div class="item-piles-holder-item-row">
 							<img class="item-piles-img" src={holderType.createItem.img}/>
 							<span>{holderType.createItem.name}</span>
-							<button type="button" on:click={() => clearItem(holderType)}><i class="fas fa-times"></i></button>
+							<button type="button" class="delete-button" on:click={() => clearItem(holderType)}>
+								<i class="fas fa-times"></i>
+							</button>
 						</div>
 					{:else}
-						<p class="item-piles-holder-drop">{L("DropItem")}</p>
+						<div class="item-piles-holder-drop">{L("DropItem")}</div>
 					{/if}
 				</DropZone>
 
 				<div class="item-piles-holder-options">
 					<label><input type="checkbox" name="deleteWhenEmpty" bind:checked={holderType.deleteWhenEmpty}/>
 						{L("DeleteWhenSpent")}</label>
-					<label data-tooltip={L("IgnoresCurrencyItemsHint")}>
-						<input type="checkbox" name="ignoresCurrencyItems" bind:checked={holderType.ignoresCurrencyItems}/>
-						{L("IgnoresCurrencyItems")}</label>
 					<label data-tooltip={L("PlayersCreateHint")}>
 						<input type="checkbox" name="playersCreate" bind:checked={holderType.playersCreate}/>
 						{L("PlayersCreate")}</label>
@@ -215,6 +229,9 @@
 					<label data-tooltip={L("NotBoughtByMerchantsHint")}>
 						<input type="checkbox" name="notBoughtByMerchants" bind:checked={holderType.notBoughtByMerchants}/>
 						{L("NotBoughtByMerchants")}</label>
+					<label data-tooltip={L("IgnoresCurrencyItemsHint")}>
+						<input type="checkbox" name="ignoresCurrencyItems" bind:checked={holderType.ignoresCurrencyItems}/>
+						{L("IgnoresCurrencyItems")}</label>
 				</div>
 
 				{#if cardErrors[holderType.id]}
@@ -226,7 +243,7 @@
 				{/if}
 			</fieldset>
 		{:else}
-			<p class="item-piles-holder-none">{L("NoKinds")}</p>
+			<div class="item-piles-holder-none">{L("NoKinds")}</div>
 		{/each}
 
 		{#if errors.length}
@@ -238,9 +255,6 @@
 		{/if}
 
 		<footer>
-			<button type="button" data-action="add-holder" on:click={addHolderType}>
-				<i class="fas fa-plus"></i> {L("AddKind")}
-			</button>
 			<button type="button" data-action="save" on:click={save}>
 				<i class="far fa-save"></i> {localize("Save")}
 			</button>
@@ -255,85 +269,156 @@
 
 <style lang="scss">
 
-  .item-piles-holder-type {
-    margin-bottom: 0.5rem;
+  .item-piles-holder-list-header {
+    grid-template-columns: 1fr 28px;
+    gap: 0.25rem;
+    margin: 0 calc(0.5rem + 1px) 0.25rem;
+  }
 
-    h4 {
-      margin: 0.5rem 0 0.25rem;
-    }
+  .item-piles-holder-type {
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+    margin: 0 0 0.5rem;
+    padding: 0.5rem;
+    border: 1px solid var(--item-piles-divider);
+    border-radius: 5px;
 
     table {
-      vertical-align: middle;
+      table-layout: fixed;
+      width: 100%;
       margin: 0;
+      vertical-align: middle;
     }
 
-    .custom-small {
-      width: 26px;
+    col.custom-small {
+      width: 32px;
     }
 
-    .custom-check {
-      width: 70px;
+    th, td {
+      padding: 2px 0 2px 4px;
+
+      &:first-child {
+        padding-left: 0;
+      }
+    }
+
+    .item-piles-holder-columns {
+      background: none;
+    }
+
+    th {
+      background: none;
+      border: none;
+    }
+
+    td .delete-button {
+      margin-left: auto;
+    }
+
+    .item-piles-holder-section-label {
+      text-align: left;
+      font-weight: bold;
+    }
+
+    .item-piles-holder-columns th {
       text-align: center;
+      font-weight: normal;
+      font-style: italic;
+      border-bottom: 1px solid var(--item-piles-divider);
     }
 
-    button {
-      padding: 0.25rem;
-      line-height: 1rem;
-      flex: 0 0 auto;
-      width: auto;
+    td input:not([type=checkbox]), td select {
+      width: 100%;
+      height: 28px;
+    }
+
+    input:not([type=checkbox]) {
+      height: 28px;
+    }
+
+    .delete-button {
+      width: 28px;
+      height: 28px;
+      padding: 0;
+      margin: 0;
+      flex: 0 0 28px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
     }
   }
 
-  .item-piles-holder-header {
-    gap: 0.5rem;
+  .item-piles-holder-name-row {
+    display: grid;
+    grid-template-columns: 1fr 28px;
+    gap: 0.25rem;
+    align-items: center;
   }
 
   .item-piles-holder-remove-wrap {
-    flex: 0 0 auto;
     display: flex;
+  }
+
+  .item-piles-holder-section-label {
+    padding: 2px;
   }
 
   :global(.item-piles-holder-item) {
     border: 1px dashed var(--item-piles-divider);
-    border-radius: 4px;
+    border-radius: 5px;
     padding: 0.25rem;
-    min-height: 2rem;
   }
 
   .item-piles-holder-item-row {
-    align-items: center;
+    display: grid;
+    grid-template-columns: 28px 1fr 28px;
     gap: 0.5rem;
+    align-items: center;
 
     img {
-      flex: 0 0 28px;
+      width: 28px;
       height: 28px;
     }
   }
 
   .item-piles-holder-drop {
-    margin: 0.25rem;
+    height: 28px;
+    line-height: 28px;
     text-align: center;
     opacity: 0.7;
   }
 
   .item-piles-holder-options {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.25rem 1rem;
-    margin-top: 0.5rem;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0.25rem 0.5rem;
+    margin-top: 0.25rem;
 
     label {
       display: flex;
       align-items: center;
       gap: 0.25rem;
+      min-height: 28px;
+      margin: 0;
     }
 
-    input[type=number] {
-      width: 4rem;
+    input[type=checkbox] {
+      margin: 0;
     }
   }
 
+  .item-piles-holder-none {
+    margin-bottom: 0.5rem;
+    padding: 2rem 1rem;
+    font-size: 1.5rem;
+    text-align: center;
+    border-radius: 5px;
+    border: 2px dashed var(--item-piles-divider);
+  }
+
   .item-piles-holder-errors {
+    margin: 0.25rem 0 0;
     color: var(--item-piles-danger);
   }
 
