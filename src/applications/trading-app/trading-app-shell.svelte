@@ -121,10 +121,11 @@
 
 		currenciesToAdd.items.forEach(item => {
 			const itemData = store.leftTraderActor.items.get(item.item._id).toObject();
-			store.addItem(itemData, { quantity: item.quantity, currency: true })
+			const quantity = asGM ? item.quantity : Math.min(item.quantity, Utilities.getItemQuantity(itemData));
+			store.addItem(itemData, { quantity, currency: true })
 		});
 
-		const currencies = PileUtilities.getActorCurrencies(store.leftTraderActor, { getAll: asGM })
+		const currencies = PileUtilities.getActorCurrencies(store.leftTraderActor, { getAll: asGM, includeHolders: true })
 			.filter(currency => currency.type === "attribute");
 
 		Object.entries(currenciesToAdd.attributes).forEach(([path, quantity]) => {
@@ -313,7 +314,7 @@
 
   .col:not(:last-child) {
     padding-right: 10px;
-    border-right: 1px solid rgba(0, 0, 0, 0.35);
+    border-right: 1px solid var(--item-piles-divider);
   }
 
   .row {
@@ -343,7 +344,7 @@
     width: 13px;
     height: 13px;
     border-radius: 50%;
-    background: #435068;
+    background: var(--item-piles-spinner);
     animation-timing-function: cubic-bezier(0, 1, 1, 0);
   }
 
