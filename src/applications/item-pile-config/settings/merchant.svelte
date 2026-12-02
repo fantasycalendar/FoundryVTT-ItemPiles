@@ -14,41 +14,25 @@
 	import { getActorLogText } from "../../../helpers/pile-utilities.js";
 	import { downloadText } from "../../../helpers/helpers.js";
 	import * as Helpers from "../../../helpers/helpers.js";
+	import { getMerchantCalendarWeekdays, getSimpleCalendarAPI, hasMerchantCalendar } from "../../../helpers/merchant-calendar.js";
 
 	export let pileData;
 	export let pileActor;
 
-	const simpleCalendarActive = game.modules.get('foundryvtt-simple-calendar')?.active;
-
-	const weekdays = (simpleCalendarActive ? window.SimpleCalendar.api.getAllWeekdays() : []).map(weekday => {
-		weekday.selected = pileData.closedDays.includes(weekday.name);
-		return weekday;
-	});
-
-	const refreshItemDays = (simpleCalendarActive ? window.SimpleCalendar.api.getAllWeekdays() : []).map(weekday => {
-		weekday.selected = pileData.refreshItemsDays.includes(weekday.name);
-		return weekday;
-	});
-
-	pileData.closedDays = pileData.closedDays.filter(closedWeekday => {
-		return weekdays.some(weekday => weekday.name === closedWeekday);
-	});
-
-	const holidays = (simpleCalendarActive ? window.SimpleCalendar.api.getCurrentCalendar().noteCategories : []).map(holiday => {
-		return { name: holiday.name, selected: pileData.closedHolidays.includes(holiday.name) };
-	});
-
-	pileData.closedHolidays = pileData.closedHolidays.filter(closedHoliday => {
-		return holidays.some(holiday => holiday.name === closedHoliday);
-	});
-
-	const refreshItemsHolidays = (simpleCalendarActive ? window.SimpleCalendar.api.getCurrentCalendar().noteCategories : []).map(holiday => {
-		return { name: holiday.name, selected: pileData.refreshItemsHolidays.includes(holiday.name) };
-	});
-
-	pileData.refreshItemsHolidays = pileData.refreshItemsHolidays.filter(refreshItemsHoliday => {
-		return refreshItemsHolidays.some(holiday => holiday.name === refreshItemsHoliday);
-	});
+	const calendarEnabled = hasMerchantCalendar();
+	const simpleCalendar = getSimpleCalendarAPI();
+	const calendarWeekdays = getMerchantCalendarWeekdays();
+	const noteCategories = simpleCalendar?.getCurrentCalendar().noteCategories ?? [];
+	const weekdays = calendarWeekdays.map(weekday => ({
+		...weekday,
+		selected: pileData.closedDays.includes(weekday.name)
+	}));
+	const refreshItemDays = simpleCalendar ? calendarWeekdays.map(weekday => ({
+		...weekday,
+		selected: pileData.refreshItemsDays.includes(weekday.name)
+	})) : [];
+	const holidays = noteCategories.map(({ name }) => ({ name, selected: pileData.closedHolidays.includes(name) }));
+	const refreshItemsHolidays = noteCategories.map(({ name }) => ({ name, selected: pileData.refreshItemsHolidays.includes(name) }));
 
 	async function showItemTypePriceModifiers() {
 		const data = pileData.itemTypePriceModifiers || [];
@@ -291,7 +275,9 @@
 <div class="form-group">
 	<label>
 		<span>{localize("ITEM-PILES.Applications.ItemPileConfig.Merchant.OpenStatus")}</span>
-		<p>{localize("ITEM-PILES.Applications.ItemPileConfig.Merchant.OpenStatusExplanation")}</p>
+		<p>{localize(simpleCalendar || !calendarEnabled
+			? "ITEM-PILES.Applications.ItemPileConfig.Merchant.OpenStatusExplanation"
+			: "ITEM-PILES.Applications.ItemPileConfig.Merchant.OpenStatusExplanationTimekeeping")}</p>
 	</label>
 	<div class="break"></div>
 	<select bind:value={pileData.openTimes.status} style="flex:4;">
@@ -301,9 +287,11 @@
 		<option value="closed">
 			{localize("ITEM-PILES.Applications.ItemPileConfig.Merchant.OpenStatusClosed")}
 		</option>
-		{#if simpleCalendarActive && pileData.openTimes.enabled}
+		{#if calendarEnabled && pileData.openTimes.enabled}
 			<option value="auto">
-				{localize("ITEM-PILES.Applications.ItemPileConfig.Merchant.OpenStatusAuto")}
+				{localize(simpleCalendar
+				? "ITEM-PILES.Applications.ItemPileConfig.Merchant.OpenStatusAuto"
+				: "ITEM-PILES.Applications.ItemPileConfig.Merchant.OpenStatusAutoTimekeeping")}
 			</option>
 		{/if}
 	</select>
@@ -354,18 +342,20 @@
 	</div>
 </div>
 
-{#if simpleCalendarActive}
+{#if weekdays.length}
 
 	<div class="form-group" class:item-piles-disabled={!pileData.openTimes.enabled}>
 		<label>
-			<span>{localize("ITEM-PILES.Applications.ItemPileConfig.Merchant.ClosedDays")}</span>
+			<span>{localize(simpleCalendar
+				? "ITEM-PILES.Applications.ItemPileConfig.Merchant.ClosedDays"
+				: "ITEM-PILES.Applications.ItemPileConfig.Merchant.ClosedDaysTimekeeping")}</span>
 			<p>{localize("ITEM-PILES.Applications.ItemPileConfig.Merchant.ClosedDaysExplanation")}</p>
 		</label>
 		<div class="break"></div>
 		<div class="item-piles-flexrow" style="text-align: center;">
 			{#each weekdays as weekday (weekday.id + "-weekday-close")}
 				<div class="item-piles-flexcol" style="align-items: center;">
-					<label>{weekday.abbreviation}</label>
+					<label>{localize(weekday.abbreviation || weekday.name)}</label>
 					<input type="checkbox"
 					       bind:checked={weekday.selected}
 					       disabled={!pileData.openTimes.enabled}
@@ -383,6 +373,10 @@
 			{/each}
 		</div>
 	</div>
+
+{/if}
+
+{#if simpleCalendar}
 
 	<div class="form-group" class:item-piles-disabled={!pileData.openTimes.enabled}>
 		<label>
