@@ -833,7 +833,7 @@
     align-items: center;
 
     &:nth-child(odd) {
-      background-color: var(--item-piles-text-light-highlight);
+      background-color: color-mix(in srgb, currentColor 10%, transparent);
     }
 
     img {

@@ -14,6 +14,10 @@ jobs:
     name: Test and build
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    outputs:
+      release-version: ${{ steps.package.outputs.release-version }}
+    env:
+      PUBLISH_RELEASE: ${{ github.event_name == 'push' && github.repository == 'thystra/FoundryVTT-ItemPiles' && startsWith(github.event.head_commit.message, 'Release Item Piles ') }}
     steps:
       - uses: actions/checkout@v6
         with:
@@ -29,35 +33,92 @@ jobs:
       - run: npm run build
 
       - name: Package Foundry module
+        id: package
         run: |
           staging="$(mktemp -d)"
-          mkdir "$staging/item-piles"
+          mkdir "$staging/item-piles" release
           cp -R LICENSE dist templates languages "$staging/item-piles/"
           node --input-type=module - "$staging/item-piles" <<'NODE'
-          import { existsSync, readFileSync, writeFileSync } from "node:fs";
+          import { appendFileSync, existsSync, readFileSync, writeFileSync } from "node:fs";
           import { join } from "node:path";
 
           const directory = process.argv[2];
           const manifest = JSON.parse(readFileSync("module.json", "utf8"));
-          const version = readFileSync("changelog.md", "utf8").match(/^## Version (\S+)\s*$/m)?.[1];
-          if (!version) throw new Error("No version heading found in changelog.md.");
+          const changelog = readFileSync("changelog.md", "utf8");
+          const latestEntry = changelog.split(/^## Version /m)[1];
+          const release = latestEntry?.match(/^(\d+\.\d+\.\d+)[ \t]*\r?\n([\s\S]*)$/);
+          if (!release) throw new Error("No numeric version heading found in changelog.md.");
+          const [, version, notes] = release;
+          const repository = `https://github.com/${process.env.GITHUB_REPOSITORY}`;
+          manifest.url = repository;
 
-          manifest.version = `${version}+ci.${process.env.GITHUB_RUN_NUMBER}.${process.env.GITHUB_RUN_ATTEMPT}`;
-          manifest.url = `https://github.com/${process.env.GITHUB_REPOSITORY}`;
-          delete manifest.manifest;
-          delete manifest.download;
+          if (process.env.PUBLISH_RELEASE === "true") {
+            const event = JSON.parse(readFileSync(process.env.GITHUB_EVENT_PATH, "utf8"));
+            if (event.head_commit.message.split("\n")[0] !== `Release Item Piles ${version}`) {
+              throw new Error("Release commit title must match the changelog version.");
+            }
+            if (!notes.trim()) throw new Error("The release needs a changelog entry.");
+            manifest.version = version;
+            manifest.manifest = `${repository}/releases/latest/download/module.json`;
+            manifest.download = `${repository}/releases/download/${version}/module.zip`;
+            writeFileSync("release/release-notes.md", notes.trim() + "\n");
+            appendFileSync(process.env.GITHUB_OUTPUT, `release-version=${version}\n`);
+          } else {
+            manifest.version = `${version}+ci.${process.env.GITHUB_RUN_NUMBER}.${process.env.GITHUB_RUN_ATTEMPT}`;
+            delete manifest.manifest;
+            delete manifest.download;
+          }
           for (const file of [...manifest.esmodules, ...manifest.styles, ...manifest.languages.map(language => language.path)]) {
             if (!existsSync(join(directory, file))) throw new Error(`Missing module file: ${file}`);
           }
           writeFileSync(join(directory, "module.json"), JSON.stringify(manifest, null, 2) + "\n");
           NODE
-          archive="$GITHUB_WORKSPACE/item-piles-${GITHUB_SHA:0:7}.zip"
-          (cd "$staging" && zip -qr "$archive" item-piles)
+          if [[ "$PUBLISH_RELEASE" == true ]]; then
+            archive="$GITHUB_WORKSPACE/release/module.zip"
+            (cd "$staging/item-piles" && zip -qr "$archive" module.json LICENSE dist templates languages)
+            cp "$staging/item-piles/module.json" release/
+            unzip -p "$archive" module.json | cmp -s - release/module.json
+          else
+            archive="$GITHUB_WORKSPACE/item-piles-${GITHUB_SHA:0:7}.zip"
+            (cd "$staging" && zip -qr "$archive" item-piles)
+          fi
           unzip -tq "$archive"
 
-      - name: Upload installable ZIP
+      - name: Upload installable preview ZIP
+        if: env.PUBLISH_RELEASE != 'true'
         uses: actions/upload-artifact@v7
         with:
           path: item-piles-*.zip
           archive: false
           if-no-files-found: error
+
+      - name: Upload release package for publishing
+        if: env.PUBLISH_RELEASE == 'true'
+        uses: actions/upload-artifact@v7
+        with:
+          name: foundry-release
+          path: release/
+          if-no-files-found: error
+
+  publish:
+    name: Publish Foundry release
+    needs: test-and-build
+    if: needs.test-and-build.outputs.release-version != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: foundry-release
+          path: release
+
+      - name: Publish tag and public assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_VERSION: ${{ needs.test-and-build.outputs.release-version }}
+        run: |
+          gh release create "$RELEASE_VERSION" release/module.json release/module.zip \
+            --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --latest \
+            --title "Item Piles $RELEASE_VERSION" --notes-file release/release-notes.md

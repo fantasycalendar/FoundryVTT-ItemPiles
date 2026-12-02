@@ -1,5 +1,12 @@
 # Item Piles Changelog
 
+## Version 3.3.5
+
+- Add automatic merchant hours and weekday closures with Simple Timekeeping on Foundry VTT v14.
+- Confirm destination writes before removing loot from the source. Attempt to restore both inventories and any transferred currency if a transfer fails partway through.
+- Use Foundry's namespaced Tour API for item tooltips and improve item-card contrast in dark chat themes.
+- Publish the fork's installable ZIP and update manifest as GitHub release assets.
+
 ## Version 3.3.4
 
 - Fixed item being locked with a highlight when moving or clicking inside a recipient/container (thank you sambarilov on Github!)

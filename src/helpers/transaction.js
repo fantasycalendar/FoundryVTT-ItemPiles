@@ -7,6 +7,117 @@ import CONSTANTS from "../constants/constants.js";
 
 export default class Transaction {
 
+	static #pendingTransfers = Promise.resolve();
+
+	static queueTransfer(callback) {
+		const transfer = this.#pendingTransfers.then(callback);
+		this.#pendingTransfers = transfer.catch(() => {});
+		return transfer;
+	}
+
+	static async commitTransfer(source, target) {
+		if (Utilities.getUuid(source.document) === Utilities.getUuid(target.document)) {
+			throw new Error("Item Piles | An actor cannot transfer items to itself.");
+		}
+		const restoreSource = source.#snapshotTransferState();
+		const restoreTarget = target.#snapshotTransferState();
+		let sourceStarted = false;
+
+		try {
+			const result = await target.commit();
+			target.#assertTransferApplied();
+			sourceStarted = true;
+			await source.commit();
+			source.#assertTransferApplied();
+			return result;
+		} catch (error) {
+			try {
+				// Keep the destination copy if we can't confirm the source was restored.
+				if (sourceStarted) await restoreSource();
+				await restoreTarget();
+			} catch (rollbackError) {
+				throw new AggregateError([error, rollbackError], "Item Piles | Transfer could not be fully restored. Check both actors before retrying.");
+			}
+			throw error;
+		}
+	}
+
+	#snapshotTransferState() {
+		const { document } = this;
+		const itemsBefore = new Map();
+		const itemIds = new Set([
+			...this.itemsToCreate.map(item => item._id),
+			...this.itemsToUpdate.map(item => item._id),
+			...this.itemsToDelete
+		]);
+		for (const id of itemIds) {
+			itemsBefore.set(id, document.items.get(id)?.toObject());
+		}
+		const attributesBefore = Object.entries(this.documentChanges).map(([path, expected]) => {
+			const current = foundry.utils.getProperty(document, path);
+			// A missing or null attribute is treated as zero by appendDocumentChanges.
+			return { path, expected, current };
+		});
+
+		return async () => {
+			const itemsToCreate = [];
+			const itemsToUpdate = [];
+			const itemsToDelete = [];
+			const documentChanges = {};
+			for (const [id, before] of itemsBefore) {
+				const current = document.items.get(id);
+				if (!before && current) itemsToDelete.push(id);
+				else if (before && !current) itemsToCreate.push(before);
+				else if (before && Utilities.getItemQuantity(current) !== Utilities.getItemQuantity(before)) {
+					itemsToUpdate.push(before);
+				}
+			}
+			for (const { path, expected, current } of attributesBefore) {
+				if (Number(foundry.utils.getProperty(document, path)) !== expected) continue;
+				if (current === undefined) {
+					const parts = path.split(".");
+					const key = parts.pop();
+					documentChanges[[...parts, "-=" + key].join(".")] = null;
+				} else {
+					documentChanges[path] = current;
+				}
+			}
+			await PrivateAPI._commitDocumentChanges(Utilities.getUuid(document), {
+				documentChanges, itemsToCreate, itemsToUpdate, itemsToDelete
+			});
+			for (const [id, before] of itemsBefore) {
+				const current = document.items.get(id);
+				if (Boolean(current) !== Boolean(before)
+					|| (before && Utilities.getItemQuantity(current) !== Utilities.getItemQuantity(before))) {
+					throw new Error("Item Piles | Could not restore an item after a failed transfer.");
+				}
+			}
+			for (const { path, current } of attributesBefore) {
+				if (foundry.utils.getProperty(document, path) !== current) {
+					throw new Error("Item Piles | Could not restore a currency attribute after a failed transfer.");
+				}
+			}
+		};
+	}
+
+	#assertTransferApplied() {
+		const { document } = this;
+		for (const expected of [...this.itemsToCreate, ...this.itemsToUpdate]) {
+			const item = document.items.get(expected._id);
+			if (!item || Utilities.getItemQuantity(item) !== Utilities.getItemQuantity(expected)) {
+				throw new Error("Item Piles | An actor did not accept the item changes.");
+			}
+		}
+		if (this.itemsToDelete.some(id => document.items.get(id))) {
+			throw new Error("Item Piles | An actor did not accept the item removal.");
+		}
+		for (const [path, expected] of Object.entries(this.documentChanges)) {
+			if (Number(foundry.utils.getProperty(document, path)) !== expected) {
+				throw new Error("Item Piles | An actor did not accept the currency changes.");
+			}
+		}
+	}
+
 	constructor(document) {
 		this.document = document;
 		this.documentFlags = PileUtilities.getActorFlagData(this.document);
