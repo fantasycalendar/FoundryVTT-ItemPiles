@@ -31,6 +31,7 @@
   ],
   "scripts": {
     "build": "vite build",
+    "test": "node --experimental-vm-modules --test",
     "dev": "vite"
   }
 }

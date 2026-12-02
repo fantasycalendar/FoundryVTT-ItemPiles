@@ -12,6 +12,7 @@ import { hotkeyActionState } from "../hotkeys.js";
 import * as Utilities from "./utilities.js"
 import * as Helpers from "./helpers.js";
 import * as CompendiumUtilities from "./compendium-utilities.js";
+import { getMerchantCalendarTime, getSimpleCalendarAPI } from "./merchant-calendar.js";
 
 export function getPileDefaults() {
 	return foundry.utils.mergeObject(
@@ -2011,28 +2012,32 @@ export function isMerchantClosed(merchant, { pileData = false } = {}) {
 
 	if (!pileData) pileData = getActorFlagData(merchant);
 
-	const timestamp = window.SimpleCalendar.api.timestampToDate(window.SimpleCalendar.api.timestamp());
+	const time = getMerchantCalendarTime();
+	if (!time) return false;
 
 	const openTimes = pileData.openTimes.open;
 	const closeTimes = pileData.openTimes.close;
 
 	const openingTime = openTimes.hour * 60 + openTimes.minute;
 	const closingTime = closeTimes.hour * 60 + closeTimes.minute;
-	const currentTime = timestamp.hour * 60 + timestamp.minute;
+	const currentTime = time.hour * 60 + time.minute;
 
-	let isClosed = openingTime > closingTime
-		? !(currentTime >= openingTime || currentTime <= closingTime)
-		: !(currentTime >= openingTime && currentTime <= closingTime);
+	const simpleCalendar = getSimpleCalendarAPI();
+	// Preserve Simple Calendar's inclusive closing minute.
+	const beforeClosing = currentTime < closingTime || (simpleCalendar && currentTime === closingTime);
+	const isClosed = openingTime > closingTime
+		? !(currentTime >= openingTime || beforeClosing)
+		: !(currentTime >= openingTime && beforeClosing);
 
-	const currentWeekday = window.SimpleCalendar.api.getCurrentWeekday();
+	if (isClosed || (pileData.closedDays ?? []).includes(time.weekday)) return true;
 
-	isClosed = isClosed || (pileData.closedDays ?? []).includes(currentWeekday.name);
+	if (!simpleCalendar || !pileData.closedHolidays?.length) return false;
 
-	const currentDate = window.SimpleCalendar.api.currentDateTime();
-	const notes = window.SimpleCalendar.api.getNotesForDay(currentDate.year, currentDate.month, currentDate.day);
+	const { year, month, day } = simpleCalendar.currentDateTime();
+	const notes = simpleCalendar.getNotesForDay(year, month, day);
 	const categories = new Set(notes.map(note => foundry.utils.getProperty(note, "flags.foundryvtt-simple-calendar.noteData.categories") ?? []).deepFlatten());
 
-	return isClosed || categories.intersection(new Set(pileData.closedHolidays ?? [])).size > 0;
+	return categories.intersection(new Set(pileData.closedHolidays)).size > 0;
 
 }
 
