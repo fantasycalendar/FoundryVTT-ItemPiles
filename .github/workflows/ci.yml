@@ -27,3 +27,37 @@ jobs:
       - run: npm test
       - run: npm ci
       - run: npm run build
+
+      - name: Package Foundry module
+        run: |
+          staging="$(mktemp -d)"
+          mkdir "$staging/item-piles"
+          cp -R LICENSE dist templates languages "$staging/item-piles/"
+          node --input-type=module - "$staging/item-piles" <<'NODE'
+          import { existsSync, readFileSync, writeFileSync } from "node:fs";
+          import { join } from "node:path";
+
+          const directory = process.argv[2];
+          const manifest = JSON.parse(readFileSync("module.json", "utf8"));
+          const version = readFileSync("changelog.md", "utf8").match(/^## Version (\S+)\s*$/m)?.[1];
+          if (!version) throw new Error("No version heading found in changelog.md.");
+
+          manifest.version = `${version}+ci.${process.env.GITHUB_RUN_NUMBER}.${process.env.GITHUB_RUN_ATTEMPT}`;
+          manifest.url = `https://github.com/${process.env.GITHUB_REPOSITORY}`;
+          delete manifest.manifest;
+          delete manifest.download;
+          for (const file of [...manifest.esmodules, ...manifest.styles, ...manifest.languages.map(language => language.path)]) {
+            if (!existsSync(join(directory, file))) throw new Error(`Missing module file: ${file}`);
+          }
+          writeFileSync(join(directory, "module.json"), JSON.stringify(manifest, null, 2) + "\n");
+          NODE
+          archive="$GITHUB_WORKSPACE/item-piles-${GITHUB_SHA:0:7}.zip"
+          (cd "$staging" && zip -qr "$archive" item-piles)
+          unzip -tq "$archive"
+
+      - name: Upload installable ZIP
+        uses: actions/upload-artifact@v7
+        with:
+          path: item-piles-*.zip
+          archive: false
+          if-no-files-found: error
