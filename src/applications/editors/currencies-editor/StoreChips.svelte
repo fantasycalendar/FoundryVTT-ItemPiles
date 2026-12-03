@@ -1,5 +1,12 @@
+<script context="module">
+	import { writable } from "svelte/store";
+
+	// One chip popover or add menu is open at a time, across every row.
+	const openPanel = writable(null);
+</script>
+
 <script>
-	import { createEventDispatcher, tick } from "svelte";
+	import { createEventDispatcher, onDestroy, tick } from "svelte";
 	import { localize } from "#runtime/util/i18n";
 
 	export let item;
@@ -9,9 +16,35 @@
 	const L = (key) => localize(`ITEM-PILES.Applications.CurrenciesEditor.${key}`);
 	const DRAG_TYPE = "application/x-item-piles-store";
 
-	let open = null;
-	let menuOpen = false;
+	const owner = {};
 	let chipElements = [];
+	let addElement;
+	let menuElement;
+	let popoverElement;
+
+	$: open = $openPanel?.owner === owner && $openPanel.index !== undefined ? $openPanel.index : null;
+	$: menuOpen = $openPanel?.owner === owner && $openPanel.menu === true;
+
+	onDestroy(() => {
+		if ($openPanel?.owner === owner) openPanel.set(null);
+	});
+
+	function setOpen(index) {
+		openPanel.set(index === null ? null : { owner, index });
+	}
+
+	function setMenuOpen(value) {
+		openPanel.set(value ? { owner, menu: true } : null);
+	}
+
+	function closeOnClickElsewhere(event) {
+		if (open === null && !menuOpen) return;
+		const inside = open !== null
+			? [chipElements[open], popoverElement]
+			: [addElement, menuElement];
+		if (inside.some(element => element?.contains(event.target))) return;
+		openPanel.set(null);
+	}
 
 	$: options = [
 		...(item.stores.some(store => store.on === "actor") ? [] : [{ value: "actor", label: L("Actor") }]),
@@ -30,16 +63,14 @@
 	}
 
 	function toggle(index) {
-		menuOpen = false;
-		open = open === index ? null : index;
+		setOpen(open === index ? null : index);
 	}
 
 	function closeOnEscape(event) {
 		if (event.key !== "Escape" || (open === null && !menuOpen)) return;
 		event.preventDefault();
 		event.stopPropagation();
-		open = null;
-		menuOpen = false;
+		openPanel.set(null);
 	}
 
 	function onKey(event, action) {
@@ -50,9 +81,8 @@
 	}
 
 	function add(value) {
-		menuOpen = false;
-		item.stores = [...item.stores, value === "actor" ? { on: "actor" } : { on: "holder", holder: value, path: "" }];
-		open = value === "actor" ? null : item.stores.length - 1;
+		item.stores = [...item.stores, value === "actor" ? { on: "actor" } : { on: "holder", holder: value, path: item.data.path ?? "" }];
+		setOpen(value === "actor" ? null : item.stores.length - 1);
 	}
 
 	function move(from, to) {
@@ -60,7 +90,7 @@
 		const [moved] = item.stores.splice(from, 1);
 		item.stores.splice(to, 0, moved);
 		item.stores = item.stores;
-		if (open === from) open = to;
+		if (open === from) setOpen(to);
 	}
 
 	async function moveByKey(event, index) {
@@ -79,12 +109,11 @@
 		// Kept off the actor, the currency is found by a key; the old data path keeps working as one.
 		if (removed.on === "actor" && !item.data.key) item.data.key = item.data.path ?? "";
 		item.stores = item.stores;
-		open = null;
+		setOpen(null);
 	}
 
 	function dragStart(event, index) {
-		open = null;
-		menuOpen = false;
+		openPanel.set(null);
 		event.dataTransfer.effectAllowed = "move";
 		event.dataTransfer.setData(DRAG_TYPE, JSON.stringify({ row: item.id, index }));
 		if (chipElements[index]) event.dataTransfer.setDragImage(chipElements[index], 0, 0);
@@ -103,6 +132,8 @@
 		move(dragged.index, index);
 	}
 </script>
+
+<svelte:window on:click|capture={closeOnClickElsewhere}/>
 
 <div class="item-piles-store-chips">
 	{#each item.stores as store, index (index)}
@@ -144,10 +175,11 @@
 	{/each}
 	{#if options.length}
 		<span class="item-piles-store-chip item-piles-store-add" role="button" tabindex="0" data-action="add-store"
+		      bind:this={addElement}
 		      aria-expanded={menuOpen}
 		      data-tooltip={L("AddStore")}
-		      on:click={() => { open = null; menuOpen = !menuOpen; }}
-		      on:keydown={(event) => onKey(event, () => { open = null; menuOpen = !menuOpen; })}>
+		      on:click={() => setMenuOpen(!menuOpen)}
+		      on:keydown={(event) => onKey(event, () => setMenuOpen(!menuOpen))}>
 			<i class="fas fa-plus"></i>
 		</span>
 	{/if}
@@ -155,7 +187,7 @@
 
 {#if menuOpen}
 	<!-- svelte-ignore a11y-no-static-element-interactions -->
-	<div class="item-piles-store-menu" on:keydown={closeOnEscape}>
+	<div class="item-piles-store-menu" bind:this={menuElement} on:keydown={closeOnEscape}>
 		{#each options as option (option.value)}
 			<button type="button" data-store-option={option.value} on:click={() => add(option.value)}>{option.label}</button>
 		{/each}
@@ -164,7 +196,7 @@
 
 {#if open !== null && item.stores[open]?.on === "holder"}
 	<!-- svelte-ignore a11y-no-static-element-interactions -->
-	<div class="item-piles-store-popover" on:keydown={closeOnEscape}>
+	<div class="item-piles-store-popover" bind:this={popoverElement} on:keydown={closeOnEscape}>
 		<input type="text" name="storePath" bind:value={item.stores[open].path} placeholder={L("ItemPath")}
 		       data-tooltip={L("ItemPathHint")}/>
 	</div>
