@@ -1,5 +1,5 @@
 <script>
-	import { createEventDispatcher } from "svelte";
+	import { createEventDispatcher, tick } from "svelte";
 	import { localize } from "#runtime/util/i18n";
 
 	export let item;
@@ -11,6 +11,7 @@
 
 	let open = null;
 	let menuOpen = false;
+	let chipElements = [];
 
 	$: options = [
 		...(item.stores.some(store => store.on === "actor") ? [] : [{ value: "actor", label: L("Actor") }]),
@@ -62,6 +63,17 @@
 		if (open === from) open = to;
 	}
 
+	async function moveByKey(event, index) {
+		const step = { ArrowLeft: -1, ArrowRight: 1 }[event.key];
+		if (!step) return;
+		event.preventDefault();
+		const to = index + step;
+		if (!item.stores[to]) return;
+		move(index, to);
+		await tick();
+		chipElements[to]?.querySelector("[data-action=drag-store]")?.focus();
+	}
+
 	function remove(index) {
 		const [removed] = item.stores.splice(index, 1);
 		// Kept off the actor, the currency is found by a key; the old data path keeps working as one.
@@ -75,6 +87,7 @@
 		menuOpen = false;
 		event.dataTransfer.effectAllowed = "move";
 		event.dataTransfer.setData(DRAG_TYPE, JSON.stringify({ row: item.id, index }));
+		if (chipElements[index]) event.dataTransfer.setDragImage(chipElements[index], 0, 0);
 		dispatch("dragging", true);
 	}
 
@@ -93,20 +106,40 @@
 
 <div class="item-piles-store-chips">
 	{#each item.stores as store, index (index)}
-		<span class="item-piles-store-chip" role="button" tabindex="0" draggable="true"
-		      aria-expanded={open === index}
+		<!-- svelte-ignore a11y-click-events-have-key-events a11y-no-static-element-interactions -->
+		<span class="item-piles-store-chip" bind:this={chipElements[index]}
 		      class:item-piles-store-chip-open={open === index}
 		      class:item-piles-store-chip-missing={isMissing(store, holderChoices)}
+		      class:item-piles-store-chip-holder={store.on === "holder"}
 		      data-store={store.on === "actor" ? "actor" : store.holder}
-		      on:click={() => toggle(index)}
-		      on:keydown={(event) => onKey(event, () => toggle(index))}
-		      on:dragstart={(event) => dragStart(event, index)}
-		      on:dragend={dragEnd}
+		      on:click={() => store.on === "holder" && toggle(index)}
 		      on:dragenter|preventDefault|stopPropagation
 		      on:dragleave|stopPropagation
 		      on:dragover|preventDefault|stopPropagation
 		      on:drop|preventDefault|stopPropagation={(event) => drop(event, index)}>
-			{label(store, holderChoices)}
+			<span class="item-piles-store-handle" role="button" tabindex="0" draggable="true" data-action="drag-store"
+			      aria-label={L("Reorder")} data-tooltip={L("Reorder")}
+			      on:click|stopPropagation
+			      on:keydown={(event) => moveByKey(event, index)}
+			      on:dragstart={(event) => dragStart(event, index)}
+			      on:dragend={dragEnd}>
+				<i class="fas fa-bars"></i>
+			</span>
+			{#if store.on === "holder"}
+				<span class="item-piles-store-chip-name" role="button" tabindex="0" aria-expanded={open === index}
+				      on:keydown={(event) => onKey(event, () => toggle(index))}>
+					{label(store, holderChoices)}
+				</span>
+			{:else}
+				<span class="item-piles-store-chip-name">{label(store, holderChoices)}</span>
+			{/if}
+			{#if item.stores.length > 1}
+				<button type="button" class="item-piles-store-remove" data-action="remove-store"
+				        aria-label={L("RemoveStore")} data-tooltip={L("RemoveStore")}
+				        on:click|stopPropagation={() => remove(index)}>
+					<i class="fas fa-times"></i>
+				</button>
+			{/if}
 		</span>
 	{/each}
 	{#if options.length}
@@ -129,21 +162,11 @@
 	</div>
 {/if}
 
-{#if open !== null && item.stores[open]}
+{#if open !== null && item.stores[open]?.on === "holder"}
 	<!-- svelte-ignore a11y-no-static-element-interactions -->
 	<div class="item-piles-store-popover" on:keydown={closeOnEscape}>
-		{#if item.stores[open].on === "holder"}
-			<input type="text" name="storePath" bind:value={item.stores[open].path} placeholder={L("ItemPath")}/>
-		{/if}
-		<button type="button" data-action="move-earlier" disabled={open === 0} on:click={() => move(open, open - 1)}>
-			<i class="fas fa-arrow-left"></i> {L("MoveEarlier")}
-		</button>
-		<button type="button" data-action="move-later" disabled={open === item.stores.length - 1} on:click={() => move(open, open + 1)}>
-			<i class="fas fa-arrow-right"></i> {L("MoveLater")}
-		</button>
-		<button type="button" data-action="remove-store" disabled={item.stores.length === 1} on:click={() => remove(open)}>
-			<i class="fas fa-times"></i> {L("RemoveStore")}
-		</button>
+		<input type="text" name="storePath" bind:value={item.stores[open].path} placeholder={L("ItemPath")}
+		       data-tooltip={L("ItemPathHint")}/>
 	</div>
 {/if}
 
@@ -162,12 +185,54 @@
     padding: 0 0.5rem;
     border-radius: 12px;
     border: 1px solid var(--item-piles-divider);
+    gap: 0.25rem;
     white-space: nowrap;
-    cursor: grab;
 
-    &:focus-visible {
+    :focus-visible {
       outline: 1px solid var(--item-piles-divider-strong);
     }
+  }
+
+  .item-piles-store-handle {
+    cursor: grab;
+    opacity: 0.6;
+
+    &:hover {
+      opacity: 1;
+    }
+
+    i {
+      margin: 0;
+      font-size: 0.8em;
+    }
+  }
+
+  .item-piles-store-remove {
+    flex: 0 0 auto;
+    width: auto;
+    height: auto;
+    min-height: 0;
+    margin: 0 -0.2rem 0 0;
+    padding: 0 0.1rem;
+    border: none;
+    background: none;
+    line-height: 1;
+    opacity: 0.6;
+    cursor: pointer;
+
+    &:hover {
+      opacity: 1;
+      color: var(--item-piles-danger);
+    }
+
+    i {
+      margin: 0;
+      font-size: 0.8em;
+    }
+  }
+
+  .item-piles-store-chip-holder {
+    cursor: pointer;
   }
 
   .item-piles-store-chip-open {
@@ -181,6 +246,10 @@
   .item-piles-store-add {
     cursor: pointer;
     padding: 0 0.4rem;
+
+    &:focus-visible {
+      outline: 1px solid var(--item-piles-divider-strong);
+    }
 
     i {
       margin: 0;
