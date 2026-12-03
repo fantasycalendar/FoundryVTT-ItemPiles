@@ -28,7 +28,18 @@ export default class SimpleTimekeepingPlugin extends BasePlugin {
 			queueVisibility();
 		};
 
+		const { ACTOR_DELTA_PROPERTY, FLAGS } = CONSTANTS;
+		const pilePaths = [FLAGS.PILE, `${ACTOR_DELTA_PROPERTY}.${FLAGS.PILE}`];
+		const onMerchantFlagsUpdated = (target, changes) => {
+			const paths = Object.keys(foundry.utils.flattenObject(changes));
+			const pileChanged = paths.some(path => pilePaths.some(pilePath =>
+				path === pilePath || path.startsWith(`${pilePath}.`)));
+			if (pileChanged && PileUtilities.isItemPileMerchant(target)) queueVisibility();
+		};
+
 		Hooks.on("updateWorldTime", refreshMerchants);
+		Hooks.on("updateActor", onMerchantFlagsUpdated);
+		Hooks.on("updateToken", onMerchantFlagsUpdated);
 		Hooks.on(CONSTANTS.HOOKS.PILE.UPDATE, target => {
 			if (PileUtilities.isItemPileMerchant(target)) queueVisibility();
 		});

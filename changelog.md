@@ -1,5 +1,10 @@
 # Item Piles Changelog
 
+## Version 3.3.6
+
+- Synchronize hidden merchant tokens immediately after manual status changes, even when world time is stopped.
+- Serialize item additions and removals with loot transfers so a failed transfer preserves concurrent inventory changes. Report conflicting direct edits instead of overwriting them.
+
 ## Version 3.3.5
 
 - Add automatic merchant hours and weekday closures with Simple Timekeeping on Foundry VTT v14.

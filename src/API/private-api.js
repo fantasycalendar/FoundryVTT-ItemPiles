@@ -198,23 +198,27 @@ export default class PrivateAPI {
 		removeExistingActorItems = false, skipVaultLogging = false, interactionId = false
 	} = {}) {
 
-		const targetActor = Utilities.getActor(targetUuid);
+		const mutation = await Transaction.queueInventoryMutation(async () => {
+			const targetActor = Utilities.getActor(targetUuid);
 
-		const transaction = new Transaction(targetActor);
+			const transaction = new Transaction(targetActor);
 
-		if (removeExistingActorItems) {
-			const existingItems = PileUtilities.getActorItems(targetActor);
-			await transaction.appendItemChanges(existingItems, { remove: true });
-		}
+			if (removeExistingActorItems) {
+				const existingItems = PileUtilities.getActorItems(targetActor);
+				await transaction.appendItemChanges(existingItems, { remove: true });
+			}
 
-		await transaction.appendItemChanges(items);
+			await transaction.appendItemChanges(items);
 
-		const { itemsToUpdate, itemsToCreate } = transaction.prepare(); // Prepare data
+			const { itemsToUpdate, itemsToCreate } = transaction.prepare(); // Prepare data
 
-		const hookResult = Helpers.hooks.call(CONSTANTS.HOOKS.ITEM.PRE_ADD, targetActor, itemsToCreate, itemsToUpdate, interactionId);
-		if (hookResult === false) return false; // Call pre-hook to allow user to interrupt it
-
-		const { itemDeltas } = await transaction.commit(); // Actually add the items to the actor
+			const hookResult = Helpers.hooks.call(CONSTANTS.HOOKS.ITEM.PRE_ADD, targetActor, itemsToCreate, itemsToUpdate, interactionId);
+			if (hookResult === false) return false; // Call pre-hook to allow user to interrupt it
+			const result = await transaction.commit();
+			return { ...result, targetActor };
+		});
+		if (mutation === false) return false;
+		const { itemDeltas, targetActor } = mutation;
 
 		await ItemPileSocket.callHook(CONSTANTS.HOOKS.ITEM.ADD, targetUuid, itemDeltas, userId, interactionId);
 
@@ -238,18 +242,22 @@ export default class PrivateAPI {
 
 	static async _removeItems(targetUuid, items, userId, { skipVaultLogging = false, interactionId = false } = {}) {
 
-		const targetActor = Utilities.getActor(targetUuid);
+		const mutation = await Transaction.queueInventoryMutation(async () => {
+			const targetActor = Utilities.getActor(targetUuid);
 
-		const transaction = new Transaction(targetActor);
+			const transaction = new Transaction(targetActor);
 
-		await transaction.appendItemChanges(items, { remove: true });
+			await transaction.appendItemChanges(items, { remove: true });
 
-		const { itemsToUpdate, itemsToDelete } = transaction.prepare();
+			const { itemsToUpdate, itemsToDelete } = transaction.prepare();
 
-		const hookResult = Helpers.hooks.call(CONSTANTS.HOOKS.ITEM.PRE_REMOVE, targetActor, itemsToUpdate, itemsToDelete, interactionId);
-		if (hookResult === false) return false;
-
-		const { itemDeltas } = await transaction.commit();
+			const hookResult = Helpers.hooks.call(CONSTANTS.HOOKS.ITEM.PRE_REMOVE, targetActor, itemsToUpdate, itemsToDelete, interactionId);
+			if (hookResult === false) return false;
+			const result = await transaction.commit();
+			return { ...result, targetActor };
+		});
+		if (mutation === false) return false;
+		const { itemDeltas, targetActor } = mutation;
 
 		await ItemPileSocket.callHook(CONSTANTS.HOOKS.ITEM.REMOVE, targetUuid, itemDeltas, userId, interactionId);
 
@@ -280,7 +288,7 @@ export default class PrivateAPI {
 		skipVaultLogging = false, interactionId = false
 	} = {}) {
 
-		const transfer = await Transaction.queueTransfer(async () => {
+		const transfer = await Transaction.queueInventoryMutation(async () => {
 			const sourceActor = Utilities.getActor(sourceUuid);
 			const targetActor = Utilities.getActor(targetUuid);
 
@@ -376,7 +384,7 @@ export default class PrivateAPI {
 		itemFilters = false, skipVaultLogging = false, interactionId = false
 	} = {}) {
 
-		const transfer = await Transaction.queueTransfer(async () => {
+		const transfer = await Transaction.queueInventoryMutation(async () => {
 			const sourceActor = Utilities.getActor(sourceUuid);
 			const targetActor = Utilities.getActor(targetUuid);
 
@@ -976,7 +984,7 @@ export default class PrivateAPI {
 
 	static async _transferEverything(sourceUuid, targetUuid, userId, { itemFilters = false, interactionId } = {}) {
 
-		const transfer = await Transaction.queueTransfer(async () => {
+		const transfer = await Transaction.queueInventoryMutation(async () => {
 			const sourceActor = Utilities.getActor(sourceUuid);
 			const targetActor = Utilities.getActor(targetUuid);
 

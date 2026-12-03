@@ -7,12 +7,12 @@ import CONSTANTS from "../constants/constants.js";
 
 export default class Transaction {
 
-	static #pendingTransfers = Promise.resolve();
+	static #pendingInventoryMutations = Promise.resolve();
 
-	static queueTransfer(callback) {
-		const transfer = this.#pendingTransfers.then(callback);
-		this.#pendingTransfers = transfer.catch(() => {});
-		return transfer;
+	static queueInventoryMutation(callback) {
+		const mutation = this.#pendingInventoryMutations.then(callback);
+		this.#pendingInventoryMutations = mutation.catch(() => {});
+		return mutation;
 	}
 
 	static async commitTransfer(source, target) {
@@ -44,15 +44,15 @@ export default class Transaction {
 
 	#snapshotTransferState() {
 		const { document } = this;
-		const itemsBefore = new Map();
-		const itemIds = new Set([
-			...this.itemsToCreate.map(item => item._id),
-			...this.itemsToUpdate.map(item => item._id),
-			...this.itemsToDelete
-		]);
-		for (const id of itemIds) {
-			itemsBefore.set(id, document.items.get(id)?.toObject());
-		}
+		const itemsAfter = new Map(
+			[...this.itemsToCreate, ...this.itemsToUpdate].map(item => [item._id, item])
+		);
+		for (const id of this.itemsToDelete) itemsAfter.set(id, undefined);
+		const itemsBefore = new Map(
+			Array.from(itemsAfter.keys(), id => [id, document.items.get(id)?.toObject()])
+		);
+		const sameQuantity = (first, second) => Boolean(first) === Boolean(second)
+			&& (!first || Utilities.getItemQuantity(first) === Utilities.getItemQuantity(second));
 		const attributesBefore = Object.entries(this.documentChanges).map(([path, expected]) => {
 			const current = foundry.utils.getProperty(document, path);
 			// A missing or null attribute is treated as zero by appendDocumentChanges.
@@ -66,14 +66,20 @@ export default class Transaction {
 			const documentChanges = {};
 			for (const [id, before] of itemsBefore) {
 				const current = document.items.get(id);
-				if (!before && current) itemsToDelete.push(id);
-				else if (before && !current) itemsToCreate.push(before);
-				else if (before && Utilities.getItemQuantity(current) !== Utilities.getItemQuantity(before)) {
-					itemsToUpdate.push(before);
+				if (sameQuantity(current, before)) continue;
+				if (!sameQuantity(current, itemsAfter.get(id))) {
+					throw new Error(`Item Piles | Item ${id} changed during the transfer and its quantity cannot be safely restored.`);
 				}
+				if (!before) itemsToDelete.push(id);
+				else if (!current) itemsToCreate.push(before);
+				else itemsToUpdate.push(Utilities.setItemQuantity({ _id: id }, Utilities.getItemQuantity(before)));
 			}
 			for (const { path, expected, current } of attributesBefore) {
-				if (Number(foundry.utils.getProperty(document, path)) !== expected) continue;
+				const value = foundry.utils.getProperty(document, path);
+				if (value === current) continue;
+				if (Number(value) !== expected) {
+					throw new Error(`Item Piles | Currency attribute ${path} changed during the transfer and cannot be safely restored.`);
+				}
 				if (current === undefined) {
 					const parts = path.split(".");
 					const key = parts.pop();
@@ -87,8 +93,7 @@ export default class Transaction {
 			});
 			for (const [id, before] of itemsBefore) {
 				const current = document.items.get(id);
-				if (Boolean(current) !== Boolean(before)
-					|| (before && Utilities.getItemQuantity(current) !== Utilities.getItemQuantity(before))) {
+				if (!sameQuantity(current, before)) {
 					throw new Error("Item Piles | Could not restore an item after a failed transfer.");
 				}
 			}

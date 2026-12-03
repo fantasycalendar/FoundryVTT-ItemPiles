@@ -33,7 +33,10 @@ function makeActor(uuid, quantities, coins = 0) {
 			return created;
 		},
 		async updateEmbeddedDocuments(type, data) {
-			const updated = data.filter(this.allowUpdate).map(entry => new Item(entry));
+			const updated = data.filter(this.allowUpdate).map(entry => {
+				const before = items.get(entry._id).toObject();
+				return new Item({ ...before, ...entry, system: { ...before.system, ...entry.system } });
+			});
 			for (const item of updated) items.set(item.id, item);
 			return updated;
 		},
@@ -91,7 +94,7 @@ const imports = new Map([
 		getToken: () => null,
 		getItemQuantity: itemQuantity,
 		hasItemQuantity: item => item?.system?.quantity !== undefined,
-		setItemQuantity: (item, quantity) => { item.system.quantity = quantity; return item; },
+		setItemQuantity: (item, quantity) => { setProperty(item, "system.quantity", quantity); return item; },
 		findSimilarItem: () => undefined,
 		ensureValidIds: (actor, items) => items,
 		deleteProperty: (item, path) => setProperty(item, "flags.-=" + path.split(".").at(-1), null),
@@ -214,4 +217,62 @@ test("an upstream pre-transfer veto leaves both actors unchanged", async () => {
 	assert.equal(itemQuantity(pile.items.get("sword")), 1);
 	assert.equal(recipient.items.size, 0);
 	assert.equal(completedTransfers, 0);
+});
+
+for (const change of [4, -1]) {
+	test(`a failed transfer preserves a concurrent ${change > 0 ? "addition to" : "removal from"} the recipient stack`, async () => {
+		const pile = makeActor("Actor.pile", { arrow: 3 });
+		const recipient = makeActor("Actor.recipient", { arrow: 2 });
+		const sourceWrite = Promise.withResolvers();
+		const rejectRemoval = Promise.withResolvers();
+		pile.deleteEmbeddedDocuments = async () => {
+			sourceWrite.resolve();
+			await rejectRemoval.promise;
+			return [];
+		};
+
+		const failed = assert.rejects(API._transferItems(pile.uuid, recipient.uuid, [{ id: "arrow", quantity: 3 }]), /did not accept/);
+		await sourceWrite.promise;
+		assert.equal(itemQuantity(recipient.items.get("arrow")), 5);
+		const concurrentChange = change > 0
+			? API._addItems(recipient.uuid, [{ item: recipient.items.get("arrow"), quantity: change }])
+			: API._removeItems(recipient.uuid, [{ id: "arrow", quantity: -change }]);
+
+		// Give an unqueued mutation a chance to commit before the source write fails.
+		await new Promise(resolve => setImmediate(resolve));
+		rejectRemoval.resolve();
+		await failed;
+		await concurrentChange;
+
+		assert.equal(itemQuantity(pile.items.get("arrow")), 3);
+		assert.equal(itemQuantity(recipient.items.get("arrow")), 2 + change);
+		assert.equal(completedTransfers, 1);
+	});
+}
+
+test("rollback reports a conflicting direct edit without overwriting it", async () => {
+	const pile = makeActor("Actor.pile", { arrow: 3 });
+	const recipient = makeActor("Actor.recipient", { arrow: 2 });
+	pile.deleteEmbeddedDocuments = async () => {
+		await recipient.updateEmbeddedDocuments("Item", [{ _id: "arrow", system: { quantity: 9 } }]);
+		return [];
+	};
+
+	await assert.rejects(API._transferItems(pile.uuid, recipient.uuid, [{ id: "arrow", quantity: 3 }]), /could not be fully restored/);
+	assert.equal(itemQuantity(pile.items.get("arrow")), 3);
+	assert.equal(itemQuantity(recipient.items.get("arrow")), 9);
+	assert.equal(completedTransfers, 0);
+});
+
+test("restoring a quantity preserves other fields edited on the existing item", async () => {
+	const pile = makeActor("Actor.pile", { arrow: 3 });
+	const recipient = makeActor("Actor.recipient", { arrow: 2 });
+	pile.deleteEmbeddedDocuments = async () => {
+		recipient.items.get("arrow").name = "Marked arrows";
+		return [];
+	};
+
+	await assert.rejects(API._transferItems(pile.uuid, recipient.uuid, [{ id: "arrow", quantity: 3 }]), /did not accept/);
+	assert.equal(itemQuantity(recipient.items.get("arrow")), 2);
+	assert.equal(recipient.items.get("arrow").name, "Marked arrows");
 });

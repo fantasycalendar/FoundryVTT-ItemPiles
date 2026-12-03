@@ -5,17 +5,28 @@ import vm from "node:vm";
 
 const root = new URL("../", import.meta.url);
 const listeners = new Map();
+const pileFlag = "flags.item-piles.data";
 const modules = new Map();
 let responsibleGM = true;
 let notices = 0;
 let sceneUpdates = [];
 const game = { modules, scenes: [] };
+function flattenObject(object, prefix = "") {
+	const entries = Object.entries(object).flatMap(([key, value]) => {
+		const path = prefix ? `${prefix}.${key}` : key;
+		return value && typeof value === "object" && !Array.isArray(value)
+			? Object.entries(flattenObject(value, path))
+			: [[path, value]];
+	});
+	return Object.fromEntries(entries);
+}
 // Run the real Item Piles modules with just the Foundry globals and dependencies they need.
 const context = vm.createContext({
 	console,
 	game,
 	Hooks: { on: (event, callback) => listeners.set(event, callback) },
 	foundry: { utils: {
+		flattenObject,
 		isNewerVersion: (first, second) => first.localeCompare(second, undefined, { numeric: true }) > 0,
 		getProperty: (object, path) => path.split(".").reduce((value, key) => value?.[key], object),
 	}},
@@ -39,6 +50,7 @@ class ItemPileStore {
 	}
 }
 const runtimePiles = mock({
+	updateItemPileData: (target, data) => target.update(data),
 	getActorFlagData: target => target.pileData,
 	isItemPileMerchant: target => !!target?.merchant,
 	isMerchantClosed: (...args) => piles.namespace.isMerchantClosed(...args),
@@ -49,7 +61,11 @@ const findDependency = (specifier, parent) => {
 	if ([plugin, storeSource].includes(parent) && specifier.endsWith("/pile-utilities.js")) return runtimePiles;
 	if (specifier.endsWith("/base-plugin.js")) return mock({ default: class { constructor() { this.registerHooks(); } } });
 	if (specifier.endsWith("/item-pile-store.js")) return mock({ default: ItemPileStore });
-	if (specifier.endsWith("/constants.js")) return mock({ default: { HOOKS: { PILE: { UPDATE: "updateItemPile" } } } });
+	if (specifier.endsWith("/constants.js")) return mock({ default: {
+		ACTOR_DELTA_PROPERTY: "delta",
+		FLAGS: { PILE: pileFlag },
+		HOOKS: { PILE: { UPDATE: "updateItemPile" } },
+	} });
 	if (specifier.endsWith("/helpers.js")) return mock({ isResponsibleGM: () => responsibleGM, getSetting: () => undefined });
 	if (specifier === "svelte/store") return mock({ get: store => store.value, writable: value => ({ value }) });
 	if (specifier === "#runtime/util/i18n") return mock({ localize: key => key });
@@ -69,7 +85,7 @@ for (const module of [merchantCalendar, piles, plugin, storeSource]) {
 const adapter = merchantCalendar.namespace;
 const { isMerchantClosed } = piles.namespace;
 const SimpleTimekeepingPlugin = plugin.namespace.default;
-const { updateOpenCloseStatus } = storeSource.namespace.default.prototype;
+const { setOpenStatus, updateOpenCloseStatus } = storeSource.namespace.default.prototype;
 const weekdays = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
 	.map(name => ({ name: `CALENDAR.GREGORIAN.${name}`, abbreviation: `CALENDAR.GREGORIAN.${name}Abbr` }));
 
@@ -197,6 +213,57 @@ test("the world-time hook refreshes views and syncs opt-in tokens across scenes"
 	await flush();
 	assert.equal(linked.hidden, false);
 	assert.equal(unlinked.hidden, true);
+});
+
+for (const actorLink of [true, false]) {
+	test(`the merchant window synchronizes ${actorLink ? "linked" : "unlinked"} token visibility while the clock is stopped`, async () => {
+		const actor = { merchant: true };
+		const token = {
+			id: "merchant", actor, actorLink, merchant: true, hidden: false,
+			pileData: { ...config(), hideTokenWhenClosed: true },
+		};
+		const store = { actor, pileData: { value: token.pileData } };
+
+		actor.update = async (data) => {
+			if (actorLink) {
+				listeners.get("updateActor")?.(actor, { flags: { "item-piles": { data } } });
+			} else {
+				listeners.get("updateToken")?.(token, { [`delta.${pileFlag}.openTimes.status`]: data.openTimes.status });
+			}
+		};
+		addScene([token]);
+		setClock(0, 20, 0);
+		new SimpleTimekeepingPlugin();
+		await flush();
+		assert.equal(token.hidden, true);
+
+		await setOpenStatus.call(store, "open");
+		await flush();
+		assert.equal(token.hidden, false);
+
+		await setOpenStatus.call(store, "closed");
+		await flush();
+		assert.equal(token.hidden, true);
+		assert.equal(notices, 1, "The world clock never advanced");
+	});
+}
+
+test("visibility-only token updates do not queue another synchronization", async () => {
+	const token = {
+		id: "merchant", actor: {}, merchant: true, hidden: false,
+		pileData: { ...config(), hideTokenWhenClosed: true },
+	};
+	addScene([token]);
+	setClock(0, 20, 0);
+	new SimpleTimekeepingPlugin();
+	await flush();
+	assert.equal(token.hidden, true);
+
+	token.hidden = false;
+	listeners.get("updateToken")?.(token, { hidden: false });
+	await flush();
+	assert.equal(token.hidden, false);
+	assert.equal(sceneUpdates.length, 1);
 });
 
 test("a player refreshes the view without writing token visibility", async () => {
