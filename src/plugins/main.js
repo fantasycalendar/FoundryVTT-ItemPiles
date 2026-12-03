@@ -1,4 +1,6 @@
 import SimpleCalendarPlugin from "./simple-calendar.js";
+import SimpleTimekeepingPlugin from "./simple-timekeeping.js";
+import { SIMPLE_TIMEKEEPING_MODULE, SIMPLE_TIMEKEEPING_MIN_VERSION } from "../helpers/merchant-calendar.js";
 import Levels3dPreview from "./levels-3d-preview.js";
 import RarityColors from "./rarity-colors.js";
 
@@ -9,6 +11,12 @@ export const Plugins = {
 		class: SimpleCalendarPlugin,
 		minVersion: "2.0.0",
 		invalidVersion: "1.3.75"
+	},
+	"simple-timekeeping": {
+		on: "ready",
+		data: null,
+		class: SimpleTimekeepingPlugin,
+		minVersion: SIMPLE_TIMEKEEPING_MIN_VERSION
 	},
 	"levels-3d-preview": {
 		on: "init",

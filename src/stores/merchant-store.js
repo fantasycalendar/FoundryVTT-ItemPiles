@@ -2,6 +2,7 @@ import { get, writable } from "svelte/store";
 import { localize } from "#runtime/util/i18n";
 import { PileItem } from "./pile-item.js";
 import * as PileUtilities from "../helpers/pile-utilities.js";
+import { hasMerchantCalendar } from "../helpers/merchant-calendar.js";
 import CONSTANTS from "../constants/constants.js";
 import * as Helpers from "../helpers/helpers.js";
 import { isResponsibleGM } from "../helpers/helpers.js";
@@ -302,7 +303,7 @@ export default class MerchantStore extends ItemPileStore {
 	async updateOpenCloseStatus() {
 		const pileData = get(this.pileData);
 		if (pileData.openTimes.status === "auto") {
-			if (game.modules.get('foundryvtt-simple-calendar')?.active && pileData.openTimes.enabled) {
+			if (hasMerchantCalendar() && pileData.openTimes.enabled) {
 				const isClosed = PileUtilities.isMerchantClosed(this.actor, { pileData });
 				this.closed.set(isClosed);
 			} else if (isResponsibleGM()) {

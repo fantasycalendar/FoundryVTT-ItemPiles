@@ -198,23 +198,27 @@ export default class PrivateAPI {
 		removeExistingActorItems = false, skipVaultLogging = false, interactionId = false
 	} = {}) {
 
-		const targetActor = Utilities.getActor(targetUuid);
+		const mutation = await Transaction.queueInventoryMutation(async () => {
+			const targetActor = Utilities.getActor(targetUuid);
 
-		const transaction = new Transaction(targetActor);
+			const transaction = new Transaction(targetActor);
 
-		if (removeExistingActorItems) {
-			const existingItems = PileUtilities.getActorItems(targetActor);
-			await transaction.appendItemChanges(existingItems, { remove: true });
-		}
+			if (removeExistingActorItems) {
+				const existingItems = PileUtilities.getActorItems(targetActor);
+				await transaction.appendItemChanges(existingItems, { remove: true });
+			}
 
-		await transaction.appendItemChanges(items);
+			await transaction.appendItemChanges(items);
 
-		const { itemsToUpdate, itemsToCreate } = transaction.prepare(); // Prepare data
+			const { itemsToUpdate, itemsToCreate } = transaction.prepare(); // Prepare data
 
-		const hookResult = Helpers.hooks.call(CONSTANTS.HOOKS.ITEM.PRE_ADD, targetActor, itemsToCreate, itemsToUpdate, interactionId);
-		if (hookResult === false) return false; // Call pre-hook to allow user to interrupt it
-
-		const { itemDeltas } = await transaction.commit(); // Actually add the items to the actor
+			const hookResult = Helpers.hooks.call(CONSTANTS.HOOKS.ITEM.PRE_ADD, targetActor, itemsToCreate, itemsToUpdate, interactionId);
+			if (hookResult === false) return false; // Call pre-hook to allow user to interrupt it
+			const result = await transaction.commit();
+			return { ...result, targetActor };
+		});
+		if (mutation === false) return false;
+		const { itemDeltas, targetActor } = mutation;
 
 		await ItemPileSocket.callHook(CONSTANTS.HOOKS.ITEM.ADD, targetUuid, itemDeltas, userId, interactionId);
 
@@ -238,18 +242,22 @@ export default class PrivateAPI {
 
 	static async _removeItems(targetUuid, items, userId, { skipVaultLogging = false, interactionId = false } = {}) {
 
-		const targetActor = Utilities.getActor(targetUuid);
+		const mutation = await Transaction.queueInventoryMutation(async () => {
+			const targetActor = Utilities.getActor(targetUuid);
 
-		const transaction = new Transaction(targetActor);
+			const transaction = new Transaction(targetActor);
 
-		await transaction.appendItemChanges(items, { remove: true });
+			await transaction.appendItemChanges(items, { remove: true });
 
-		const { itemsToUpdate, itemsToDelete } = transaction.prepare();
+			const { itemsToUpdate, itemsToDelete } = transaction.prepare();
 
-		const hookResult = Helpers.hooks.call(CONSTANTS.HOOKS.ITEM.PRE_REMOVE, targetActor, itemsToUpdate, itemsToDelete, interactionId);
-		if (hookResult === false) return false;
-
-		const { itemDeltas } = await transaction.commit();
+			const hookResult = Helpers.hooks.call(CONSTANTS.HOOKS.ITEM.PRE_REMOVE, targetActor, itemsToUpdate, itemsToDelete, interactionId);
+			if (hookResult === false) return false;
+			const result = await transaction.commit();
+			return { ...result, targetActor };
+		});
+		if (mutation === false) return false;
+		const { itemDeltas, targetActor } = mutation;
 
 		await ItemPileSocket.callHook(CONSTANTS.HOOKS.ITEM.REMOVE, targetUuid, itemDeltas, userId, interactionId);
 
@@ -280,41 +288,55 @@ export default class PrivateAPI {
 		skipVaultLogging = false, interactionId = false
 	} = {}) {
 
-		const sourceActor = Utilities.getActor(sourceUuid);
-		const targetActor = Utilities.getActor(targetUuid);
+		const transfer = await Transaction.queueInventoryMutation(async () => {
+			const sourceActor = Utilities.getActor(sourceUuid);
+			const targetActor = Utilities.getActor(targetUuid);
 
-		const sourceTransaction = new Transaction(sourceActor);
-		if (SYSTEMS.DATA.ITEM_TYPE_HANDLERS) {
-			const newItems = [];
 			for (const data of items) {
-				const itemData = data?.item ?? data;
-				const item = sourceActor.items.get(itemData._id ?? itemData.id);
-				const handler = Utilities.getItemTypeHandler(CONSTANTS.ITEM_TYPE_METHODS.TRANSFER, item.type);
-				if (!handler) continue;
-				handler({ item, items: newItems });
+				const { _id, id } = data.item ?? data;
+				if (!sourceActor.items.get(_id ?? id)) {
+					throw Helpers.custom_error("The requested item is no longer in the source pile.");
+				}
 			}
-			newItems.forEach(newItem => {
-				if (items.some(item => (item?.id ?? item?.item?._id) === newItem._id)) return;
-				items.push({
-					id: newItem._id,
-					flags: undefined,
-					quantity: Utilities.getItemQuantity(newItem)
+			const sourceTransaction = new Transaction(sourceActor);
+			if (SYSTEMS.DATA.ITEM_TYPE_HANDLERS) {
+				const newItems = [];
+				for (const data of items) {
+					const itemData = data?.item ?? data;
+					const item = sourceActor.items.get(itemData._id ?? itemData.id);
+					const handler = Utilities.getItemTypeHandler(CONSTANTS.ITEM_TYPE_METHODS.TRANSFER, item.type);
+					if (!handler) continue;
+					handler({ item, items: newItems });
+				}
+				newItems.forEach(newItem => {
+					if (items.some(item => (item?.id ?? item?.item?._id) === newItem._id)) return;
+					items.push({
+						id: newItem._id,
+						flags: undefined,
+						quantity: Utilities.getItemQuantity(newItem)
+					})
 				})
-			})
-		}
-		await sourceTransaction.appendItemChanges(items, { remove: true });
+			}
+			await sourceTransaction.appendItemChanges(items, { remove: true });
 
-		const sourceUpdates = sourceTransaction.prepare();
+			const sourceUpdates = sourceTransaction.prepare();
+			for (const { item, quantity } of sourceUpdates.itemDeltas) {
+				if (Utilities.hasItemQuantity(item) && -quantity > Utilities.getItemQuantity(sourceActor.items.get(item._id))) {
+					throw Helpers.custom_error("The source pile no longer has the requested quantity.");
+				}
+			}
 
-		const targetTransaction = new Transaction(targetActor);
-		await targetTransaction.appendItemChanges(sourceUpdates.itemDeltas);
-		const targetUpdates = targetTransaction.prepare();
+			const targetTransaction = new Transaction(targetActor);
+			await targetTransaction.appendItemChanges(sourceUpdates.itemDeltas);
+			const targetUpdates = targetTransaction.prepare();
 
-		const hookResult = Helpers.hooks.call(CONSTANTS.HOOKS.ITEM.PRE_TRANSFER, sourceActor, sourceUpdates, targetActor, targetUpdates, interactionId);
-		if (hookResult === false) return false;
-
-		await sourceTransaction.commit();
-		const { itemDeltas } = await targetTransaction.commit();
+			const hookResult = Helpers.hooks.call(CONSTANTS.HOOKS.ITEM.PRE_TRANSFER, sourceActor, sourceUpdates, targetActor, targetUpdates, interactionId);
+			if (hookResult === false) return false;
+			const result = await Transaction.commitTransfer(sourceTransaction, targetTransaction);
+			return { ...result, sourceActor, targetActor };
+		});
+		if (transfer === false) return false;
+		const { itemDeltas, sourceActor, targetActor } = transfer;
 
 		await ItemPileSocket.callHook(CONSTANTS.HOOKS.ITEM.TRANSFER, sourceUuid, targetUuid, itemDeltas, userId, interactionId);
 
@@ -362,24 +384,27 @@ export default class PrivateAPI {
 		itemFilters = false, skipVaultLogging = false, interactionId = false
 	} = {}) {
 
-		const sourceActor = Utilities.getActor(sourceUuid);
-		const targetActor = Utilities.getActor(targetUuid);
+		const transfer = await Transaction.queueInventoryMutation(async () => {
+			const sourceActor = Utilities.getActor(sourceUuid);
+			const targetActor = Utilities.getActor(targetUuid);
 
-		const itemsToTransfer = PileUtilities.getActorItems(sourceActor, { itemFilters }).map(item => item.toObject());
+			const itemsToTransfer = PileUtilities.getActorItems(sourceActor, { itemFilters }).map(item => item.toObject());
 
-		const sourceTransaction = new Transaction(sourceActor);
-		await sourceTransaction.appendItemChanges(itemsToTransfer, { remove: true });
-		const sourceUpdates = sourceTransaction.prepare();
+			const sourceTransaction = new Transaction(sourceActor);
+			await sourceTransaction.appendItemChanges(itemsToTransfer, { remove: true });
+			const sourceUpdates = sourceTransaction.prepare();
 
-		const targetTransaction = new Transaction(targetActor);
-		await targetTransaction.appendItemChanges(sourceUpdates.itemDeltas);
-		const targetUpdates = targetTransaction.prepare();
+			const targetTransaction = new Transaction(targetActor);
+			await targetTransaction.appendItemChanges(sourceUpdates.itemDeltas);
+			const targetUpdates = targetTransaction.prepare();
 
-		const hookResult = Helpers.hooks.call(CONSTANTS.HOOKS.ITEM.PRE_TRANSFER_ALL, sourceActor, sourceUpdates, targetActor, targetUpdates, userId);
-		if (hookResult === false) return false;
-
-		await sourceTransaction.commit();
-		const { itemDeltas } = await targetTransaction.commit();
+			const hookResult = Helpers.hooks.call(CONSTANTS.HOOKS.ITEM.PRE_TRANSFER_ALL, sourceActor, sourceUpdates, targetActor, targetUpdates, userId);
+			if (hookResult === false) return false;
+			const result = await Transaction.commitTransfer(sourceTransaction, targetTransaction);
+			return { ...result, sourceActor, targetActor };
+		});
+		if (transfer === false) return false;
+		const { itemDeltas, sourceActor, targetActor } = transfer;
 
 		await ItemPileSocket.callHook(CONSTANTS.HOOKS.ITEM.TRANSFER_ALL, sourceUuid, targetUuid, itemDeltas, userId, interactionId);
 
@@ -959,39 +984,42 @@ export default class PrivateAPI {
 
 	static async _transferEverything(sourceUuid, targetUuid, userId, { itemFilters = false, interactionId } = {}) {
 
-		const sourceActor = Utilities.getActor(sourceUuid);
-		const targetActor = Utilities.getActor(targetUuid);
+		const transfer = await Transaction.queueInventoryMutation(async () => {
+			const sourceActor = Utilities.getActor(sourceUuid);
+			const targetActor = Utilities.getActor(targetUuid);
 
-		const itemsToTransfer = PileUtilities.getActorItems(sourceActor, { itemFilters }).map(item => item.toObject());
+			const itemsToTransfer = PileUtilities.getActorItems(sourceActor, { itemFilters }).map(item => item.toObject());
 
-		const sourceCurrencies = PileUtilities.getActorCurrencies(sourceActor);
+			const sourceCurrencies = PileUtilities.getActorCurrencies(sourceActor);
 
-		const itemCurrenciesToTransfer = sourceCurrencies
-			.filter(currency => currency.type === "item")
-			.map(currency => ({ id: currency.id, quantity: currency.quantity }));
+			const itemCurrenciesToTransfer = sourceCurrencies
+				.filter(currency => currency.type === "item")
+				.map(currency => ({ id: currency.id, quantity: currency.quantity }));
 
-		const attributesToTransfer = sourceCurrencies
-			.filter(entry => entry.type === "attribute")
-			.map(currency => ({ path: currency.data.path, quantity: currency.quantity }));
+			const attributesToTransfer = sourceCurrencies
+				.filter(entry => entry.type === "attribute")
+				.map(currency => ({ path: currency.data.path, quantity: currency.quantity }));
 
-		const sourceTransaction = new Transaction(sourceActor);
-		await sourceTransaction.appendItemChanges(itemsToTransfer, { remove: true });
-		await sourceTransaction.appendItemChanges(itemCurrenciesToTransfer, {
-			remove: true, type: "currency"
+			const sourceTransaction = new Transaction(sourceActor);
+			await sourceTransaction.appendItemChanges(itemsToTransfer, { remove: true });
+			await sourceTransaction.appendItemChanges(itemCurrenciesToTransfer, {
+				remove: true, type: "currency"
+			});
+			await sourceTransaction.appendDocumentChanges(attributesToTransfer, { remove: true, type: "currency" });
+			const sourceUpdates = sourceTransaction.prepare();
+
+			const targetTransaction = new Transaction(targetActor);
+			await targetTransaction.appendItemChanges(sourceUpdates.itemDeltas);
+			await targetTransaction.appendDocumentChanges(sourceUpdates.attributeDeltas);
+			const targetUpdates = targetTransaction.prepare();
+
+			const hookResult = Helpers.hooks.call(CONSTANTS.HOOKS.PRE_TRANSFER_EVERYTHING, sourceActor, sourceUpdates, targetActor, targetUpdates, interactionId);
+			if (hookResult === false) return false;
+			const result = await Transaction.commitTransfer(sourceTransaction, targetTransaction);
+			return { ...result, sourceActor, targetActor };
 		});
-		await sourceTransaction.appendDocumentChanges(attributesToTransfer, { remove: true, type: "currency" });
-		const sourceUpdates = sourceTransaction.prepare();
-
-		const targetTransaction = new Transaction(targetActor);
-		await targetTransaction.appendItemChanges(sourceUpdates.itemDeltas);
-		await targetTransaction.appendDocumentChanges(sourceUpdates.attributeDeltas);
-		const targetUpdates = targetTransaction.prepare();
-
-		const hookResult = Helpers.hooks.call(CONSTANTS.HOOKS.PRE_TRANSFER_EVERYTHING, sourceActor, sourceUpdates, targetActor, targetUpdates, interactionId);
-		if (hookResult === false) return false;
-
-		await sourceTransaction.commit();
-		const { itemDeltas, attributeDeltas } = await targetTransaction.commit();
+		if (transfer === false) return false;
+		const { itemDeltas, attributeDeltas, sourceActor, targetActor } = transfer;
 
 		await ItemPileSocket.executeForEveryone(ItemPileSocket.HANDLERS.CALL_HOOK, CONSTANTS.HOOKS.TRANSFER_EVERYTHING, sourceUuid, targetUuid, itemDeltas, attributeDeltas, userId, interactionId);
 
