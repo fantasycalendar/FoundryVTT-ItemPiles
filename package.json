@@ -31,6 +31,7 @@
   ],
   "scripts": {
     "build": "vite build",
-    "dev": "vite"
+    "dev": "vite",
+    "test": "node --experimental-vm-modules --test tests/item-transfer.test.mjs"
   }
 }
