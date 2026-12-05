@@ -52,7 +52,7 @@
 		<div>{localize("ITEM-PILES.General.Short")}</div>
 		<div>{localize("ITEM-PILES.General.Icon")}</div>
 		<div>{localize("ITEM-PILES.General.Data")}</div>
-		<div data-tooltip={localize("ITEM-PILES.Applications.CurrenciesEditor.KeptOnHint")}>
+		<div>
 			{localize("ITEM-PILES.Applications.CurrenciesEditor.KeptOn")}
 		</div>
 		<div><a on:click={() => store.addAttribute()}><i class="fas fa-plus"></i></a></div>

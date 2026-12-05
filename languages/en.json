@@ -462,7 +462,7 @@
         "ItemPath": "Item path",
         "ItemPathHint": "The property path on these items where this currency's amount is kept, such as system.currency.gp.",
         "KeptOn": "Kept on",
-        "KeptOnHint": "Where this currency's amounts are kept, in spending order. Income goes to the first that can hold it. Drag to reorder.",
+        "KeptOnExplanation": "\"Kept on\" lists where each currency is kept: on the actor, or on items set up as \"Currency Holders\". Money is spent in the order shown, and income goes to the first that can hold it.",
         "ItemStacks": "Item stacks",
         "AddStore": "Add where it's kept",
         "Reorder": "Drag to reorder",

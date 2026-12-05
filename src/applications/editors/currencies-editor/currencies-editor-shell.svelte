@@ -60,8 +60,12 @@
 			{localize("ITEM-PILES.Applications.CurrenciesEditor.ExplanationSmallAttributes")}
 		</p>
 
-		<p class="small item-piles-bottom-divider">
+		<p class="small">
 			{localize("ITEM-PILES.Applications.CurrenciesEditor.ExplanationSmallItems")}
+		</p>
+
+		<p class="small item-piles-bottom-divider">
+			{localize("ITEM-PILES.Applications.CurrenciesEditor.KeptOnExplanation")}
 		</p>
 
 		<CurrencyList {store} {holderTypes}/>
