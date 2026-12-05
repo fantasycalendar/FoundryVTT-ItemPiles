@@ -151,6 +151,8 @@
 
 		<p>{L("Explanation")}</p>
 
+		<p class="small item-piles-bottom-divider">{L("ExplanationSmallFilters")}</p>
+
 		<div class="item-piles-sortable-list-columns header item-piles-holder-list-header">
 			<div>{L("Name")}</div>
 			<div>
@@ -181,7 +183,7 @@
 						<col class="custom-small"/>
 					</colgroup>
 					<tr class="item-piles-holder-columns">
-						<th data-tooltip={L("WhichItemsHint")}>{localize("ITEM-PILES.Applications.FilterEditor.Path")}</th>
+						<th>{localize("ITEM-PILES.Applications.FilterEditor.Path")}</th>
 						<th>{localize("ITEM-PILES.Applications.FilterEditor.Filters")}</th>
 						<th>
 							<a class="item-piles-clickable" data-action="add-filter" on:click={() => addFilter(holderType)}>
@@ -218,7 +220,8 @@
 				</DropZone>
 
 				<div class="item-piles-holder-options">
-					<label><input type="checkbox" name="deleteWhenEmpty" bind:checked={holderType.deleteWhenEmpty}/>
+					<label data-tooltip={L("DeleteWhenSpentHint")}>
+						<input type="checkbox" name="deleteWhenEmpty" bind:checked={holderType.deleteWhenEmpty}/>
 						{L("DeleteWhenSpent")}</label>
 					<label data-tooltip={L("PlayersCreateHint")}>
 						<input type="checkbox" name="playersCreate" bind:checked={holderType.playersCreate}/>
@@ -268,6 +271,10 @@
 </ApplicationShell>
 
 <style lang="scss">
+
+  .small {
+    font-size: 0.75rem;
+  }
 
   .item-piles-holder-list-header {
     grid-template-columns: 1fr 28px;
