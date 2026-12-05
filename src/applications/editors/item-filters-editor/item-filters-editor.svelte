@@ -63,7 +63,7 @@
 					</td>
 					<td><input type="text" required placeholder="class, spell, feat" bind:value="{filters}"/></td>
 					<td class="custom-small">
-						<button type="button" on:click={remove(index)}><i class="fas fa-times"></i></button>
+						<button class="item-piles-icon-button" type="button" on:click={remove(index)}><i class="fas fa-times"></i></button>
 					</td>
 				</tr>
 			{/each}

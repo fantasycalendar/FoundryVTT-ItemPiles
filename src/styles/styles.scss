@@ -185,6 +185,23 @@ body.theme-dark .item-piles-window {
 
 /* ----------------------- Generic ----------------------- */
 
+body.game .app button.item-piles-icon-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  width: auto;
+  height: var(--item-piles-icon-button-size, 28px);
+  min-height: 0;
+  aspect-ratio: 1;
+  padding: 0;
+
+  > i {
+    margin: 0;
+    font-size: var(--item-piles-icon-button-icon-size, 16px);
+  }
+}
+
 .merchant-left-pane .prosemirror {
   display: block;
 

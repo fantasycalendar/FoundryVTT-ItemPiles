@@ -366,19 +366,19 @@
 					<div style="max-width: 100%; overflow: hidden; text-overflow: ellipsis;">
 						<strong style="max-width:100%; word-break: break-all;">{$tables[table.uuid].name}</strong>
 					</div>
-					<button class="item-piles-rolled-item-button"
+					<button class="item-piles-rolled-item-button item-piles-icon-button"
 					        on:click={() => { removeTable(table.uuid) }}
 					        data-fast-tooltip={localize("ITEM-PILES.Merchant.ToolTipRemoveTable")}
 					>
 						<i class="fas fa-trash" style="color: var(--item-piles-danger);"></i>
 					</button>
-					<button class="item-piles-rolled-item-button"
+					<button class="item-piles-rolled-item-button item-piles-icon-button"
 					        on:click={() => { table.open = !table.open; }}
 					        data-fast-tooltip={localize("ITEM-PILES.Merchant.TooltipConfigureTable")}
 					>
 						<i class="fas fa-cog"></i>
 					</button>
-					<button class="item-piles-rolled-item-button"
+					<button class="item-piles-rolled-item-button item-piles-icon-button"
 					        on:click={() => { table.open = false; evaluateTable(table, keepRolled); }}
 					        data-fast-tooltip={localize("ITEM-PILES.Merchant.TooltipRollTable")}
 					        style="margin-right:0;">
@@ -618,6 +618,8 @@
   }
 
   .item-piles-rolled-item-button {
+    --item-piles-icon-button-size: 22px;
+    --item-piles-icon-button-icon-size: 1em;
     min-height: 22px;
     min-width: 22px;
     margin: 2px;

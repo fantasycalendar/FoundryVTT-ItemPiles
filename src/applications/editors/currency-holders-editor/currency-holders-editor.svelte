@@ -168,7 +168,7 @@
 					<input type="text" name="name" placeholder={L("Name")} bind:value={holderType.name}/>
 					<span class="item-piles-holder-remove-wrap"
 					      data-tooltip={keptOn.has(holderType.id) ? L("StoresCurrency", { currency: keptOn.get(holderType.id).join(", ") }) : null}>
-						<button type="button" class="item-piles-holder-remove delete-button" data-action="delete-holder"
+						<button type="button" class="item-piles-holder-remove delete-button item-piles-icon-button" data-action="delete-holder"
 						        disabled={keptOn.has(holderType.id)}
 						        on:click={() => removeHolderType(index)}>
 							<i class="fas fa-trash"></i>
@@ -196,7 +196,7 @@
 							<td><PropertyPathInput name="path" placeholder="type" templateType="Item" bind:value={entry.path}/></td>
 							<td><input type="text" name="filters" placeholder="loot, container" bind:value={entry.filters}/></td>
 							<td>
-								<button type="button" class="delete-button" on:click={() => removeFilter(holderType, filterIndex)}>
+								<button type="button" class="delete-button item-piles-icon-button" on:click={() => removeFilter(holderType, filterIndex)}>
 									<i class="fas fa-times"></i>
 								</button>
 							</td>
@@ -210,7 +210,7 @@
 						<div class="item-piles-holder-item-row">
 							<img class="item-piles-img" src={holderType.createItem.img}/>
 							<span>{holderType.createItem.name}</span>
-							<button type="button" class="delete-button" on:click={() => clearItem(holderType)}>
+							<button type="button" class="delete-button item-piles-icon-button" on:click={() => clearItem(holderType)}>
 								<i class="fas fa-times"></i>
 							</button>
 						</div>

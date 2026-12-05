@@ -103,7 +103,7 @@
 					{/if}
 				</div>
 				<div>
-					<button type="button" class="delete-button" on:click={() => store.removeEntry(index)}>
+					<button type="button" class="delete-button item-piles-icon-button" on:click={() => store.removeEntry(index)}>
 						<i class="fas fa-times"></i>
 					</button>
 				</div>

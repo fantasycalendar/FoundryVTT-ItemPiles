@@ -229,7 +229,7 @@
 						{/if}
 					</div>
 					<div>
-						<button type="button" on:click={() => removeEntry(index)}><i class="fas fa-times"></i></button>
+						<button class="item-piles-icon-button" type="button" on:click={() => removeEntry(index)}><i class="fas fa-times"></i></button>
 					</div>
 				</div>
 			{/each}

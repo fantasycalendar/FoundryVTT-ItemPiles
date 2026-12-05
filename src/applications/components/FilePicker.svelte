@@ -40,7 +40,7 @@
 	{#if showInput}
 		<input type="text" placeholder="{placeholder}" bind:value="{value}"/>
 	{/if}
-	<button on:click={handleClick} type="button" title="{localize('ITEM-PILES.Hints.CtrlClear')}"><i
+	<button class="item-piles-icon-button" on:click={handleClick} type="button" title="{localize('ITEM-PILES.Hints.CtrlClear')}"><i
 		class="fas fa-file-import"></i></button>
 </div>
 

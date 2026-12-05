@@ -165,7 +165,7 @@
 				<span class="item-piles-store-chip-name">{label(store, holderChoices)}</span>
 			{/if}
 			{#if item.stores.length > 1}
-				<button type="button" class="item-piles-store-remove" data-action="remove-store"
+				<button type="button" class="item-piles-store-remove item-piles-icon-button" data-action="remove-store"
 				        aria-label={L("RemoveStore")} data-tooltip={L("RemoveStore")}
 				        on:click|stopPropagation={() => remove(index)}>
 					<i class="fas fa-times"></i>
@@ -240,11 +240,13 @@
   }
 
   .item-piles-store-remove {
+    --item-piles-icon-button-size: auto;
+    --item-piles-icon-button-icon-size: 0.8em;
     flex: 0 0 auto;
     width: auto;
     height: auto;
     min-height: 0;
-    margin: 0 -0.2rem 0 0;
+    margin: 0 -0.1rem 0 0.1rem;
     padding: 0 0.1rem;
     border: none;
     background: none;
