@@ -1,6 +1,7 @@
 import CONSTANTS from "./constants/constants.js";
 import SETTINGS from "./constants/settings.js";
 import * as Helpers from "./helpers/helpers.js";
+import * as PileUtilities from "./helpers/pile-utilities.js";
 import { SYSTEMS } from "./systems.js";
 import { SettingsShim, SettingsApp } from "./applications/settings-app/settings-app.js";
 import { TJSDialog } from "#runtime/svelte/application";
@@ -29,6 +30,8 @@ export async function applyDefaultSettings() {
 		await Helpers.setSetting(name, data.default);
 	}
 	await Helpers.setSetting(SETTINGS.SYSTEM_VERSION, SYSTEMS.DATA.VERSION ?? "");
+	const containerSetup = getSystemContainerSetup(SYSTEMS.DATA, getWorldCurrencyLists());
+	if (containerSetup) await writeHolderSetup(containerSetup);
 	await patchCurrencySettings();
 }
 
@@ -179,6 +182,31 @@ export function getSystemContainerSetup(systemData, {
 		currencies: keepOnContainers(lists[0]),
 		secondaryCurrencies: keepOnContainers(lists[1])
 	};
+}
+
+function getWorldCurrencyLists() {
+	return {
+		currencies: Helpers.getSetting(SETTINGS.CURRENCIES),
+		secondaryCurrencies: Helpers.getSetting(SETTINGS.SECONDARY_CURRENCIES)
+	};
+}
+
+// Runs the checks the currency setters run, then writes the holder types first so that the stores name holder types
+// that exist. Returns whether it wrote.
+async function writeHolderSetup({ holderTypes, currencies, secondaryCurrencies }) {
+	const problems = PileUtilities.validateCurrencyHolders(holderTypes).concat(
+		PileUtilities.getCurrencySetupProblems({ currencies, secondaryCurrencies, holderTypes })
+			.map(PileUtilities.describeCurrencySetupProblem)
+	);
+	if (problems.length) {
+		Helpers.debug(`Skipping the currency holder setup: ${problems[0]}`);
+		return false;
+	}
+
+	await Helpers.setSetting(SETTINGS.CURRENCY_HOLDERS, holderTypes);
+	await Helpers.setSetting(SETTINGS.CURRENCIES, currencies);
+	await Helpers.setSetting(SETTINGS.SECONDARY_CURRENCIES, secondaryCurrencies);
+	return true;
 }
 
 const cssVariableSheet = new CSSStyleSheet();
