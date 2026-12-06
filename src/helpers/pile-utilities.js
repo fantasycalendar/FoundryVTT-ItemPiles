@@ -2545,7 +2545,8 @@ export function getPriceData({
 	buyerFlagData = false,
 	itemFlagData = false,
 	quantity = 1,
-	secondaryPrices = false
+	secondaryPrices = false,
+	buyerCurrencyCache = null
 } = {}) {
 
 	let priceData = [];
@@ -2798,7 +2799,10 @@ export function getPriceData({
 	const buyerInfiniteCurrencies = buyerFlagData?.infiniteCurrencies;
 	const buyerInfiniteQuantity = buyerFlagData?.infiniteQuantity;
 
-	const recipientCurrencies = getActorCurrencies(buyer, { currencyList, getAll: true, includeHolders: true });
+	// A buyerCurrencyCache is a Map shared by the price reads of one refresh, keyed by currency list.
+	const recipientCurrencies = buyerCurrencyCache?.get(currencyList)
+		?? getActorCurrencies(buyer, { currencyList, getAll: true, includeHolders: true });
+	if (buyerCurrencyCache) buyerCurrencyCache.set(currencyList, recipientCurrencies);
 	const totalCurrencies = recipientCurrencies
 		.filter(currency => !currency.secondary && currency.exchangeRate !== undefined)
 		.map(currency => currency.quantity * currency.exchangeRate).reduce((acc, num) => acc + num, 0);

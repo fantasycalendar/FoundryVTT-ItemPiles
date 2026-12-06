@@ -187,8 +187,9 @@ export default class MerchantStore extends ItemPileStore {
 	refreshItemPrices() {
 		const pileData = get(this.pileData);
 		const recipientPileData = get(this.recipientPileData);
+		const buyerCurrencyCache = new Map();
 		get(this.allItems).forEach(item => {
-			item.refreshPriceData(pileData, recipientPileData);
+			item.refreshPriceData(pileData, recipientPileData, buyerCurrencyCache);
 		});
 	}
 
@@ -488,7 +489,7 @@ class PileMerchantItem extends PileItem {
 
 	}
 
-	refreshPriceData(sellerFlagData, buyerFlagData) {
+	refreshPriceData(sellerFlagData, buyerFlagData, buyerCurrencyCache = null) {
 
 		const quantityToBuy = get(this.quantityToBuy);
 		const itemFlagData = get(this.itemFlagData);
@@ -502,7 +503,8 @@ class PileMerchantItem extends PileItem {
 			sellerFlagData,
 			buyerFlagData,
 			itemFlagData,
-			quantity: wholeItem ? PileUtilities.getWholeItemPriceQuantity(this.item) : quantityToBuy
+			quantity: wholeItem ? PileUtilities.getWholeItemPriceQuantity(this.item) : quantityToBuy,
+			buyerCurrencyCache
 		});
 
 		let selectedPriceGroup = get(this.selectedPriceGroup);
