@@ -158,9 +158,19 @@ export default class Transaction {
 				const fits = unpositioned || PileUtilities.areItemsColliding(item, itemData);
 				return fits && PileUtilities.canItemStack(item, this.document);
 			});
-		} else {
+		} else if (remove) {
 			existingItem = this.document.items.get(itemData._id ?? itemData.id)
 				|| Utilities.findSimilarItem(this.document.items, itemData);
+		} else {
+			// Received items stack onto a top-level item first. A received currency only stacks at the top level,
+			// where it counts as the document's own money.
+			const topLevelItems = PileUtilities.getTopLevelItems(this.document);
+			const byId = this.document.items.get(itemData._id ?? itemData.id);
+			existingItem = (byId && topLevelItems.includes(byId) ? byId : false)
+				|| Utilities.findSimilarItem(topLevelItems, itemData);
+			if (!existingItem && type !== "currency") {
+				existingItem = byId || Utilities.findSimilarItem(this.document.items, itemData);
+			}
 		}
 		if (existingItem) return { existingItem };
 		const creations = Array.from(this.items.values()).filter(change => change.isNew && !change.holderType);
