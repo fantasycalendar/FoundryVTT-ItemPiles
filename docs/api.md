@@ -998,7 +998,7 @@ Transfers all items between the source and the target.
 
 `game.itempiles.API.setAttributes(target, attributes, options)` ⇒ `Promise<object>`
 
-Sets attributes on an actor. Setting a currency applies the difference from the actor's total, holders included: an increase is received like any income, a decrease is spent in spending order.
+Sets attributes on an actor. A currency kept on the actor has only the actor's own value set, and its holders are left as they are. A currency kept only on holders is set as a total: an increase is received like any income, a decrease is spent in spending order. To set a currency's total, holders included, use [updateCurrencies](#updateCurrencies).
 
 **Returns**: `Promise<object>` - An object with each attribute path and how much its quantity changed, such as `-7` when 10 is set to 3
 
@@ -1034,7 +1034,7 @@ Adds attributes on an actor. Currency keys are added or removed as money, holder
 
 `game.itempiles.API.removeAttributes(target, attributes, options)` ⇒ `Promise<object>`
 
-Subtracts attributes on the target. Currency keys are added or removed as money, holders included: an increase is received like any income, a decrease is spent in spending order. Removing more of a currency than the actor has, holders included, throws an error and changes nothing.
+Subtracts attributes on the target. A currency kept on the actor is subtracted from the actor's own value, even below zero where the system allows it, and its holders are left as they are. A currency kept only on holders is spent in spending order, and removing more of it than the holders have throws an error and changes nothing. To spend money from holders too, use [removeCurrencies](#removeCurrencies).
 
 **Returns
 **: `Promise<object>` - An array containing a key value pair of the attribute path and the quantity of that attribute that was removed

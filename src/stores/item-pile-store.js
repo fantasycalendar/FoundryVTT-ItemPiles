@@ -707,14 +707,18 @@ export default class ItemPileStore {
 
 			if (!game.user.isGM) return;
 
-			if (!foundry.utils.isEmpty(currencies.attributes)) {
-				await game.itempiles.API.setAttributes(source, currencies.attributes, { interactionId: this.interactionId })
-			}
-			const itemAmounts = currencies.items
+			const sourceCurrencies = PileUtilities.getActorCurrencies(source, { getAll: true });
+			const attributeEntries = Object.entries(currencies.attributes ?? {})
+				.map(([path, quantity]) => {
+					const currency = sourceCurrencies.find(currency => currency.type === "attribute" && currency.path === path);
+					return currency && { abbreviation: currency.abbreviation, quantity };
+				})
+				.filter(Boolean);
+			const amounts = attributeEntries.concat(currencies.items)
 				.map(currency => `${currency.quantity}${currency.abbreviation.replace("{#}", "").trim()}`)
 				.join(" ");
-			if (itemAmounts) {
-				await game.itempiles.API.updateCurrencies(source, itemAmounts, { interactionId: this.interactionId })
+			if (amounts) {
+				await game.itempiles.API.updateCurrencies(source, amounts, { interactionId: this.interactionId })
 			}
 
 		} else {

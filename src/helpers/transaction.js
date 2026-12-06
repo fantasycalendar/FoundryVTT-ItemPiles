@@ -249,8 +249,9 @@ export default class Transaction {
 	}
 
 	// The attribute currencies of the document's actor move as money, by key (getCurrencySources and
-	// getCurrencyReceiver); every other path is a plain value on the document.
-	async appendAttributeChanges(attributes, { set = false, remove = false, onlyDelta = false } = {}) {
+	// getCurrencyReceiver); every other path is a plain value on the document. With ownValue, a currency with a value on
+	// the actor is also a plain value, so only currencies kept solely on holders move as money.
+	async appendAttributeChanges(attributes, { set = false, remove = false, onlyDelta = false, ownValue = false } = {}) {
 		this.payload = null;
 		const currencyKeys = this.document instanceof Item
 			? new Set()
@@ -258,7 +259,8 @@ export default class Transaction {
 		const currencies = [];
 		const others = [];
 		for (const { path, quantity } of cleanAttributes(attributes)) {
-			if (currencyKeys.has(path)) {
+			const moveAsMoney = currencyKeys.has(path) && (!ownValue || PileUtilities.isHolderOnlyCurrency(this.document, path));
+			if (moveAsMoney) {
 				currencies.push({ type: "attribute", data: { path }, quantity });
 			} else {
 				others.push({ path, quantity });

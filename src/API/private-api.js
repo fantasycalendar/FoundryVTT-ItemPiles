@@ -714,7 +714,7 @@ export default class PrivateAPI {
 		const targetDocument = Utilities.getDocument(targetUuid);
 
 		const transaction = new Transaction(targetDocument, holderCreation(userId));
-		await transaction.appendAttributeChanges(attributes, { set: true });
+		await transaction.appendAttributeChanges(attributes, { set: true, ownValue: true });
 		const changes = transaction.prepare();
 
 		const hookResult = Helpers.hooks.call(CONSTANTS.HOOKS.ATTRIBUTE.PRE_SET, targetDocument, changes.documentChanges, interactionId, changes);
@@ -786,7 +786,7 @@ export default class PrivateAPI {
 		const targetDocument = Utilities.getDocument(targetUuid);
 
 		const transaction = new Transaction(targetDocument, holderCreation(userId));
-		await transaction.appendAttributeChanges(attributes, { remove: true });
+		await transaction.appendAttributeChanges(attributes, { remove: true, ownValue: true });
 		const changes = transaction.prepare();
 
 		const hookResult = Helpers.hooks.call(CONSTANTS.HOOKS.ATTRIBUTE.PRE_REMOVE, targetDocument, changes.documentChanges, interactionId, changes);

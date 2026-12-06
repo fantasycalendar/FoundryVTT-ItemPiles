@@ -1782,7 +1782,7 @@ class API {
 				if (typeof attribute !== "string") {
 					throw Helpers.custom_error(`removeAttributes | Each attribute in the array must be of type string`);
 				}
-				attributesToSend[attribute] = currencyPaths.has(attribute)
+				attributesToSend[attribute] = PileUtilities.isHolderOnlyCurrency(targetActor, attribute)
 					? PileUtilities.getAttributeCurrencyQuantity(targetActor, attribute)
 					: Number(foundry.utils.getProperty(targetActor, attribute));
 			});
