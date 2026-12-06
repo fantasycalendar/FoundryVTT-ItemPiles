@@ -571,7 +571,7 @@
         "OnlyItems": "Only items can be dropped here.",
         "StoresCurrency": "{currency} is kept on these items. Remove it from \"Kept on\" in the \"Currencies\" editor before deleting.",
         "DeleteWhenSpent": "Delete when empty",
-        "DeleteWhenSpentHint": "When enabled, the item is deleted once its money is spent.",
+        "DeleteWhenSpentHint": "When enabled, the item is deleted once its money is spent and nothing is stored in it.",
         "PlayersCreate": "Players can create",
         "PlayersCreateHint": "When enabled, a player receiving money on their own character gets a new item of this kind if they have none.",
         "NotSoldByMerchants": "Not sold by merchants",

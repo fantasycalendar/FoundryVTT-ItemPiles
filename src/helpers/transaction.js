@@ -531,10 +531,23 @@ export default class Transaction {
 				...PileUtilities.getHolderAmounts(change.source, change.holderType, this.document),
 				...getFieldValues(change)
 			};
-			if (Object.values(amounts).every(amount => amount <= 0)) return true;
+			if (Object.values(amounts).every(amount => amount <= 0) && !this.hasStoredItems(change.source)) return true;
 		}
 		if (change.holderType || change.keepIfZero) return false;
 		return change.hasQuantityChange && change.quantity.value <= 0;
+	}
+
+	// Whether another item stays stored in `item` after this transaction.
+	hasStoredItems(item) {
+		const containedPath = Utilities.getItemTypeHandler(CONSTANTS.ITEM_TYPE_METHODS.IS_CONTAINED_PATH);
+		if (!containedPath || !item?.id) return false;
+		return this.document.items.some(other => {
+			if (other.id === item.id || foundry.utils.getProperty(other, containedPath) !== item.id) return false;
+			const change = this.items.get(other.id);
+			if (!change) return true;
+			if (change.dataUpdates && Object.hasOwn(change.dataUpdates, containedPath)) return false;
+			return !this.shouldItemBeDeleted(change);
+		});
 	}
 
 	getItemFieldUpdates(change) {
