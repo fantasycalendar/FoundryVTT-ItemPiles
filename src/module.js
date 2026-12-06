@@ -3,7 +3,7 @@ import "./styles/styles.scss";
 import CONSTANTS from "./constants/constants.js";
 import registerUIOverrides from "./foundry-ui-overrides.js";
 import { registerLibwrappers, registerSystemLibwrappers } from "./libwrapper.js";
-import { applySystemSpecificStyles, checkSystem, patchCurrencySettings, registerSettings, seedVaultStyles } from "./settings.js";
+import { applySystemSpecificStyles, checkSystem, patchCurrencySettings, registerSettings, seedContainerHolders, seedVaultStyles } from "./settings.js";
 import { registerHotkeysPost, registerHotkeysPre } from "./hotkeys.js";
 import Socket from "./socket.js";
 import API from "./API/api.js";
@@ -146,6 +146,7 @@ Hooks.once(CONSTANTS.HOOKS.READY, async () => {
 			await patchCurrencySettings();
 			await seedVaultStyles();
 			await runMigrations();
+			await seedContainerHolders();
 		}
 
 		if (SYSTEMS.DATA.SYSTEM_HOOKS) {

@@ -57,6 +57,7 @@ const SETTINGS = {
 	SYSTEM_VERSION: "systemVersion",
 	CUSTOM_ITEM_CATEGORIES: "customItemCategories",
 	VAULT_STYLES_SEEDED: "vaultStylesSeeded",
+	CONTAINER_HOLDERS_SETUP: "containerHoldersSetup",
 
 	HIDE_TOKEN_BORDER_OPTIONS: {
 		EVERYONE: "everyone",
@@ -392,6 +393,13 @@ const SETTINGS = {
 			config: false,
 			default: false,
 			type: Boolean
+		},
+
+		[SETTINGS.CONTAINER_HOLDERS_SETUP]: {
+			scope: "world",
+			config: false,
+			default: {},
+			type: Object
 		},
 
 		[SETTINGS.OUTPUT_TO_CHAT]: {

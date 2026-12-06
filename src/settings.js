@@ -209,6 +209,61 @@ async function writeHolderSetup({ holderTypes, currencies, secondaryCurrencies }
 	return true;
 }
 
+/**
+ * The integration's CURRENCY_HOLDERS, and the currency lists with the stores of the integration's currencies, matched
+ * by key (mergeCurrencyLists). Currencies the integration doesn't name keep their stores. Null when the integration
+ * has no CURRENCY_HOLDERS.
+ */
+function getIntegrationHolderSetup(systemData, { currencies, secondaryCurrencies }) {
+	const holderTypes = systemData?.CURRENCY_HOLDERS;
+	if (!Array.isArray(holderTypes) || !holderTypes.length) return null;
+
+	const storesOf = list => (Array.isArray(list) ? list : [])
+		.filter(currency => currency?.stores !== undefined)
+		.map(currency => ({
+			data: currency.data?.key !== undefined ? { key: currency.data.key } : { path: currency.data?.path },
+			stores: currency.stores
+		}));
+	return {
+		holderTypes: foundry.utils.deepClone(holderTypes),
+		currencies: mergeCurrencyLists(currencies, storesOf(systemData.CURRENCIES)),
+		secondaryCurrencies: mergeCurrencyLists(secondaryCurrencies, storesOf(systemData.SECONDARY_CURRENCIES))
+	};
+}
+
+function announceHolderSetup(holderTypes) {
+	const names = holderTypes.map(holderType => foundry.utils.escapeHTML(holderType.name || holderType.id)).join(", ");
+	return ChatMessage.implementation.create({
+		content: `<p>${game.i18n.format("ITEM-PILES.Chat.CurrencyHoldersSetUp", { holders: names })}</p>`,
+		whisper: game.users.filter(user => user.isGM).map(user => user.id)
+	});
+}
+
+/**
+ * Sets up currency holders once in a world without holder types: the integration's CURRENCY_HOLDERS and the stores of
+ * its currencies, or the containers holder type (getSystemContainerSetup), and tells the GMs. A setup with problems is
+ * tried again on the next load.
+ */
+export async function seedContainerHolders() {
+	if (!SYSTEMS.HAS_SYSTEM_SUPPORT || !Helpers.isResponsibleGM()) return;
+	if (Helpers.getSetting(SETTINGS.CONTAINER_HOLDERS_SETUP)?.seeded) return;
+
+	if (Helpers.getSetting(SETTINGS.CURRENCY_HOLDERS)?.length) {
+		return Helpers.setSetting(SETTINGS.CONTAINER_HOLDERS_SETUP, { seeded: true });
+	}
+
+	const lists = getWorldCurrencyLists();
+	const integrationSetup = getIntegrationHolderSetup(SYSTEMS.DATA, lists);
+	const setup = integrationSetup ?? getSystemContainerSetup(SYSTEMS.DATA, lists);
+	if (!setup) return Helpers.setSetting(SETTINGS.CONTAINER_HOLDERS_SETUP, { seeded: true });
+	if (!await writeHolderSetup(setup)) return;
+
+	await Helpers.setSetting(SETTINGS.CONTAINER_HOLDERS_SETUP, integrationSetup
+		? { seeded: true }
+		: { seeded: true, holderType: setup.holderTypes[0] });
+	await announceHolderSetup(setup.holderTypes);
+}
+
 const cssVariableSheet = new CSSStyleSheet();
 
 export function applySystemSpecificStyles(data = false) {
