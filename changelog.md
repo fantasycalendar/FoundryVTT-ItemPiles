@@ -4,7 +4,12 @@
 
 - Added support for Foundry's light or dark color scheme
 - Added a Token button to item pile, merchant and vault windows opened from the canvas, to configure only that placed token
+- Coins in containers, like a D&D 5e backpack, now count as the character's when the system's compatibility module supports it. Item Piles sets this up once in each world, and GMs can change it under "Currency Holders"
 - Added Currency Holders - these are definitions of items that can hold currency, like coin pouches or credit cards. You can set them up in the "Currency Holders" in Item Piles' system settings, and each system compatibility module can define them.
+  - Currency on these items are counted among the owning character's currencies when buying, selling, trading, looting, and depositing into vaults
+  - Each currency's "Kept On" setting configures where they are kept, which allows you to set up currencies that are only stored in certain containers
+  - Merchants sell Currency Holders with the currency inside
+  - Currency Holders set to "Not sold by merchants" hold a merchant's own money, and "Not bought by merchants" stops characters selling them to merchants
 - Removed the "Delete when empty" option from merchants, vaults and other pile types that are never deleted when emptied
 - Fixed items inside a container staying behind when the container was given to another character, dropped on the canvas or bought from a merchant
 - Fixed coins being lost in player trades when both players offered the same currency item
