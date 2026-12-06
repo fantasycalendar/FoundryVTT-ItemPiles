@@ -1992,6 +1992,11 @@ export function shouldEvaluateChange(target, changes) {
 		|| flags.displayOne || flags.showItemName || flags.overrideSingleItemScale;
 }
 
+function getOverrideCurrencyList(flagData) {
+	const currencyList = (flagData.overrideCurrencies || []).concat(flagData.overrideSecondaryCurrencies || []);
+	return currencyList.length ? currencyList : false;
+}
+
 export async function updateItemPileData(target, newFlags, tokenData) {
 
 	if (!target) return;
@@ -2003,8 +2008,7 @@ export async function updateItemPileData(target, newFlags, tokenData) {
 	const documentTokens = documentActor.getActiveTokens();
 
 	const items = getActorItems(documentActor, { itemFilters: flagData.overrideItemFilters });
-	const actorCurrencies = (flagData.overrideCurrencies || []).concat(flagData.overrideSecondaryCurrencies || []);
-	const currencies = getActorCurrencies(documentActor, { currencyList: actorCurrencies });
+	const currencies = getActorCurrencies(documentActor, { currencyList: getOverrideCurrencyList(flagData) });
 
 	const pileData = { data: flagData, items, currencies };
 
@@ -2028,7 +2032,7 @@ export async function updateItemPileData(target, newFlags, tokenData) {
 				data: tokenFlagData,
 				items: getActorItems(tokenDocument.actor, { itemFilters: tokenFlagData.overrideItemFilters }),
 				currencies: getActorCurrencies(tokenDocument.actor, {
-					currencyList: (tokenFlagData.overrideCurrencies || []).concat(tokenFlagData.overrideSecondaryCurrencies || [])
+					currencyList: getOverrideCurrencyList(tokenFlagData)
 				})
 			}
 			: pileData;
