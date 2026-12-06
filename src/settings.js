@@ -31,7 +31,12 @@ export async function applyDefaultSettings() {
 	}
 	await Helpers.setSetting(SETTINGS.SYSTEM_VERSION, SYSTEMS.DATA.VERSION ?? "");
 	const containerSetup = getSystemContainerSetup(SYSTEMS.DATA, getWorldCurrencyLists());
-	if (containerSetup) await writeHolderSetup(containerSetup);
+	if (!containerSetup) {
+		await Helpers.setSetting(SETTINGS.CONTAINER_HOLDERS_SETUP, { seeded: true });
+	} else if (await writeHolderSetup(containerSetup)) {
+		await Helpers.setSetting(SETTINGS.CONTAINER_HOLDERS_SETUP, { seeded: true, holderType: containerSetup.holderTypes[0] });
+	}
+
 	await patchCurrencySettings();
 }
 
