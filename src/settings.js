@@ -52,6 +52,12 @@ export async function applySoftMigration(migrationKey) {
 				: foundry.utils.mergeObject(currentSettingValue, values);
 		await Helpers.setSetting(settingsKey, newValue);
 	}
+	const incomingHolderTypes = migrationSettings.CURRENCY_HOLDERS;
+	if (Array.isArray(incomingHolderTypes) && incomingHolderTypes.length
+		&& !incomingHolderTypes.some(holderType => holderType?.id === CONTAINER_HOLDER_ID)) {
+		await handOverContainerHolders();
+	}
+
 	await Helpers.setSetting(SETTINGS.SYSTEM_VERSION, SYSTEMS.DATA.VERSION ?? "");
 }
 
@@ -267,6 +273,49 @@ export async function seedContainerHolders() {
 		? { seeded: true }
 		: { seeded: true, holderType: setup.holderTypes[0] });
 	await announceHolderSetup(setup.holderTypes);
+}
+
+const namesContainers = store => store?.on === "holder" && store.holder === CONTAINER_HOLDER_ID;
+
+/**
+ * When a soft migration brings an integration's holder types, removes the containers holder type Item Piles wrote
+ * (getSystemContainerSetup), with the stores that name it. A containers holder type the GM changed, or one a currency
+ * is kept on alone, stays and moves after the integration's holder types, which then claim their items first. One the
+ * integration ships itself is left alone.
+ */
+async function handOverContainerHolders() {
+	if (SYSTEMS.DATA.CURRENCY_HOLDERS?.some(holderType => holderType?.id === CONTAINER_HOLDER_ID)) return;
+
+	const written = Helpers.getSetting(SETTINGS.CONTAINER_HOLDERS_SETUP)?.holderType;
+	const holderTypes = Helpers.getSetting(SETTINGS.CURRENCY_HOLDERS) ?? [];
+	const stored = holderTypes.find(holderType => holderType?.id === CONTAINER_HOLDER_ID);
+	if (!written || !stored) return;
+
+	const others = holderTypes.filter(holderType => holderType?.id !== CONTAINER_HOLDER_ID);
+
+	const lists = [SETTINGS.CURRENCIES, SETTINGS.SECONDARY_CURRENCIES]
+		.map(key => [key, foundry.utils.deepClone(Helpers.getSetting(key) ?? [])]);
+	const keptOnContainersAlone = lists.some(([, list]) => list.some(currency => {
+		return Array.isArray(currency?.stores) && currency.stores.some(namesContainers)
+			&& !currency.stores.some(store => store?.on === "actor");
+	}));
+	if (keptOnContainersAlone || !foundry.utils.objectsEqual(stored, written)) {
+		return Helpers.setSetting(SETTINGS.CURRENCY_HOLDERS, [...others, stored]);
+	}
+
+	for (const [key, list] of lists) {
+		for (const currency of list) {
+			if (!Array.isArray(currency?.stores) || !currency.stores.some(namesContainers)) continue;
+			const stores = currency.stores.filter(store => !namesContainers(store));
+			if (stores.length === 1 && stores[0].on === "actor") {
+				delete currency.stores;
+			} else {
+				currency.stores = stores;
+			}
+		}
+		await Helpers.setSetting(key, list);
+	}
+	await Helpers.setSetting(SETTINGS.CURRENCY_HOLDERS, others);
 }
 
 const cssVariableSheet = new CSSStyleSheet();
