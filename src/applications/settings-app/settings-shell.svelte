@@ -70,6 +70,11 @@
 	// before any of them is written.
 	function getSetupErrors() {
 		if (!userCanChangeSettings) return [];
+		const setupKeys = [SETTINGS.CURRENCIES, SETTINGS.SECONDARY_CURRENCIES, SETTINGS.CURRENCY_HOLDERS];
+		const setupChanged = setupKeys.some(key => {
+			return !foundry.utils.objectsEqual({ value: settings[key].value }, { value: helpers.getSetting(key) });
+		});
+		if (!setupChanged) return [];
 		const problems = getCurrencySetupProblems({
 			currencies: settings[SETTINGS.CURRENCIES].value,
 			secondaryCurrencies: settings[SETTINGS.SECONDARY_CURRENCIES].value,
