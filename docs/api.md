@@ -403,12 +403,12 @@ CURRENCIES: [{
 	img: "icons/commodities/currency/coin-embossed-crown-gold.webp",
 	abbreviation: "{#}GP",
 	data: { path: "system.currency.gp" },
-	stores: [{ on: "actor" }, { on: "holder", holder: "dnd5e-containers", path: "system.currency.gp" }],
+	stores: [{ on: "actor" }, { on: "holder", holder: "containers", path: "system.currency.gp" }],
 	primary: true,
 	exchangeRate: 1
 }],
 CURRENCY_HOLDERS: [{
-	id: "dnd5e-containers",
+	id: "containers",
 	name: "Containers",
 	filter: [{ path: "type", filters: "container" }]
 }]
@@ -455,6 +455,14 @@ Currency holders are items that hold money, such as coin pouches, containers wit
 Holder types are plain data. GMs configure them in the module's System settings (Currency Holders), and `CURRENCY_HOLDERS` in a system integration is that setting's default, the same as `ITEM_FILTERS`. Amounts are read from and written to the item's stored data (its `_source`), so a store's `path` must be the stored field, even where the system prepares the value under another name.
 
 In a system integration's `SOFT_MIGRATIONS`, each `CURRENCY_HOLDERS` entry replaces the stored holder type with the same `id`, and entries with a new `id` are added. Stored holder types the migration leaves out are kept, and entries without an `id` are skipped. `CURRENCIES` and `SECONDARY_CURRENCIES` entries are matched by key (`data.key`, or `data.path`) to the currencies in the settings: each applies only the fields it gives, and its `stores` replace the list in the settings whole. Entries without a match are skipped, and currencies the migration leaves out are kept, along with a GM's names and deletions. For example, `{ data: { path: "system.currency.gp" }, stores: [...] }` gives the gold currency in the settings its stores and changes nothing else.
+
+**Set up in each world.** Once in each world, when the integration is installed and the Currency Holders setting is empty, Item Piles writes holder settings: the integration's `CURRENCY_HOLDERS`, with the `stores` of its currencies merged into the world's currencies by key (as a soft migration does), or, when the integration has no `CURRENCY_HOLDERS`, a holder type with the id `containers`. Item Piles tells the GMs in a whispered chat message. A world whose currencies fail the checks is set up on a later load, once they pass. Applying the integration's settings (a new world, an integration update without a soft migration, and Reset) counts as this setup, and writes the `containers` holder type when the integration has no `CURRENCY_HOLDERS`.
+
+The `containers` holder type has a `type` filter with the item types that `ITEM_TYPE_HANDLERS` mark with `HAS_CURRENCY` and whose new items have a currency's `data.path`. Each attribute currency without `stores` or `data.key`, at a path one of those types has, is kept on the actor and then on those items at the same path. GMs edit it in Currency Holders like any other holder type.
+
+An integration that ships its own holder type for these items should give it the id `containers`. A soft migration that brings that id replaces the world's `containers` holder type, including one a GM changed. A soft migration that brings other holder types removes the `containers` holder type Item Piles wrote and the stores that name it; one a GM changed, or one a currency is kept on alone, stays and moves after the integration's holder types.
+
+Merchants and item piles with their own currencies (Override Currencies) use those lists, which have no `stores` unless a GM gives them some: on them, money on containers doesn't count for buyers, and Split doesn't share it.
 
 | Key                  | Type                     | Description                                                                                                                                                                    |
 |----------------------|--------------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
