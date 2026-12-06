@@ -50,16 +50,21 @@ export const SYSTEMS = {
 		const system = this.SUPPORTED_SYSTEMS?.[game.system.id.toLowerCase()];
 		if (!system) return this.DEFAULT_SETTINGS;
 
-		// A numbered entry applies from its version up. "latest" applies when every numbered entry is newer than the
-		// running version; without "latest", the oldest numbered entry does.
+		// A numbered entry applies from its version up to the next numbered entry. "latest" applies above the newest
+		// numbered entry, and the oldest numbered entry also applies below its own version.
 		const running = game.system.version;
 		const numbered = Object.keys(system)
 			.filter(version => version !== "latest")
 			.sort((a, b) => foundry.utils.isNewerVersion(a, b) ? -1 : 1);
-		const key = Object.hasOwn(system, running)
-			? running
-			: numbered.find(version => !foundry.utils.isNewerVersion(version, running))
-				?? (Object.hasOwn(system, "latest") ? "latest" : numbered.at(-1));
+		const aboveNewest = !numbered.length || foundry.utils.isNewerVersion(running, numbered[0]);
+		let key;
+		if (Object.hasOwn(system, running)) {
+			key = running;
+		} else if (aboveNewest && Object.hasOwn(system, "latest")) {
+			key = "latest";
+		} else {
+			key = numbered.find(version => !foundry.utils.isNewerVersion(version, running)) ?? numbered.at(-1);
+		}
 
 		this._currentSystem = foundry.utils.mergeObject(foundry.utils.deepClone(this.DEFAULT_SETTINGS), system[key]);
 		return this._currentSystem;
