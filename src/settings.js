@@ -106,6 +106,81 @@ export async function seedVaultStyles() {
 	await Helpers.setSetting(SETTINGS.VAULT_STYLES_SEEDED, true);
 }
 
+export const CONTAINER_HOLDER_ID = "containers";
+
+const itemTypeData = new Map();
+
+/**
+ * Whether a new item of this type has data at the path. An in-memory item gives the initial data of data model and
+ * template.json systems alike. A type that can't be built has no paths.
+ */
+export function itemTypeHasPath(type, path) {
+	if (!itemTypeData.has(type)) {
+		let data = null;
+		try {
+			data = new CONFIG.Item.documentClass({ name: "Item Piles", type }).toObject();
+		} catch (err) {
+			Helpers.debug(`Could not build an item of type "${type}"`, err);
+		}
+		itemTypeData.set(type, data);
+	}
+
+	const data = itemTypeData.get(type);
+	return !!data && foundry.utils.hasProperty(data, path);
+}
+
+function isContainerCandidate(currency) {
+	const path = currency?.data?.path;
+	return (currency?.type ?? "attribute") === "attribute" && currency?.stores === undefined
+		&& currency?.data?.key === undefined && typeof path === "string" && !!path.trim();
+}
+
+/**
+ * For an integration without CURRENCY_HOLDERS: a "containers" holder type for the item types it marks with
+ * HAS_CURRENCY whose new items have a currency's data.path, and copies of the currency lists where each attribute
+ * currency without stores or data.key, at a path one of those types has, is kept on the actor and then on those items
+ * at the same path. Other currencies are copied as they are. Null when the integration has CURRENCY_HOLDERS or no
+ * item type qualifies.
+ *
+ * @param {object} systemData   Resolved system integration data (SYSTEMS.DATA)
+ * @param {object} [options]
+ * @param {Array<object>} [options.currencies]            The integration's by default
+ * @param {Array<object>} [options.secondaryCurrencies]   The integration's by default
+ * @param {function(string, string): boolean} [options.hasPath]   Whether items of a type have data at a path
+ * @returns {{ holderTypes: Array<object>, currencies: Array<object>, secondaryCurrencies: Array<object> }|null}
+ */
+export function getSystemContainerSetup(systemData, {
+	currencies = systemData?.CURRENCIES,
+	secondaryCurrencies = systemData?.SECONDARY_CURRENCIES,
+	hasPath = itemTypeHasPath
+} = {}) {
+	if (systemData?.CURRENCY_HOLDERS?.length) return null;
+
+	const lists = [currencies, secondaryCurrencies].map(list => Array.isArray(list) ? list : []);
+	const paths = lists.flat().filter(isContainerCandidate).map(currency => currency.data.path);
+	const types = Object.entries(systemData?.ITEM_TYPE_HANDLERS ?? {})
+		.filter(([type, handlers]) => type !== "GLOBAL" && handlers?.[CONSTANTS.ITEM_TYPE_METHODS.HAS_CURRENCY])
+		.map(([type]) => type)
+		.filter(type => paths.some(path => hasPath(type, path)));
+	if (!types.length) return null;
+
+	const keepOnContainers = list => list.map(currency => {
+		const copy = foundry.utils.deepClone(currency);
+		if (!isContainerCandidate(copy) || !types.some(type => hasPath(type, copy.data.path))) return copy;
+		copy.stores = [{ on: "actor" }, { on: "holder", holder: CONTAINER_HOLDER_ID, path: copy.data.path }];
+		return copy;
+	});
+	return {
+		holderTypes: [{
+			id: CONTAINER_HOLDER_ID,
+			name: game.i18n.localize("ITEM-PILES.Settings.CurrencyHolders.Containers"),
+			filter: [{ path: "type", filters: types.join(",") }]
+		}],
+		currencies: keepOnContainers(lists[0]),
+		secondaryCurrencies: keepOnContainers(lists[1])
+	};
+}
+
 const cssVariableSheet = new CSSStyleSheet();
 
 export function applySystemSpecificStyles(data = false) {

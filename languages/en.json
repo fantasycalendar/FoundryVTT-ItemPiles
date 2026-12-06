@@ -937,7 +937,8 @@
       "CurrencyHolders": {
         "Title": "Currency Holders",
         "Label": "Configure Currency Holders",
-        "Hint": "Here you can define the kinds of items that hold money, such as containers. Their money counts as their owner's when buying, selling, trading, looting and depositing."
+        "Hint": "Here you can define the kinds of items that hold money, such as containers. Their money counts as their owner's when buying, selling, trading, looting and depositing.",
+        "Containers": "Containers"
       },
       "CurrencyDecimalDigits": {
         "Title": "Currency Decimal Digits",
