@@ -38,7 +38,7 @@
       "DisallowedItemDrop": "You cannot drop \"{type}\" items",
       "DisallowedItemTrade": "You cannot trade \"{type}\" items",
       "DisallowedItemSell": "This merchant does not accept \"{type}\" items",
-      "NoSourceDrop": "You cannot drop items from the item bar unless you are a GM.",
+      "NoSourceDrop": "Only a GM can add items that aren't on an actor. Drag the item from your character.",
       "PileTooFar": "You're too far away to interact with this pile.",
       "NoTokenFound": "Could not find a token or character to represent you.",
       "PileLocked": "This container is locked and cannot be opened - you can't drop items in it.",
