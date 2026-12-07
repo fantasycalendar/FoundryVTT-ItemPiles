@@ -3134,7 +3134,7 @@ export function getPaymentData({
 						}]);
 					}
 
-                    const containerId = (containedPath && foundry.utils.getProperty(itemData.item, containedPath)) || null;
+					const containerId = (containedPath && foundry.utils.getProperty(itemData.item, containedPath)) || null;
 
 					priceData.buyerReceive.push({
 						type: "item",
