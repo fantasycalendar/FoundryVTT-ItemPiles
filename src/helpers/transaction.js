@@ -18,9 +18,14 @@ function getIncomingCategory(entryFlagData, itemData) {
 }
 
 // value === original + written. delta - written is the delta-only part, reported but never written.
-function createValueRecord(original) {
+// A money record rounds to the currency decimal digits; any other record keeps its values as calculated.
+function createValueRecord(original, { money = false } = {}) {
 	const value = Utilities.sanitizeNumber(original);
-	return { original: value, value, delta: 0, written: 0 };
+	return { original: value, value, delta: 0, written: 0, money };
+}
+
+function roundValue(record, value) {
+	return record.money ? Helpers.roundToDecimals(value, PileUtilities.getCurrencyDecimals()) : value;
 }
 
 function applyValueChange(record, quantity, { set = false, remove = false, onlyDelta = false } = {}) {
@@ -28,9 +33,9 @@ function applyValueChange(record, quantity, { set = false, remove = false, onlyD
 	const next = set
 		? Utilities.sanitizeNumber(quantity)
 		: current + Math.abs(Utilities.sanitizeNumber(quantity)) * (remove ? -1 : 1);
-	record.delta = Helpers.roundToDecimals(record.delta + next - current, PileUtilities.getCurrencyDecimals());
+	record.delta = roundValue(record, record.delta + next - current);
 	if (!onlyDelta) {
-		record.value = Helpers.roundToDecimals(next, PileUtilities.getCurrencyDecimals());
+		record.value = roundValue(record, next);
 		record.written = record.delta;
 	}
 }
@@ -112,7 +117,8 @@ export default class Transaction {
 
 	getAttributeValueRecord(path) {
 		if (!this.attributes.has(path)) {
-			this.attributes.set(path, createValueRecord(foundry.utils.getProperty(this.document, path)));
+			const money = !(this.document instanceof Item) && PileUtilities.getCurrencyKeys(this.document).has(path);
+			this.attributes.set(path, createValueRecord(foundry.utils.getProperty(this.document, path), { money }));
 		}
 		return this.attributes.get(path);
 	}
@@ -140,7 +146,7 @@ export default class Transaction {
 					? PileUtilities.getHolderAmount(change.source, change.holderType, path, this.document)
 					: foundry.utils.getProperty(change.source, path);
 			}
-			change.fields.set(path, createValueRecord(original));
+			change.fields.set(path, createValueRecord(original, { money: !!change.holderType }));
 		}
 		return change.fields.get(path);
 	}
@@ -235,6 +241,7 @@ export default class Transaction {
 				change.notForSaleIfZero ||= keepIfZero && entryType !== "currency";
 			}
 			change.hasQuantityChange = true;
+			change.quantity.money ||= entryType === "currency";
 			applyValueChange(change.quantity, quantity, { set, remove, onlyDelta });
 
 			let flagData = null;
@@ -287,8 +294,7 @@ export default class Transaction {
 			const record = this.getFieldValueRecord(change, path);
 			const deltaBefore = record.delta;
 			applyValueChange(record, quantity, { set, remove, onlyDelta });
-			const delta = (this.embeddedDeltas.get(path) ?? 0) + record.delta - deltaBefore;
-			this.embeddedDeltas.set(path, Helpers.roundToDecimals(delta, PileUtilities.getCurrencyDecimals()));
+			this.embeddedDeltas.set(path, roundValue(record, (this.embeddedDeltas.get(path) ?? 0) + record.delta - deltaBefore));
 		}
 	}
 
@@ -361,6 +367,7 @@ export default class Transaction {
 		const change = this.getItemChange(source.item);
 		change.type ??= source.own ? "currency" : "item";
 		if (source.own) change.keepIfZero = true;
+		change.quantity.money = true;
 		return {
 			read: () => change.quantity.value,
 			write: (amount) => {
@@ -514,13 +521,12 @@ export default class Transaction {
 	getAttributeDeltasOutsideCurrencies() {
 		const deltas = {};
 		for (const [path, record] of this.attributes) {
-			const delta = record.delta - (this.ownCurrencyDeltas.get(path) ?? 0);
-			if (delta) deltas[path] = Helpers.roundToDecimals(delta, PileUtilities.getCurrencyDecimals());
+			const delta = roundValue(record, record.delta - (this.ownCurrencyDeltas.get(path) ?? 0));
+			if (delta) deltas[path] = delta;
 		}
 		for (const [path, delta] of this.embeddedDeltas) {
 			if (!delta) continue;
-			const total = (deltas[path] ?? 0) + delta;
-			deltas[path] = Helpers.roundToDecimals(total, PileUtilities.getCurrencyDecimals());
+			deltas[path] = (deltas[path] ?? 0) + delta;
 		}
 		return deltas;
 	}
@@ -586,8 +592,7 @@ export default class Transaction {
 			attributeDeltas[path] = record.delta;
 		}
 		for (const [path, delta] of this.embeddedDeltas) {
-			const total = (attributeDeltas[path] ?? 0) + delta;
-			attributeDeltas[path] = Helpers.roundToDecimals(total, PileUtilities.getCurrencyDecimals());
+			attributeDeltas[path] = (attributeDeltas[path] ?? 0) + delta;
 		}
 		for (const path of this.attributes.keys()) {
 			if (attributeDeltas[path] === 0) delete attributeDeltas[path];
