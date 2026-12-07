@@ -46,7 +46,7 @@
       "NoVaultAccess": "You don't have permission to view this vault.",
       "NoVaultAccessActor": "{actor_name} doesn't have permission to view this vault.",
       "ItemNoQuantity": "{item_name} has 0 quantity, so you can't transfer this item!",
-      "NothingToHold": "{actor} has nothing to hold {currency}.",
+      "NothingToHold": "{actor} has no {holder} to hold {currency}.",
       "MerchantDoesntSell": "{merchant} doesn't sell {item}.",
       "MerchantDoesntBuy": "{merchant} doesn't buy {item}."
     },
@@ -472,7 +472,7 @@
         "ErrorDataPath": "{currency} needs a data path.",
         "ErrorCurrencyKey": "{currency} needs a key.",
         "ErrorKeyRepeated": "{currency} and {other} both use \"{key}\". Change one of them.",
-        "ErrorStoresInvalid": "{currency} has an invalid \"Kept on\" setting."
+        "ErrorStoresInvalid": "{currency} has an invalid \"Kept on\" setting. Set its \"Kept on\" again."
       },
       "SecondaryCurrenciesEditor": {
         "Title": "Item Piles Secondary Currencies Editor",

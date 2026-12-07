@@ -1597,13 +1597,23 @@ export function getCurrencyDialogEntries(source, target = false, { edit = false,
 }
 
 /**
- * The message refusing the currency with key `path` because `actor` has nothing to hold it.
+ * The data for the message refusing the currency with key `path` because `target` has nothing to hold it. The holder
+ * is the first holder type the currency is kept on.
  */
-export function getNothingToHoldMessage(actor, path) {
+export function getNothingToHoldData(target, path) {
+	const actor = Utilities.getActor(target);
 	const currency = getCurrencyList(actor).find(entry => getCurrencyKey(entry) === path);
-	return game.i18n.format("ITEM-PILES.Errors.NothingToHold", {
-		actor: actor.name, currency: currency ? game.i18n.localize(currency.name) : path
-	});
+	const holderId = getCurrencyStores(actor).get(path)?.stores.find(store => store.on === "holder")?.holder;
+	const holderType = getHolderTypes().find(type => type.id === holderId);
+	return {
+		actor: actor.name,
+		currency: currency ? game.i18n.localize(currency.name) : path,
+		holder: holderType?.name || holderId || ""
+	};
+}
+
+export function getNothingToHoldMessage(target, path) {
+	return game.i18n.format("ITEM-PILES.Errors.NothingToHold", getNothingToHoldData(target, path));
 }
 
 /**
@@ -2963,7 +2973,7 @@ function getUnreceivableMoney(paymentData, { seller, buyer, user, tradedItemIds,
 			if (entry.type !== "attribute" || !entry.quantity || !path) continue;
 			if (canReceiveCurrency(actor, path, { allowCreate, excludeHolders, keepHolders, user })) continue;
 			return ["ITEM-PILES.Errors.NothingToHold", {
-				actor: Utilities.getActor(actor).name, currency: game.i18n.localize(entry.name)
+				...getNothingToHoldData(actor, path), currency: game.i18n.localize(entry.name)
 			}];
 		}
 	}

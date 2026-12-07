@@ -195,7 +195,7 @@ export default class TradeStore {
 			return Object.fromEntries(currencies
 				.filter(entry => !PileUtilities.canReceiveCurrency(receiver, entry.path, { allowCreate, excludeHolders, user }))
 				.map(entry => [entry.path, game.i18n.format("ITEM-PILES.Errors.NothingToHold", {
-					actor: receiver.name, currency: game.i18n.localize(entry.name)
+					...PileUtilities.getNothingToHoldData(receiver, entry.path), currency: game.i18n.localize(entry.name)
 				})]));
 		};
 		return {
