@@ -1955,6 +1955,7 @@ export default class PrivateAPI {
 				dropData.itemData.quantity = await DropItemDialog.show(item, vaultActor, {
 					localizationTitle: localization
 				});
+				if (!dropData.itemData.quantity) return;
 			} else if (!itemQuantity || itemQuantity <= 0) {
 				Helpers.custom_warning(game.i18n.localize("ITEM-PILES.Errors.ItemNoQuantity"), true);
 				return;
@@ -2129,6 +2130,7 @@ export default class PrivateAPI {
 					dropData.itemData.quantity = await DropItemDialog.show(item, targetActor, {
 						localizationTitle: "GiveItem"
 					});
+					if (!dropData.itemData.quantity) return;
 				} else if (!dropData.itemData.quantity) {
 					dropData.itemData.quantity = 1;
 				}

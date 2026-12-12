@@ -564,6 +564,7 @@ export class VaultItem extends PileItem {
 			quantity = await DropItemDialog.show(this.item, this.store.actor, {
 				localizationTitle: "WithdrawItem"
 			});
+			if (!quantity) return;
 		}
 		return game.itempiles.API.transferItems(this.store.actor, this.store.recipient, [{
 			_id: this.id, quantity
@@ -575,6 +576,7 @@ export class VaultItem extends PileItem {
 		let quantity = await DropItemDialog.show(this.item, this.store.actor, {
 			localizationTitle: "SplitItem", quantityAdjustment: -1
 		});
+		if (!quantity) return;
 
 		await game.itempiles.API.removeItems(this.store.actor, [{
 			_id: this.id, quantity
