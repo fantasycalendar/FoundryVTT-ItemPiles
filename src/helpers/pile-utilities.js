@@ -2626,14 +2626,9 @@ export function getPriceData({
 	const currencies = getActorCurrencies(merchant, { currencyList, getAll: true });
 	const defaultCurrencies = currencies.filter(currency => !currency.secondary);
 
-	let overheadCost = [];
-	if (sellerFlagData?.overheadCost?.length) {
-		overheadCost = overheadCost.concat(getItemFlagPriceData(sellerFlagData.overheadCost, quantity, modifier, defaultCurrencies, currencyList));
-	}
-
-	if (itemFlagData.overheadCost?.length) {
-		overheadCost = overheadCost.concat(getItemFlagPriceData(itemFlagData.overheadCost, quantity, modifier, defaultCurrencies, currencyList));
-	}
+	const overheadSources = [sellerFlagData?.overheadCost, itemFlagData.overheadCost].filter(source => source?.length);
+	const overheadCost = overheadSources.flatMap(source => getItemFlagPriceData(source, quantity, modifier, defaultCurrencies, currencyList));
+	const unitOverheadCost = overheadSources.flatMap(source => getItemFlagPriceData(source, 1, modifier, defaultCurrencies, currencyList));
 
 	const disableNormalCost = itemFlagData.disableNormalCost && (merchant === seller || (itemFlagData.purchaseOptionsAsSellOption && !buyerFlagData?.onlyAcceptBasePrice));
 	const hasOtherPrices = secondaryPrices?.length > 0 || itemFlagData.prices.filter(priceGroup => priceGroup.length).length > 0 || itemFlagData.sellPrices.filter(priceGroup => priceGroup.length).length > 0 || overheadCost.length > 0;
@@ -2664,7 +2659,7 @@ export function getPriceData({
 	// If the item does include its normal cost, we calculate that here
 	if (overallCost >= smallestExchangeRate && !disableNormalCost) {
 
-		let extraCost = overheadCost.map(price => price.totalCost).reduce((acc, cost) => acc + cost, 0);
+		let extraCost = unitOverheadCost.map(price => price.totalCost).reduce((acc, cost) => acc + cost, 0);
 
 		// Base prices is the displayed price, without quantity taken into account
 		const baseCost = Helpers.roundToDecimals((overallCost + extraCost) * modifier, decimals);
