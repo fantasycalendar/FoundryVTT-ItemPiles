@@ -152,7 +152,13 @@ export function isGMConnected() {
 
 export function roundToDecimals(num, decimals) {
 	if (decimals === undefined || decimals === null) decimals = 0;
-	return Number(Math.round(num + 'e' + decimals) + 'e-' + decimals);
+	// Shifting through the exponent avoids float error such as 1.005 * 100 = 100.49999...; numbers that already print
+	// with an exponent (1e-7, 1e21) have the shift added to it.
+	const shift = (value, places) => {
+		const [mantissa, exponent = "0"] = String(value).split("e");
+		return Number(`${mantissa}e${Number(exponent) + places}`);
+	};
+	return shift(Math.round(shift(num, decimals)), -decimals);
 }
 
 export function clamp(num, min, max) {
