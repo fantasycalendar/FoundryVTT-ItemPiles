@@ -17,6 +17,7 @@
 - Fixed buying several items from a merchant at once freezing the GM's game when the buyer could not afford them all together
 - Fixed players being unable to open an item pile after their selected token was deleted or the scene changed
 - Fixed saving an item pile's configuration replacing the pile's currencies with the amounts in one of its containers
+- Fixed dragging a vault item onto a matching stack not merging them
 
 ## Version 3.3.4
 
