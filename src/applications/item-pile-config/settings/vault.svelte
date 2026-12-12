@@ -16,7 +16,8 @@
 			id: `vault-access-editor-item-pile-config-${pileActor.id}`,
 			title: localize("ITEM-PILES.Applications.VaultAccessEditor.Title", { actor_name: pileActor.name }),
 		}).then((result) => {
-			pileData.vaultAccess = result || [];
+			if (result == null) return;
+			pileData.vaultAccess = result;
 		});
 	}
 

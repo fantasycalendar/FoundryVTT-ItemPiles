@@ -68,6 +68,7 @@
 				override: true,
 			},
 		).then((result) => {
+			if (result == null) return;
 			pileData.overrideCurrencies = result;
 		});
 	}
@@ -82,6 +83,7 @@
 				override: true,
 			},
 		).then((result) => {
+			if (result == null) return;
 			pileData.overrideSecondaryCurrencies = result;
 		});
 	}
@@ -95,6 +97,7 @@
 				title: game.i18n.format("ITEM-PILES.Applications.FilterEditor.TitleActor", { actor_name: pileActor.name })
 			}
 		).then((result) => {
+			if (result == null) return;
 			pileData.overrideItemFilters = result;
 		});
 	}
@@ -108,6 +111,7 @@
 				title: game.i18n.format("ITEM-PILES.Applications.RequiredItemPropertiesEditor.TitleActor", { actor_name: pileActor.name }),
 			},
 		).then((result) => {
+			if (result == null) return;
 			pileData.requiredItemProperties = result;
 		});
 	}

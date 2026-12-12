@@ -65,7 +65,8 @@
 			{ id: `item-type-price-modifier-item-pile-config-${pileActor.id}` },
 			{ title: localize("ITEM-PILES.Applications.ItemTypePriceModifiersEditor.TitleActor", { actor_name: pileActor.name }), }
 		).then((result) => {
-			pileData.itemTypePriceModifiers = result || [];
+			if (result == null) return;
+			pileData.itemTypePriceModifiers = result;
 		});
 	}
 
@@ -76,7 +77,8 @@
 			{ id: `price-modifier-item-pile-config-${pileActor.id}` },
 			{ title: localize("ITEM-PILES.Applications.PriceModifiersEditor.TitleActor", { actor_name: pileActor.name }), }
 		).then((result) => {
-			pileData.actorPriceModifiers = result || [];
+			if (result == null) return;
+			pileData.actorPriceModifiers = result;
 			pileData.actorPriceModifiers.forEach(modifier => {
 				if (modifier.actor) {
 					delete modifier['actor'];
@@ -92,7 +94,8 @@
 			{ id: `merchant-columns-item-pile-config-${pileActor.id}` },
 			{ title: localize("ITEM-PILES.Applications.MerchantColumnsEditor.TitleActor", { actor_name: pileActor.name }), }
 		).then((result) => {
-			pileData.merchantColumns = Array.isArray(result) ? result : [];
+			if (!Array.isArray(result)) return;
+			pileData.merchantColumns = result;
 		});
 	}
 
