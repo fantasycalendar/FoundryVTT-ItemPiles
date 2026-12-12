@@ -230,7 +230,6 @@ export default class ItemPileSocket {
 const Requests = {
 	_unresponsiveGM: false,
 	_lastGmUnresponsiveTimestamp: false,
-	_timers: {},
 	_defaultTimeout: 2000,
 	_unresponsiveTimeout: 10000,
 	async timedSocketRequest(handler, method) {
@@ -243,34 +242,29 @@ const Requests = {
 			}), true);
 			return false;
 		}
-		Requests._addTimeout(handler);
+		const timer = Requests._startTimeout();
 		let result;
 		try {
 			result = await method();
 		} catch (err) {
-			Requests._clearPendingTimeout(handler);
+			clearTimeout(timer);
 			console.error(err);
 			return false;
 		}
-		Requests._clearPendingTimeout(handler);
+		clearTimeout(timer);
 		Requests._unresponsiveGM = false;
 		Requests._lastGmUnresponsiveTimestamp = false;
 		return result;
 	},
-	_addTimeout(handler) {
-		Requests._timers[handler] = setTimeout(() => {
+	_startTimeout() {
+		return setTimeout(() => {
 			const activeGM = Helpers.getResponsibleGM();
 			Helpers.custom_warning(game.i18n.format("ITEM-PILES.Warnings.NoResponseFromGM", {
 				user_name: activeGM.name
 			}), true, true);
 			Requests._unresponsiveGM = activeGM.name;
 			Requests._lastGmUnresponsiveTimestamp = Number(Date.now()) + Requests._unresponsiveTimeout;
-			Requests._clearPendingTimeout(handler);
 		}, Requests._defaultTimeout);
-	},
-	_clearPendingTimeout(handler) {
-		clearTimeout(Requests._timers[handler]);
-		delete Requests._timers[handler];
 	}
 };
 
