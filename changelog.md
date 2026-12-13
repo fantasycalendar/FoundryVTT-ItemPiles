@@ -10,6 +10,7 @@
   - Each currency's "Kept On" setting configures where they are kept, which allows you to set up currencies that are only stored in certain containers
   - Merchants sell Currency Holders with the currency inside
   - Currency Holders set to "Not sold by merchants" hold a merchant's own money, and "Not bought by merchants" stops characters selling them to merchants
+  - **Note:** System compatibility modules may need some time to catch up, so be kind to your local module developers <3
 - Removed the "Delete when empty" option from merchants, vaults and other pile types that are never deleted when emptied
 - Fixed items inside a container staying behind when the container was given to another character, dropped on the canvas or bought from a merchant
 - Fixed coins being lost in player trades when both players offered the same currency item
