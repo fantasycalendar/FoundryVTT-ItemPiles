@@ -364,7 +364,7 @@ export function distance_between_rect(p1, p2) {
 }
 
 export function distance_between(a, b) {
-	return new Ray(a, b).distance;
+	return new foundry.canvas.geometry.Ray(a, b).distance;
 }
 
 export function grids_between_tokens(a, b) {

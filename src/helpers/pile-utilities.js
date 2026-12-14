@@ -3629,8 +3629,8 @@ export function getNewItemsVaultPosition(item, gridData, { position = null } = {
 		});
 
 		const cellsToCheck = validCells.sort((a, b) => {
-			const distA = (new Ray(a, position)).distance;
-			const distB = (new Ray(b, position)).distance;
+			const distA = Utilities.distance_between(a, position);
+			const distB = Utilities.distance_between(b, position);
 			return distA - distB;
 		});
 
