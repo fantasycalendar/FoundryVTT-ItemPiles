@@ -157,8 +157,8 @@ export default class Transaction {
 		// A positioned vault item only stacks onto an item it collides with; it never falls back to id or similarity
 		// matching.
 		if (isVault && type !== "currency" && !remove) {
-			const unpositioned = foundry.utils.getProperty(itemData, CONSTANTS.FLAGS.ITEM + ".x") === undefined
-				&& foundry.utils.getProperty(itemData, CONSTANTS.FLAGS.ITEM + ".y") === undefined;
+			const unpositioned = !Helpers.isRealNumber(foundry.utils.getProperty(itemData, CONSTANTS.FLAGS.ITEM + ".x"))
+				&& !Helpers.isRealNumber(foundry.utils.getProperty(itemData, CONSTANTS.FLAGS.ITEM + ".y"));
 			const similarItems = Utilities.findSimilarItem(this.document.items, itemData, { returnOne: false });
 			existingItem = similarItems.find(item => {
 				const fits = unpositioned || PileUtilities.areItemsColliding(item, itemData);
