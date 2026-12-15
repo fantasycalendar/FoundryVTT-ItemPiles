@@ -1,6 +1,6 @@
 # Item Piles Changelog
 
-## Version 3.3.5
+## Version 3.4.0
 
 - Added support for Foundry's light or dark color scheme
 - Added a Token button to item pile, merchant and vault windows opened from the canvas, to configure only that placed token
