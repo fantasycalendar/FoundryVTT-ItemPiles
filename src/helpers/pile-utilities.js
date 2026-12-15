@@ -47,20 +47,20 @@ function getFlagData(inDocument, flag, defaults, existing = false) {
 }
 
 /**
- * Removes forced-deletion keys (prefixed with "-=") from an object.
+ * Removes forced deletions (see Utilities.setForcedDeletion) from flag data that is being read.
  *
- * Cleaning routines write keys like "-=vaultExpander" to strip stale flags during document updates.
- * When such a key survives into stored flag data, foundry.utils.mergeObject treats it as legacy
- * deletion syntax and logs a compatibility warning for every key on every read. Dropping the keys
- * here keeps reads free of that warning while the deletion still applies on the next write.
+ * Cleaning routines mark stale flags for deletion during document updates. When such a marker survives into flag data
+ * that is read back, foundry.utils.mergeObject treats a "-=" key as legacy deletion syntax and logs a compatibility
+ * warning on every read. Dropping the markers here keeps reads free of that warning while the deletion still applies
+ * on the next write.
  *
  * @param {Object} data
  * @returns {Object}
  */
 function stripDeletionKeys(data) {
 	if (!data || typeof data !== "object") return data;
-	for (const key of Object.keys(data)) {
-		if (key.startsWith("-=")) {
+	for (const [key, value] of Object.entries(data)) {
+		if (Utilities.isForcedDeletion(key, value)) {
 			delete data[key];
 		}
 	}
@@ -107,6 +107,7 @@ export function canItemStack(item, targetActor) {
 	if (actorFlagData.enabled && actorFlagData.type === CONSTANTS.PILE_TYPES.VAULT && itemFlagData.vaultExpander) {
 		return false;
 	}
+	if (isCurrencyHolder(itemData)) return false;
 	if (isItemCurrency(itemData)) return true;
 	if (typeof actorFlagData.canStackItems === "boolean") {
 		actorFlagData.canStackItems = actorFlagData.canStackItems ? "yes" : "no";
@@ -118,6 +119,149 @@ export function canItemStack(item, targetActor) {
 	return {
 		"default": actorFlagData.canStackItems === "yes", "yes": true, "no": false
 	}[itemFlagData?.canStack ?? "default"];
+}
+
+function findHolderType(item) {
+	return getHolderTypes().find(holderType => holderType.matches({ item })) ?? null;
+}
+
+function isMerchant(actor) {
+	return getActorKind(actor) === CONSTANTS.ACTOR_KINDS.MERCHANT;
+}
+
+/**
+ * Whether merchants never sell the item: it is a holder whose type has `notSoldByMerchants`. On a merchant such a
+ * holder is always the merchant's money.
+ */
+export function isNotSoldByMerchants(item) {
+	return !!findHolderType(item)?.notSoldByMerchants;
+}
+
+/**
+ * Whether merchants never buy the item: it is a holder whose type has `notBoughtByMerchants`.
+ */
+export function isNotBoughtByMerchants(item) {
+	return !!findHolderType(item)?.notBoughtByMerchants;
+}
+
+/**
+ * The merchant's money stored inside items it sells: holders whose type has `notSoldByMerchants`, at any depth, with
+ * everything stored inside them. They stay with the merchant; `moved` are the ones whose container is sold, which move
+ * to the merchant's top level.
+ *
+ * @param target
+ * @param {Array<string>} itemIds   Ids of the items being sold
+ * @returns {{ kept: Set<string>, moved: Array<string> }}
+ */
+export function getMerchantMoneyInSoldItems(target, itemIds) {
+	const actor = Utilities.getActor(target);
+	const containedPath = Utilities.getItemTypeHandler(CONSTANTS.ITEM_TYPE_METHODS.IS_CONTAINED_PATH);
+	if (!actor?.items || !containedPath || !isMerchant(actor)) return { kept: new Set(), moved: [] };
+	const sold = new Set(itemIds.filter(Boolean));
+	const holders = Array.from(getItemContents(actor, Array.from(sold)))
+		.filter(id => !sold.has(id) && isNotSoldByMerchants(actor.items.get(id)));
+	const kept = getItemContents(actor, holders);
+	const moved = holders.filter(id => !kept.has(foundry.utils.getProperty(actor.items.get(id), containedPath)));
+	return { kept, moved };
+}
+
+/**
+ * Whether the item is a holder on a merchant. Writes that set Not for sale from quantity skip such items.
+ */
+export function isMerchantHolder(item, actor = item?.parent) {
+	return !!actor && isCurrencyHolder(item) && isMerchant(actor);
+}
+
+/**
+ * Removes the stored Hidden and Not for sale flags from holder item data entering a merchant, so the holder arrives as
+ * goods. Other item data is returned as it is.
+ */
+export function clearHolderSaleFlags(itemData) {
+	if (!isCurrencyHolder(itemData)) return itemData;
+	Utilities.deleteProperty(itemData, CONSTANTS.FLAGS.ITEM + ".hidden");
+	Utilities.deleteProperty(itemData, CONSTANTS.FLAGS.ITEM + ".notForSale");
+	return itemData;
+}
+
+/**
+ * Ids of the items that replacing or clearing the actor's items keeps: holders with money on them and, on merchants,
+ * holders that are the merchant's money (isPersonalHolder), plus the item-currency stacks stored directly inside them
+ * unless their type has `ignoresCurrencyItems`. Other items stored inside them, and the containers they are stored in,
+ * are removed like other items.
+ */
+export function getHolderIdsKeptOnReplace(target) {
+	const actor = Utilities.getActor(target);
+	const kept = new Set();
+	if (!actor?.items) return kept;
+	const merchant = isMerchant(actor);
+	const currencies = getCurrencyList(actor);
+	const containedPath = Utilities.getItemTypeHandler(CONSTANTS.ITEM_TYPE_METHODS.IS_CONTAINED_PATH);
+	const matchers = getCurrencyStackMatchers(currencies, containedPath);
+	const contents = matchers.length ? getItemsByContainer(actor, containedPath) : new Map();
+	for (const item of actor.items) {
+		const holderType = findHolderType(item);
+		if (!holderType) continue;
+		const stacks = holderType.ignoresCurrencyItems ? [] : (contents.get(item.id) ?? []).filter(child => {
+			return matchers.some(({ matches }) => matches(child, item.id));
+		});
+		// Money on holders stored inside this one is kept with those holders.
+		const hasMoney = stacks.some(stack => Utilities.getItemQuantity(stack) > 0) || currencies.some(currency => {
+			return currency.type === "attribute" && getHolderAmount(item, holderType, getCurrencyKey(currency), actor) > 0;
+		});
+		if (!hasMoney && !(merchant && isPersonalHolder(item))) continue;
+		kept.add(item.id);
+		for (const stack of stacks) kept.add(stack.id);
+	}
+	return kept;
+}
+
+/**
+ * Item updates that move kept holders out of containers about to be removed, so their money isn't deleted with the
+ * container. Callers write them before removing anything.
+ *
+ * @param target
+ * @param {Set<string>} keptIds        From getHolderIdsKeptOnReplace
+ * @param {Array<string>} removedIds   Ids of the items being removed
+ * @returns {Array<object>}
+ */
+export function getKeptHolderMoves(target, keptIds, removedIds) {
+	const actor = Utilities.getActor(target);
+	const containedPath = Utilities.getItemTypeHandler(CONSTANTS.ITEM_TYPE_METHODS.IS_CONTAINED_PATH);
+	if (!actor?.items || !containedPath) return [];
+	const removed = new Set(removedIds);
+	return Array.from(keptIds)
+		.filter(id => removed.has(foundry.utils.getProperty(actor.items.get(id), containedPath)))
+		.map(id => ({ _id: id, [containedPath]: null }));
+}
+
+/**
+ * The merchant's items that Clear All Items, or Clear All Services with `services`, removes.
+ */
+export function getMerchantItemsToClear(target, { services = false } = {}) {
+	const actor = Utilities.getActor(target);
+	const kept = getHolderIdsKeptOnReplace(actor);
+	return getActorItems(actor).filter(item => {
+		const itemFlags = getItemFlagData(item);
+		return services === itemFlags.isService && !itemFlags.keepOnMerchant && !itemFlags.keepIfZero && !kept.has(item.id);
+	});
+}
+
+/**
+ * Whether a merchant deal may create a holder on `target` to receive money for a holder store: the requesting user is
+ * a GM, or `target` is a merchant no player owns.
+ */
+export function canCreateHolderInDeal(target, user) {
+	if (user?.isGM) return true;
+	const actor = Utilities.getActor(target);
+	return !!actor && isMerchant(actor) && !actor.hasPlayerOwner;
+}
+
+/**
+ * Whether item piles of this type are merchants: the merchant type, or a custom type registered as merchant-like.
+ */
+export function isMerchantPileType(type) {
+	return type === CONSTANTS.PILE_TYPES.MERCHANT
+		|| CONSTANTS.CUSTOM_PILE_KINDS[type] === CONSTANTS.ACTOR_KINDS.MERCHANT;
 }
 
 /**
@@ -211,6 +355,20 @@ export function isItemPileBanker(target, data = false) {
 	return pileData?.enabled && pileData?.type === CONSTANTS.PILE_TYPES.BANKER;
 }
 
+/**
+ * The kind of actor that decides how money moves (CONSTANTS.ACTOR_KINDS): "character" for any actor that is not an
+ * item pile, "merchant" for merchants and custom pile types registered as merchant-like, and "physical" for every
+ * other item pile. A character made into an item pile follows its pile type.
+ */
+export function getActorKind(target) {
+	const actor = Utilities.getActor(target);
+	if (!actor) return CONSTANTS.ACTOR_KINDS.CHARACTER;
+	const pileData = getActorFlagData(actor);
+	if (!pileData?.enabled) return CONSTANTS.ACTOR_KINDS.CHARACTER;
+	if (isMerchantPileType(pileData.type)) return CONSTANTS.ACTOR_KINDS.MERCHANT;
+	return CONSTANTS.ACTOR_KINDS.PHYSICAL;
+}
+
 export function isItemPileClosed(target, data = false) {
 	const targetActor = Utilities.getActor(target);
 	const pileData = getActorFlagData(targetActor, { data });
@@ -234,7 +392,7 @@ export function isItemPileEmpty(target) {
 	if (!validItemPile) return false;
 
 	const hasNoItems = getActorItems(targetActor).length === 0;
-	const hasNoAttributes = getActorCurrencies(targetActor).length === 0;
+	const hasNoAttributes = getActorCurrencies(targetActor, { includeHolders: true }).length === 0;
 
 	return validItemPile && hasNoItems && hasNoAttributes;
 
@@ -310,26 +468,51 @@ export function getActorItems(target, { itemFilters = false, getItemCurrencies =
 		? getActorCurrencies(actor, { getAll: true })
 		: game.itempiles.API.CURRENCIES.concat(game.itempiles.API.SECONDARY_CURRENCIES))
 		.map(entry => entry.id);
-	return actor.items.filter(item => (getItemCurrencies || currencies.indexOf(item.id) === -1) && !isItemInvalid(actor, item, actorItemFilters));
+	return actor.items.filter(item => {
+		if (!getItemCurrencies && currencies.indexOf(item.id) > -1) return false;
+		return !isItemInvalid(actor, item, actorItemFilters);
+	});
+}
+
+/**
+ * The actor's items that are not stored inside another of its items. Only these can be the actor's own stack of an
+ * item currency; stacks inside holders are counted through the holder. An item whose container is not on the actor
+ * counts as top-level.
+ */
+export function getTopLevelItems(actor) {
+	const items = actor ? Array.from(actor.items) : [];
+	const containedPath = Utilities.getItemTypeHandler(CONSTANTS.ITEM_TYPE_METHODS.IS_CONTAINED_PATH);
+	if (!containedPath) return items;
+	return items.filter(item => {
+		const containerId = foundry.utils.getProperty(item, containedPath);
+		return !containerId || !actor.items.has(containerId);
+	});
+}
+
+// Currency lists depend on whose currencies are used, so reads for another actor get their own cache entry. An
+// explicit currency list is never cached.
+function getCurrencyCacheKey(uuid, { forActor = false, currencyList = false } = {}) {
+	if (currencyList) return false;
+	return forActor ? `${uuid}|${Utilities.getUuid(forActor)}` : uuid;
 }
 
 // Lots happening here, but in essence, it gets the actor's currencies, and creates an array of them
 export function getActorCurrencies(target, {
-	forActor = false, currencyList = false, getAll = false, secondary = true
+	forActor = false, currencyList = false, getAll = false, secondary = true, includeHolders = false, excludeHolders = [],
+	keepHolders = []
 } = {}) {
 	const actor = Utilities.getActor(target);
 	const actorUuid = Utilities.getUuid(actor);
-	const actorItems = actor
-		? Array.from(actor.items)
-		: [];
-	const cached = cachedActorCurrencies.get(actorUuid)
+	const actorItems = getTopLevelItems(actor);
+	const cacheKey = getCurrencyCacheKey(actorUuid, { forActor, currencyList });
+	const cached = cacheKey && cachedActorCurrencies.get(cacheKey);
 	currencyList = cached
 		? false
 		: currencyList || getCurrencyList(forActor || actor);
 	// Loop through each currency and match it against the actor's data
 	let currencies = cached || (currencyList.map((currency, index) => {
 		if (currency.type === "attribute" || !currency.type) {
-			const path = currency?.data?.path ?? currency?.path;
+			const path = getCurrencyKey(currency);
 			return {
 				...currency, quantity: 0, path: path, id: path, index
 			}
@@ -345,7 +528,7 @@ export function getActorCurrencies(target, {
 		}
 	})).filter(Boolean);
 
-	cachedActorCurrencies.set(actorUuid, currencies);
+	if (cacheKey) cachedActorCurrencies.set(cacheKey, currencies);
 
 	currencies = currencies.map(currency => {
 		if (currency.type === "attribute") {
@@ -355,6 +538,8 @@ export function getActorCurrencies(target, {
 		}
 		return currency;
 	});
+
+	currencies = addHeldCurrencies(actor, currencies, { includeHolders, excludeHolders, keepHolders });
 
 	if (!getAll) {
 		currencies = currencies.filter(currency => currency.quantity > 0);
@@ -377,14 +562,15 @@ export function getCurrenciesInItem(targetItem, {
 	const subItems = handler
 		? handler({ item: itemDocument })
 		: [];
-	const cached = cachedCurrenciesInItem.get(itemUuid)
+	const cacheKey = getCurrencyCacheKey(itemUuid, { forActor, currencyList });
+	const cached = cacheKey && cachedCurrenciesInItem.get(cacheKey);
 	currencyList = cached
 		? false
 		: currencyList || getCurrencyList(forActor || itemDocument.parent);
 
 	let currencies = cached || (currencyList.map((currency, index) => {
 		if (currency.type === "attribute" || !currency.type) {
-			const path = currency?.data?.path ?? currency?.path;
+			const path = getCurrencyKey(currency);
 			return {
 				...currency, quantity: 0, path: path, id: path, index
 			}
@@ -400,7 +586,7 @@ export function getCurrenciesInItem(targetItem, {
 		}
 	})).filter(Boolean);
 
-	cachedCurrenciesInItem.set(itemUuid, currencies);
+	if (cacheKey) cachedCurrenciesInItem.set(cacheKey, currencies);
 
 	currencies = currencies.map(currency => {
 		currency.quantity = currency.type === "attribute"
@@ -424,6 +610,1051 @@ export function getCurrenciesInItem(targetItem, {
 export function getActorPrimaryCurrency(target) {
 	const actor = Utilities.getActor(target);
 	return getActorCurrencies(actor, { getAll: true }).find(currency => currency.primary);
+}
+
+export function getCurrencyDecimals() {
+	const step = Helpers.getSetting(SETTINGS.CURRENCY_DECIMAL_DIGITS, 0.00001);
+	return step.toString().split(".")?.[1]?.length ?? 0;
+}
+
+const HOLDER_OPTIONS = ["deleteWhenEmpty", "ignoresCurrencyItems", "playersCreate", "notSoldByMerchants", "notBoughtByMerchants"];
+
+function containsFunction(value) {
+	if (Helpers.isFunction(value)) return true;
+	if (typeof value !== "object" || value === null) return false;
+	return Object.values(value).some(containsFunction);
+}
+
+function isFilterValue(value) {
+	return ["string", "number", "boolean"].includes(typeof value);
+}
+
+/**
+ * Problems with a list of currency holder types, as messages naming the entry. Holder types are plain data so that
+ * they can be stored in the Currency Holders setting and edited by GMs.
+ */
+export function validateCurrencyHolders(holderTypes) {
+	if (!Array.isArray(holderTypes)) return ["CURRENCY_HOLDERS must be an array"];
+	const errors = [];
+	const ids = new Set();
+	holderTypes.forEach((holderType, index) => {
+		const prefix = `CURRENCY_HOLDERS.${index}`;
+		if (typeof holderType !== "object" || holderType === null || Array.isArray(holderType)) {
+			errors.push(`${prefix} must be an object`);
+			return;
+		}
+		if (typeof holderType.id !== "string" || !holderType.id) {
+			errors.push(`${prefix}.id must be a non-empty string`);
+		} else if (ids.has(holderType.id)) {
+			errors.push(`${prefix}.id "${holderType.id}" is used by another holder type`);
+		}
+		ids.add(holderType.id);
+		if (holderType.name !== undefined && typeof holderType.name !== "string") {
+			errors.push(`${prefix}.name must be a string`);
+		}
+		const filter = holderType.filter;
+		if (!Array.isArray(filter) || !filter.length) {
+			errors.push(`${prefix}.filter must be data: a non-empty array of { path, filters }, all of which an item must match`);
+		} else if (filter.some(entry => {
+			return typeof entry?.path !== "string" || !entry.path.trim()
+				|| (typeof entry?.filters !== "string" && !Array.isArray(entry?.filters))
+				|| (Array.isArray(entry.filters) && !entry.filters.every(isFilterValue));
+		})) {
+			errors.push(`${prefix}.filter entries must have a "path" string and a "filters" string or array of strings, numbers or booleans`);
+		}
+		const createItem = holderType.createItem;
+		if (createItem !== undefined && (typeof createItem !== "object" || createItem === null || Array.isArray(createItem))) {
+			errors.push(`${prefix}.createItem must be item data`);
+		}
+		for (const option of HOLDER_OPTIONS) {
+			if (holderType[option] !== undefined && typeof holderType[option] !== "boolean") {
+				errors.push(`${prefix}.${option} must be a boolean`);
+			}
+		}
+		if (containsFunction({ ...holderType, filter: undefined })) {
+			errors.push(`${prefix} contains a function; holder types are data (item filters, paths and a new holder item) so that GMs can edit them in the Currency Holders setting`);
+		}
+	});
+	return errors;
+}
+
+/**
+ * The key APIs, hooks, sharing data and vault logs use for an attribute currency: `data.key`, or `data.path` when it
+ * has none. Entries built from a key (`{ path }`) return that key. Item currencies have none.
+ */
+export function getCurrencyKey(currency) {
+	if (!currency || currency.type === "item") return undefined;
+	return currency.data?.key ?? currency.data?.path ?? currency.path;
+}
+
+/**
+ * Where an attribute currency's amounts are kept, in spending order: its `stores`, or the actor alone when it has none.
+ */
+export function getCurrencyStoreList(currency) {
+	return Array.isArray(currency?.stores) && currency.stores.length ? currency.stores : [{ on: "actor" }];
+}
+
+/**
+ * What is wrong with a currency's `stores` and key, as `{ code, error, holder? }`, or null. A currency with neither
+ * `stores` nor `data.key` is kept on the actor at `data.path`, and the setters' shape checks cover it.
+ * Codes: "notAttribute", "stores", "entry", "repeatedActor", "holder", "path", "repeatedHolder", "actorPath",
+ * "keyWithActor", "key".
+ */
+export function getCurrencyStoresProblem(currency) {
+	if ((currency?.type ?? "attribute") !== "attribute") {
+		return currency?.stores === undefined ? null : { code: "notAttribute", error: "only attribute currencies can have stores" };
+	}
+	const data = currency.data ?? {};
+	if (currency.stores === undefined && data.key === undefined) return null;
+	const stores = currency.stores ?? [{ on: "actor" }];
+	if (!Array.isArray(stores) || !stores.length) {
+		return { code: "stores", error: "stores must be a non-empty array of { on: \"actor\" } and { on: \"holder\", holder, path } entries" };
+	}
+	const holders = new Set();
+	let onActor = false;
+	for (const store of stores) {
+		if (typeof store !== "object" || store === null || !["actor", "holder"].includes(store.on)) {
+			return { code: "entry", error: "each store must be { on: \"actor\" } or { on: \"holder\", holder, path }" };
+		}
+		if (store.on === "actor") {
+			if (onActor) return { code: "repeatedActor", error: "stores has more than one actor store" };
+			onActor = true;
+			continue;
+		}
+		if (typeof store.holder !== "string" || !store.holder) {
+			return { code: "holder", error: "a holder store's holder must be the id of a CURRENCY_HOLDERS entry" };
+		}
+		if (typeof store.path !== "string" || !store.path.trim()) {
+			return { code: "path", holder: store.holder, error: `the "${store.holder}" store's path must be the path on the holder item that keeps the amount` };
+		}
+		if (holders.has(store.holder)) {
+			return { code: "repeatedHolder", holder: store.holder, error: `stores names holder type "${store.holder}" more than once` };
+		}
+		holders.add(store.holder);
+	}
+	if (onActor && (typeof data.path !== "string" || !data.path.trim())) {
+		return { code: "actorPath", error: "a currency kept on the actor (an actor store, or no stores) needs data.path, its attribute on the actor" };
+	}
+	if (onActor && data.key !== undefined && data.key !== data.path) {
+		return { code: "keyWithActor", error: "a currency with an actor store is keyed by data.path; leave out data.key" };
+	}
+	if (!onActor && (typeof data.key !== "string" || !data.key.trim())) {
+		return { code: "key", error: "a currency without an actor store needs data.key, the key APIs and hooks use for it" };
+	}
+	return null;
+}
+
+/**
+ * Problems between the currency lists and the holder types. The module settings window's Submit, a pile's custom
+ * currency editors, addSystemIntegration, setCurrencyHolders, setCurrencies and setSecondaryCurrencies refuse to save
+ * while there are any. Reading stored data never checks them: a store naming a missing holder type reads as 0.
+ * - `{ type: "invalidStores", currency, code, error, holder? }`: a currency's stores or key are invalid
+ *   (getCurrencyStoresProblem)
+ * - `{ type: "unknownStoreHolder", currency, holder }`: a holder store names a holder type that isn't in the list
+ * - `{ type: "repeatedKey", currency, other, key }`: two attribute currencies have the same key (getCurrencyKey)
+ *
+ * @param {object} data
+ * @param {Array<object>} [data.currencies]
+ * @param {Array<object>} [data.secondaryCurrencies]
+ * @param {Array<object>} [data.holderTypes]
+ */
+export function getCurrencySetupProblems({
+	currencies = [], secondaryCurrencies = [], holderTypes = []
+} = {}) {
+	const allCurrencies = [currencies, secondaryCurrencies].filter(Array.isArray).flat().filter(Boolean);
+	const types = Array.isArray(holderTypes) ? holderTypes.filter(Boolean) : [];
+	const holderIds = new Set(types.map(holderType => holderType.id));
+	const problems = [];
+	const keys = new Map();
+	for (const currency of allCurrencies) {
+		const storesProblem = getCurrencyStoresProblem(currency);
+		if (storesProblem) {
+			problems.push({ type: "invalidStores", currency, ...storesProblem });
+			continue;
+		}
+		if ((currency.type ?? "attribute") !== "attribute") continue;
+		const key = getCurrencyKey(currency);
+		if (key && keys.has(key)) {
+			problems.push({ type: "repeatedKey", currency, other: keys.get(key), key });
+		} else if (key) {
+			keys.set(key, currency);
+		}
+		for (const store of getCurrencyStoreList(currency)) {
+			if (store.on === "holder" && !holderIds.has(store.holder)) {
+				problems.push({ type: "unknownStoreHolder", currency, holder: store.holder });
+			}
+		}
+	}
+	return problems;
+}
+
+function describeProblemCurrency(currency) {
+	return `"${game.i18n.localize(currency?.name ?? "")}" (${getCurrencyKey(currency) ?? currency?.data?.uuid ?? "item"})`;
+}
+
+export function describeCurrencySetupProblem(problem) {
+	switch (problem.type) {
+		case "invalidStores":
+			return `the currency ${describeProblemCurrency(problem.currency)} has invalid stores: ${problem.error}`;
+		case "unknownStoreHolder":
+			return `the currency ${describeProblemCurrency(problem.currency)} is kept on "${problem.holder}", but CURRENCY_HOLDERS has no entry with that id`;
+		default:
+			return `the currencies ${describeProblemCurrency(problem.other)} and ${describeProblemCurrency(problem.currency)} both have the key "${problem.key}"; each attribute currency needs its own key (data.key, or data.path with an actor store)`;
+	}
+}
+
+/**
+ * The message shown to GMs for a problem from getCurrencySetupProblems.
+ *
+ * @param {object} problem
+ * @param {Array<object>} [holderTypes]   Holder types to take a holder type's name from; the id is shown otherwise
+ * @returns {string}
+ */
+export function localizeCurrencySetupProblem(problem, holderTypes = []) {
+	const prefix = "ITEM-PILES.Applications.CurrenciesEditor";
+	const currencyName = (currency) => game.i18n.localize(currency?.name ?? "");
+	const holderName = (id) => holderTypes.find(type => type?.id === id)?.name || id;
+	if (problem.type === "unknownStoreHolder") {
+		return game.i18n.format(`${prefix}.ErrorStoreHolderMissing`, {
+			currency: currencyName(problem.currency), holder: problem.holder
+		});
+	}
+	if (problem.type === "repeatedKey") {
+		return game.i18n.format(`${prefix}.ErrorKeyRepeated`, {
+			currency: currencyName(problem.currency), other: currencyName(problem.other), key: problem.key
+		});
+	}
+	const key = { path: "ErrorStorePath", actorPath: "ErrorDataPath", key: "ErrorCurrencyKey" }[problem.code] ?? "ErrorStoresInvalid";
+	return game.i18n.format(`${prefix}.${key}`, {
+		currency: currencyName(problem.currency), holder: holderName(problem.holder)
+	});
+}
+
+// Number filter values are compared as text, which doesPropertyMatch converts back to numbers.
+function getHolderFilter(holderType) {
+	const filters = cleanItemFilters(holderType.filter.map(entry => ({
+		...entry,
+		filters: Array.isArray(entry.filters)
+			? entry.filters.map(value => typeof value === "number" ? String(value) : value)
+			: entry.filters
+	})));
+	return ({ item }) => filters.every(filter => {
+		const value = foundry.utils.getProperty(item, filter.path);
+		return filter.filters.some(filterValue => doesPropertyMatch(value, filterValue));
+	});
+}
+
+let cachedHolderTypes = null;
+
+export function clearHolderTypeCache() {
+	cachedHolderTypes = null;
+}
+
+/**
+ * The kinds of items that hold currencies, from the Currency Holders setting. A system integration's CURRENCY_HOLDERS
+ * are that setting's default. Entries that fail validation, and entries whose id an earlier entry has, are skipped.
+ */
+export function getHolderTypes() {
+	if (cachedHolderTypes) return cachedHolderTypes;
+	const stored = Helpers.getSetting(SETTINGS.CURRENCY_HOLDERS);
+	const holderTypes = Array.isArray(stored) ? stored : [];
+	const ids = new Set();
+	cachedHolderTypes = holderTypes
+		.filter(holderType => {
+			const errors = validateCurrencyHolders([holderType]);
+			if (!errors.length && ids.has(holderType.id)) {
+				errors.push("its id is used by an earlier holder type");
+			}
+			if (errors.length) {
+				Helpers.debug(`Skipping currency holder type "${holderType?.id}": ${errors.join("; ")}`);
+				return false;
+			}
+			ids.add(holderType.id);
+			return true;
+		})
+		.map(holderType => ({ ...holderType, matches: getHolderFilter(holderType) }));
+	return cachedHolderTypes;
+}
+
+/**
+ * Whether the item matches a holder type, on any actor. Each holder keeps its own amounts, so holders never stack.
+ */
+export function isCurrencyHolder(item) {
+	if (!item) return false;
+	return getHolderTypes().some(holderType => holderType.matches({ item }));
+}
+
+/**
+ * Whether a merchant's holder is the merchant's money: its type has `notSoldByMerchants`, or its Hidden and Not for
+ * sale flags are both on. The merchant's other holders are goods, whose money is not the merchant's.
+ */
+export function isPersonalHolder(item) {
+	if (isNotSoldByMerchants(item)) return true;
+	const flagData = getItemFlagData(item);
+	return !!(flagData.hidden && flagData.notForSale);
+}
+
+/**
+ * Prepares item data being added to an actor so that each holder keeps its own money. Entries are item data or
+ * `{ item, quantity }`; entries that are not holders are returned as they are.
+ * - `moved: true` (the same operation removes the item from a source): a holder stays one item at its full quantity,
+ *   its money unchanged.
+ * - `moved: false` (template data: addItems, createItemPile, roll tables, restocks, sidebar and compendium drops):
+ *   each unit becomes its own item with the template's money. A single unit keeps the template's id, which items
+ *   inside it refer to.
+ * - On a merchant, a holder's stored Hidden and Not for sale flags are cleared (clearHolderSaleFlags).
+ *
+ * @param actor                     The actor receiving the items
+ * @param {Array<object>} itemsData
+ * @param {object} options
+ * @param {boolean} options.moved
+ * @returns {Array<object>}
+ */
+export function normalizeHolderItems(actor, itemsData, { moved = false } = {}) {
+	const toMerchant = getActorKind(actor) === CONSTANTS.ACTOR_KINDS.MERCHANT;
+	return itemsData.flatMap(entry => {
+		const source = entry?.item ?? entry;
+		if (!isCurrencyHolder(source)) return [entry];
+		const itemData = source instanceof Item ? source.toObject() : foundry.utils.deepClone(source);
+		// A holder entering a merchant arrives as goods.
+		if (toMerchant) clearHolderSaleFlags(itemData);
+		const quantity = Math.abs(Utilities.getRequestedQuantity(entry, itemData)) || 1;
+		const wrap = (data, count) => entry?.item ? { ...entry, item: data, quantity: count } : data;
+		if (moved || quantity === 1) {
+			return [wrap(Utilities.setItemQuantity(itemData, quantity, true), quantity)];
+		}
+		return Array.from({ length: quantity }, () => {
+			const unit = Utilities.setItemQuantity(foundry.utils.deepClone(itemData), 1, true);
+			unit._id = foundry.utils.randomID();
+			return wrap(unit, 1);
+		});
+	});
+}
+
+/**
+ * How much of the attribute currency with key `path` the target has: the total of what can pay for it
+ * (getCurrencySources).
+ */
+export function getAttributeCurrencyQuantity(target, path) {
+	const actor = Utilities.getActor(target);
+	const total = getCurrencySources(actor, { type: "attribute", data: { path } })
+		.reduce((sum, source) => sum + readCurrencySource(actor, source), 0);
+	return Helpers.roundToDecimals(total, getCurrencyDecimals());
+}
+
+/**
+ * Attribute amounts as `{ path, quantity }` entries. `attributes` is amounts keyed by path, or an array of paths
+ * meaning all of each: an attribute currency's total (getAttributeCurrencyQuantity) on an actor, or the value at the
+ * path otherwise.
+ */
+export function resolveAttributeAmounts(target, attributes) {
+	if (!Array.isArray(attributes)) {
+		return Object.entries(attributes).map(([path, quantity]) => ({ path, quantity }));
+	}
+	const document = Utilities.getDocument(target);
+	const currencyKeys = document instanceof Item ? new Set() : getCurrencyKeys(Utilities.getActor(target));
+	return attributes.map(path => ({
+		path,
+		quantity: currencyKeys.has(path)
+			? getAttributeCurrencyQuantity(target, path)
+			: Utilities.sanitizeNumber(foundry.utils.getProperty(document, path))
+	}));
+}
+
+// A currency kept on the actor alone: one without stores, or a key the currency list doesn't have.
+const ACTOR_STORE = Object.freeze({ on: "actor" });
+const ACTOR_ONLY = Object.freeze({ stores: Object.freeze([ACTOR_STORE]), actor: true });
+
+/**
+ * The keys of the attribute currencies in the target's currency list.
+ */
+export function getCurrencyKeys(target = false) {
+	return new Set(getCurrencyStores(target).keys());
+}
+
+// An actor's currency list is cached per actor (getCurrencyList), so its stores are cached per list. The world list is
+// built anew on each call, so its stores are cached until the currency settings change.
+const currencyStoresByList = new WeakMap();
+let worldCurrencyStores = null;
+
+export function clearCurrencyStoreCache() {
+	worldCurrencyStores = null;
+}
+
+const checkedStoreHolders = new Set();
+
+function reportMissingStoreHolders(currencyStores) {
+	const holderTypeIds = new Set(getHolderTypes().map(holderType => holderType.id));
+	for (const [key, entry] of currencyStores) {
+		for (const store of entry.stores) {
+			if (store.on !== "holder" || checkedStoreHolders.has(`${store.holder}.${key}`)) continue;
+			checkedStoreHolders.add(`${store.holder}.${key}`);
+			if (holderTypeIds.has(store.holder)) continue;
+			Helpers.debug(`Currency "${key}" is kept on holder type "${store.holder}", which is not in Currency Holders; that store reads as 0`);
+		}
+	}
+}
+
+function readCurrencyStores(currencyList) {
+	const currencyStores = new Map();
+	for (const currency of currencyList) {
+		if ((currency.type ?? "attribute") !== "attribute") continue;
+		const key = getCurrencyKey(currency);
+		if (!key || currencyStores.has(key)) continue;
+		const problem = getCurrencyStoresProblem(currency);
+		if (problem) Helpers.debug(`Currency "${key}" has invalid stores (${problem.error}); it is kept on the actor`);
+		const stores = problem ? ACTOR_ONLY.stores : getCurrencyStoreList(currency);
+		currencyStores.set(key, { stores, actor: stores.some(store => store.on === "actor") });
+	}
+	reportMissingStoreHolders(currencyStores);
+	return currencyStores;
+}
+
+/**
+ * Where the attribute currencies in the target's currency list (its custom currencies, or the Currencies and Secondary
+ * Currencies settings) are kept, by currency key: `{ stores, actor }`. `stores` is the currency's store list
+ * (getCurrencyStoreList), and `actor` whether one of them is the actor. The map is cached and shared between callers;
+ * don't change it.
+ *
+ * @param target   The actor, token or document whose currency list applies; without one, the world's
+ * @returns {Map<string, { stores: Array<object>, actor: boolean }>}
+ */
+export function getCurrencyStores(target = false) {
+	const actor = target ? Utilities.getActor(target) : false;
+	if (!actor) {
+		worldCurrencyStores ??= readCurrencyStores(getCurrencyList(false));
+		return worldCurrencyStores;
+	}
+	const currencyList = getCurrencyList(actor);
+	if (!currencyStoresByList.has(currencyList)) {
+		currencyStoresByList.set(currencyList, readCurrencyStores(currencyList));
+	}
+	return currencyStoresByList.get(currencyList);
+}
+
+/**
+ * Whether the currency with this key has no actor store: it never lies loose, and the target's own data is never read
+ * or written for it.
+ */
+export function isHolderOnlyCurrency(target, key) {
+	return getCurrencyStores(target).get(key)?.actor === false;
+}
+
+/**
+ * Where a holder of `holderType` keeps the currency with key `key` in the target's currency list, as `{ path }` on the
+ * item, or null when none of the currency's stores names that holder type.
+ */
+export function getHolderCurrencyEntry(holderType, key, target = false) {
+	const store = getCurrencyStores(target).get(key)?.stores
+		.find(entry => entry.on === "holder" && entry.holder === holderType.id);
+	return store ? { path: store.path } : null;
+}
+
+/**
+ * The keys of the currencies a holder of `holderType` keeps in the target's currency list.
+ *
+ * @param {object} holderType
+ * @param target   The actor, token or document whose currency list applies; without one, the world's
+ */
+export function getHolderCurrencyKeys(holderType, target = false) {
+	return Array.from(getCurrencyStores(target))
+		.filter(([_, entry]) => entry.stores.some(store => store.on === "holder" && store.holder === holderType.id))
+		.map(([key]) => key);
+}
+
+/**
+ * The amount of the currency with key `path` a holder holds, read from the item's stored data, which is where it is
+ * written. Systems may prepare that value under another name: SF2e stores credits at system.price.value.sp and
+ * prepares them as system.price.value.credits. `target` is the actor whose currency list applies.
+ */
+export function getHolderAmount(item, holderType, path, target = item?.parent ?? false) {
+	const entry = getHolderCurrencyEntry(holderType, path, target);
+	if (!entry) return 0;
+	const value = foundry.utils.getProperty(item?._source ?? item, entry.path);
+	return Helpers.roundToDecimals(Utilities.sanitizeNumber(value), getCurrencyDecimals());
+}
+
+/**
+ * The amounts a holder item holds, keyed by currency key.
+ */
+export function getHolderAmounts(item, holderType, target = item?.parent ?? false) {
+	return Object.fromEntries(getHolderCurrencyKeys(holderType, target)
+		.map(path => [path, getHolderAmount(item, holderType, path, target)]));
+}
+
+/**
+ * The data of a new holder: a copy of the holder type's createItem without its Hidden and Not for sale flags, holding
+ * `amounts`, keyed by currency key of the target's currency list.
+ */
+export function createHolderItem(holderType, amounts = {}, target = false) {
+	const itemData = foundry.utils.deepClone(holderType.createItem ?? {});
+	delete itemData._id;
+	// Transaction decides a created holder's Hidden and Not for sale flags.
+	Utilities.deleteProperty(itemData, CONSTANTS.FLAGS.ITEM + ".hidden");
+	Utilities.deleteProperty(itemData, CONSTANTS.FLAGS.ITEM + ".notForSale");
+	Utilities.setItemQuantity(itemData, 1, true);
+	for (const [path, amount] of Object.entries(amounts)) {
+		const entry = getHolderCurrencyEntry(holderType, path, target);
+		if (entry) foundry.utils.setProperty(itemData, entry.path, amount);
+	}
+	return itemData;
+}
+
+/**
+ * The actor's items in sheet order, with the items inside a container directly after it (depth-first).
+ * Items in `exclude`, and everything inside them, are left out, apart from items in `keep`.
+ */
+function getItemsInSheetOrder(actor, exclude = new Set(), keep = new Set()) {
+	const items = Array.from(actor.items);
+	const containedPath = Utilities.getItemTypeHandler(CONSTANTS.ITEM_TYPE_METHODS.IS_CONTAINED_PATH);
+	const bySort = (a, b) => ((a.sort ?? 0) - (b.sort ?? 0)) || (items.indexOf(a) - items.indexOf(b));
+	const children = new Map();
+	const roots = [];
+	for (const item of items) {
+		const containerId = containedPath ? foundry.utils.getProperty(item, containedPath) : false;
+		if (containerId && actor.items.has(containerId)) {
+			if (!children.has(containerId)) children.set(containerId, []);
+			children.get(containerId).push(item);
+		} else {
+			roots.push(item);
+		}
+	}
+	const ordered = [];
+	const visit = (list, excluded = false) => {
+		for (const item of list.sort(bySort)) {
+			const leftOut = !keep.has(item.id) && (excluded || exclude.has(item.id));
+			if (!leftOut) ordered.push(item);
+			visit(children.get(item.id) ?? [], leftOut);
+		}
+	};
+	visit(roots);
+	return ordered;
+}
+
+/**
+ * The target's currency holders whose money is the target's, in sheet order, a container before its contents. On
+ * merchants only holders that are the merchant's money count (isPersonalHolder).
+ *
+ * @param target
+ * @param {object} options
+ * @param {Array<string>} [options.exclude]   Item ids that are never holders, along with everything inside them
+ * @returns {Array<{ item: Item, holderType: object }>}
+ */
+export function getCurrencyHolders(target, { exclude = [] } = {}) {
+	const actor = Utilities.getActor(target);
+	if (!actor?.items) return [];
+	return listCurrencyHolders(actor, getActorKind(actor), exclude);
+}
+
+// `items` is the actor's items in sheet order without `exclude` (getItemsInSheetOrder), when the caller has them.
+function listCurrencyHolders(actor, kind, exclude = [], keep = [], items = null) {
+	if (!actor?.items) return [];
+	const holderTypes = getHolderTypes();
+	if (!holderTypes.length) return [];
+	const merchant = kind === CONSTANTS.ACTOR_KINDS.MERCHANT;
+	const holders = [];
+	for (const item of items ?? getItemsInSheetOrder(actor, new Set(exclude), new Set(keep))) {
+		const holderType = holderTypes.find(holderType => holderType.matches({ item }));
+		if (!holderType) continue;
+		if (merchant && !isPersonalHolder(item)) continue;
+		holders.push({ item, holderType });
+	}
+	return holders;
+}
+
+/**
+ * Stacks of an item currency stored inside the actor's items, at any depth, in sheet order (a container before its
+ * contents). A stack counts unless one of the items around it has a holder type with `ignoresCurrencyItems`. On
+ * merchants a stack counts only inside a holder that is the merchant's money (isPersonalHolder); physical spaces count
+ * only their top-level stacks, so they have none here. Items in `exclude`, and everything inside them, are left out,
+ * apart from items in `keep`.
+ */
+export function getContainedCurrencyStacks(target, currency, { kind = null, exclude = [], keep = [] } = {}) {
+	const actor = Utilities.getActor(target);
+	const containedPath = Utilities.getItemTypeHandler(CONSTANTS.ITEM_TYPE_METHODS.IS_CONTAINED_PATH);
+	const itemData = currency?.data?.item ?? currency?.item;
+	if (!actor?.items || !containedPath || !itemData) return [];
+	const actorKind = kind ?? getActorKind(actor);
+	if (actorKind === CONSTANTS.ACTOR_KINDS.PHYSICAL) return [];
+	return findContainedStacks(getStackContext(actor, { kind: actorKind, exclude, keep }), itemData);
+}
+
+// What reading item-currency stacks stored inside the actor's items needs, worked out once per read: the actor's items
+// in sheet order without `exclude` (apart from `keep`), and whether currency items count inside each container.
+function getStackContext(actor, { kind, exclude = [], keep = [] }) {
+	return {
+		actor,
+		kind,
+		containedPath: Utilities.getItemTypeHandler(CONSTANTS.ITEM_TYPE_METHODS.IS_CONTAINED_PATH),
+		items: getItemsInSheetOrder(actor, new Set(exclude), new Set(keep)),
+		counted: new Map()
+	};
+}
+
+// The stacks of the item currency with data `itemData` in a stack context (getStackContext), in sheet order.
+function findContainedStacks(context, itemData) {
+	const { actor, kind, containedPath, items, counted } = context;
+	if (!containedPath || !itemData || kind === CONSTANTS.ACTOR_KINDS.PHYSICAL) return [];
+	const matches = getCurrencyStackMatcher(itemData, containedPath);
+	return items.filter(item => {
+		const containerId = foundry.utils.getProperty(item, containedPath);
+		if (!containerId || !actor.items.has(containerId) || !matches(item, containerId)) return false;
+		if (!counted.has(containerId)) {
+			counted.set(containerId, countsCurrencyItemsIn(actor, containerId, kind, containedPath));
+		}
+		return counted.get(containerId);
+	});
+}
+
+// A test of whether an item stored in the container with id `containerId` is a stack of the item currency with data
+// `itemData`, by findSimilarItem's rules. The currency's data has no container, so it is compared as if it were stored
+// in the same container. The currency's data is copied once, when the test is made.
+function getCurrencyStackMatcher(itemData, containedPath) {
+	const similarities = game.itempiles.API.ITEM_SIMILARITIES;
+	const uniqueKeys = CONSTANTS.ITEM_FORCED_UNIQUE_KEYS;
+	const probe = foundry.utils.deepClone(itemData);
+	delete probe._id;
+	foundry.utils.setProperty(probe, containedPath, "container");
+	if (!similarities.length
+		|| !similarities.some(path => foundry.utils.hasProperty(probe, path))
+		|| uniqueKeys.some(key => foundry.utils.getProperty(probe, key))) {
+		return () => false;
+	}
+	return (item, containerId) => {
+		if (uniqueKeys.some(key => foundry.utils.getProperty(item, key))) return false;
+		foundry.utils.setProperty(probe, containedPath, containerId);
+		return !Utilities.areItemsDifferent(item instanceof Item ? item._source : item, probe);
+	};
+}
+
+// Stack tests (getCurrencyStackMatcher) for the item currencies in a currency list, as `{ currency, matches }`.
+function getCurrencyStackMatchers(currencies, containedPath) {
+	if (!containedPath) return [];
+	return currencies
+		.filter(currency => currency.type === "item" && currency.data?.item)
+		.map(currency => ({ currency, matches: getCurrencyStackMatcher(currency.data.item, containedPath) }));
+}
+
+// The actor's items by the id of the item they are stored in, each list in the actor's item order.
+function getItemsByContainer(actor, containedPath) {
+	const contents = new Map();
+	if (!actor?.items || !containedPath) return contents;
+	for (const item of actor.items) {
+		const containerId = foundry.utils.getProperty(item, containedPath);
+		if (!containerId) continue;
+		if (!contents.has(containerId)) contents.set(containerId, []);
+		contents.get(containerId).push(item);
+	}
+	return contents;
+}
+
+// Whether currency items stored in the container with id `containerId` are the actor's money: no item around them has
+// a holder type with `ignoresCurrencyItems`, and on merchants one of them is a holder that is the merchant's money.
+function countsCurrencyItemsIn(actor, containerId, kind, containedPath) {
+	let counted = kind !== CONSTANTS.ACTOR_KINDS.MERCHANT;
+	const seen = new Set();
+	for (let id = containerId; id && actor.items.has(id) && !seen.has(id); id = foundry.utils.getProperty(actor.items.get(id), containedPath)) {
+		seen.add(id);
+		const container = actor.items.get(id);
+		const holderType = findHolderType(container);
+		if (holderType?.ignoresCurrencyItems) return false;
+		if (holderType && isPersonalHolder(container)) counted = true;
+	}
+	return counted;
+}
+
+/**
+ * The money an item holds: the amounts on it and on any holders stored inside it, and the currency items stored inside
+ * it at any depth, apart from those inside a holder whose type has `ignoresCurrencyItems`. `item` may be item data
+ * being moved, with `actor` holding what is stored inside it.
+ *
+ * @param {Set<string>} [options.exclude]   Ids of items stored inside it whose money is left out, with everything inside them
+ * @returns {Array<{ name: string, img: string, abbreviation: string, quantity: number }>}   In currency list order
+ */
+export function getMoneyHeldByItem(item, actor = item?.parent, { exclude = new Set() } = {}) {
+	if (!item) return [];
+	const holderTypes = getHolderTypes();
+	const containedPath = Utilities.getItemTypeHandler(CONSTANTS.ITEM_TYPE_METHODS.IS_CONTAINED_PATH);
+	const currencies = getCurrencyList(actor || false);
+	const matchers = getCurrencyStackMatchers(currencies, containedPath);
+	if (!holderTypes.length && !matchers.length) return [];
+	const contents = getItemsByContainer(actor, containedPath);
+	const totals = new Map();
+	const add = (currency, quantity) => {
+		if (quantity > 0) totals.set(currency, (totals.get(currency) ?? 0) + quantity);
+	};
+	const visited = new Set();
+	const visit = (holderItem, countsStacks) => {
+		const id = holderItem.id ?? holderItem._id;
+		if (id && holderItem !== item && exclude.has(id)) return;
+		if (id) {
+			if (visited.has(id)) return;
+			visited.add(id);
+		}
+		const holderType = holderTypes.find(type => type.matches({ item: holderItem }));
+		if (holderType) {
+			for (const currency of currencies) {
+				if (currency.type !== "attribute") continue;
+				add(currency, getHolderAmount(holderItem, holderType, getCurrencyKey(currency), actor || false));
+			}
+		}
+		if (holderItem !== item && countsStacks && matchers.length) {
+			const containerId = foundry.utils.getProperty(holderItem, containedPath);
+			const match = matchers.find(({ matches }) => matches(holderItem, containerId));
+			if (match) add(match.currency, Utilities.getItemQuantity(holderItem));
+		}
+		if (!actor?.items || !containedPath || !id) return;
+		const inner = countsStacks && !holderType?.ignoresCurrencyItems;
+		for (const child of contents.get(id) ?? []) visit(child, inner);
+	};
+	visit(item, true);
+	return currencies.filter(currency => totals.has(currency)).map(currency => ({
+		name: currency.name,
+		img: currency.img,
+		abbreviation: currency.abbreviation,
+		quantity: Helpers.roundToDecimals(totals.get(currency), getCurrencyDecimals())
+	}));
+}
+
+/**
+ * The ids of the items on `actor` that store the given items, at any depth, together with the given ids.
+ */
+export function getItemContainers(actor, itemIds) {
+	const containedPath = Utilities.getItemTypeHandler(CONSTANTS.ITEM_TYPE_METHODS.IS_CONTAINED_PATH);
+	const ids = new Set(itemIds);
+	if (!containedPath) return ids;
+	for (const id of itemIds) {
+		let containerId = foundry.utils.getProperty(actor.items.get(id), containedPath);
+		while (containerId && actor.items.has(containerId) && !ids.has(containerId)) {
+			ids.add(containerId);
+			containerId = foundry.utils.getProperty(actor.items.get(containerId), containedPath);
+		}
+	}
+	return ids;
+}
+
+/**
+ * The ids of the items stored inside the given items on `actor`, at any depth, together with the given ids.
+ */
+export function getItemContents(actor, itemIds) {
+	const containedPath = Utilities.getItemTypeHandler(CONSTANTS.ITEM_TYPE_METHODS.IS_CONTAINED_PATH);
+	const ids = new Set(itemIds);
+	if (!containedPath) return ids;
+	let added = true;
+	while (added) {
+		added = false;
+		for (const item of actor.items) {
+			if (ids.has(item.id) || !ids.has(foundry.utils.getProperty(item, containedPath))) continue;
+			ids.add(item.id);
+			added = true;
+		}
+	}
+	return ids;
+}
+
+/**
+ * The data of every item stored inside the item with `itemId` on `actor`, at any depth.
+ */
+export function getStoredItemsData(actor, itemId) {
+	const ids = getItemContents(actor, [itemId]);
+	ids.delete(itemId);
+	return Array.from(ids, id => actor.items.get(id).toObject());
+}
+
+/**
+ * The money an item holds as one line of text, such as "10GP and 5SP"; empty when it holds none.
+ */
+export function describeMoneyHeldByItem(item, actor = item?.parent, options = {}) {
+	const amounts = getMoneyHeldByItem(item, actor, options).map(entry => entry.abbreviation.replace("{#}", entry.quantity));
+	return amounts.length ? new Intl.ListFormat(game.i18n.lang, { type: "conjunction" }).format(amounts) : "";
+}
+
+/**
+ * Takes up to `quantity` from each source in order and returns what could not be covered.
+ * Sources are `{ read(), write(amount) }`; empty or negative sources are skipped without being written.
+ */
+export function takeFromSources(sources, quantity) {
+	let remaining = Helpers.roundToDecimals(quantity, getCurrencyDecimals());
+	for (const source of sources) {
+		if (remaining <= 0) break;
+		const available = source.read();
+		if (available <= 0) continue;
+		const taken = Math.min(available, remaining);
+		source.write(Helpers.roundToDecimals(available - taken, getCurrencyDecimals()));
+		remaining = Helpers.roundToDecimals(remaining - taken, getCurrencyDecimals());
+	}
+	return Math.max(0, remaining);
+}
+
+/**
+ * What can pay for a currency on the target, in spending order:
+ * - attribute currencies: each store in list order, the actor's own value or the holders of a holder store in sheet
+ *   order. On merchants only holders that are the merchant's money count (isPersonalHolder). Physical spaces pay a
+ *   currency with an actor store from their own value only.
+ * - item currencies: the target's own top-level stack, then the stacks stored inside its items
+ *   (getContainedCurrencyStacks).
+ *
+ * Sources are:
+ * - `{ kind: "attribute", path }`: the target's own attribute
+ * - `{ kind: "holder", item, holderType, path }`: an amount held by a currency holder
+ * - `{ kind: "stack", item, own }`: a stack of an item currency, the target's own top-level stack or one stored inside
+ *   another item
+ *
+ * @param target
+ * @param currency                            A currency entry ({ type, data })
+ * @param {object} options
+ * @param {Array<string>} [options.excludeHolders]   Items in the current sale or trade, which never pay
+ * @param {Array<string>} [options.keepHolders]      Items inside those that stay with the target, and still pay
+ */
+export function getCurrencySources(target, currency, { excludeHolders = [], keepHolders = [] } = {}) {
+	const actor = Utilities.getActor(target);
+	if (!actor) return [];
+	const kind = getActorKind(actor);
+	return listCurrencySources(actor, currency, {
+		holders: listCurrencyHolders(actor, kind, excludeHolders, keepHolders),
+		kind,
+		currencyStores: getCurrencyStores(actor),
+		excludeHolders,
+		keepHolders
+	});
+}
+
+// `stackContext` (getStackContext) is the caller's, when it reads several currencies.
+function listCurrencySources(actor, currency, {
+	holders, kind, currencyStores, excludeHolders = [], keepHolders = [], stackContext = null
+}) {
+	if (currency.type === "item") {
+		const itemData = currency.data?.item ?? currency.item;
+		if (!itemData) return [];
+		const topLevelItems = getTopLevelItems(actor);
+		const ownStack = topLevelItems.find(item => item.id === itemData._id)
+			?? Utilities.findSimilarItem(topLevelItems, itemData);
+		const sources = ownStack ? [{ kind: "stack", item: ownStack, own: true }] : [];
+		const stacks = stackContext
+			? findContainedStacks(stackContext, itemData)
+			: getContainedCurrencyStacks(actor, { data: { item: itemData } }, { kind, exclude: excludeHolders, keep: keepHolders });
+		return sources.concat(stacks.map(item => ({ kind: "stack", item, own: false })));
+	}
+
+	const path = getCurrencyKey(currency);
+	const entry = currencyStores.get(path) ?? ACTOR_ONLY;
+	if (kind === CONSTANTS.ACTOR_KINDS.PHYSICAL && entry.actor) return [{ kind: "attribute", path }];
+	const sources = [];
+	for (const store of entry.stores) {
+		if (store.on === "actor") {
+			sources.push({ kind: "attribute", path });
+			continue;
+		}
+		for (const { item, holderType } of holders) {
+			if (holderType.id === store.holder) sources.push({ kind: "holder", item, holderType, path });
+		}
+	}
+	return sources;
+}
+
+function readCurrencySource(actor, source) {
+	if (source.kind === "attribute") return Utilities.sanitizeNumber(foundry.utils.getProperty(actor, source.path) ?? 0);
+	if (source.kind === "holder") return getHolderAmount(source.item, source.holderType, source.path, actor);
+	return Utilities.getItemQuantity(source.item);
+}
+
+/**
+ * Where received attribute currency goes on the target. The currency's stores are tried in list order.
+ * - An actor store always takes it: `{ kind: "attribute", path }`.
+ * - A holder store takes it on its first holder in sheet order (on merchants, a holder that is the merchant's money):
+ *   `{ kind: "holder", item, holderType, path }`. With none, a new one from the holder type's `createItem` when
+ *   `allowCreate` is set, or the type has `playersCreate` and `user` owns the target, and the actor has room for it
+ *   (canCreateHolderOn): `{ kind: "create", holderType, path }`.
+ * Physical spaces keep a currency with an actor store on their own value. A merchant with infinite currencies takes a
+ * currency without an actor store without keeping it (`{ kind: "none", path }`). Returns `null` when no store can take
+ * it.
+ *
+ * @param target
+ * @param {string} path                              The currency key
+ * @param {object} options
+ * @param {Array<string>} [options.excludeHolders]   Items in the current sale or trade, which never receive
+ * @param {Array<string>} [options.keepHolders]      Items inside those that stay with the target, and still receive
+ * @param {boolean} [options.allowCreate]            Whether a new holder may be made
+ * @param {User} [options.user]                      The user whose action sends the money
+ */
+export function getCurrencyReceiver(target, path, {
+	excludeHolders = [], keepHolders = [], allowCreate = false, user = null
+} = {}) {
+	const actor = Utilities.getActor(target);
+	const kind = getActorKind(actor);
+	const entry = getCurrencyStores(actor).get(path) ?? ACTOR_ONLY;
+	if (entry.actor && kind === CONSTANTS.ACTOR_KINDS.PHYSICAL) return { kind: "attribute", path };
+	if (!entry.actor && hasInfiniteCurrencies(actor, kind)) return { kind: "none", path };
+	const holders = listCurrencyHolders(actor, kind, excludeHolders, keepHolders);
+	const mayCreate = allowCreate || (!!user && actor.testUserPermission(user, "OWNER"));
+	for (const store of entry.stores) {
+		if (store.on === "actor") return { kind: "attribute", path };
+		const holder = holders.find(({ holderType }) => holderType.id === store.holder);
+		if (holder) return { kind: "holder", ...holder, path };
+		const holderType = getHolderTypes().find(type => type.id === store.holder);
+		if (!holderType?.createItem || !mayCreate || (!allowCreate && !holderType.playersCreate)) continue;
+		if (canCreateHolderOn(actor, holderType)) return { kind: "create", holderType, path };
+	}
+	return null;
+}
+
+/**
+ * Whether the target has somewhere to receive the currency, for checks in windows and dialogs before anything moves.
+ */
+export function canReceiveCurrency(target, path, {
+	allowCreate = false, excludeHolders = [], keepHolders = [], user = null
+} = {}) {
+	return getCurrencyReceiver(target, path, { allowCreate, excludeHolders, keepHolders, user }) !== null;
+}
+
+// Whether a merchant, or a custom pile type registered as merchant-like, has its infiniteCurrencies flag on.
+function hasInfiniteCurrencies(actor, kind = getActorKind(actor)) {
+	if (kind !== CONSTANTS.ACTOR_KINDS.MERCHANT) return false;
+	return !!getActorFlagData(actor)?.infiniteCurrencies;
+}
+
+/**
+ * The target's currencies at their totals (getActorCurrencies with `includeHolders`), each with `sources`: what pays
+ * for it, in spending order (getCurrencySources), as `{ name, quantity }`.
+ */
+export function getHeldCurrencyBreakdown(target, { forActor = false } = {}) {
+	const actor = Utilities.getActor(target);
+	const kind = getActorKind(actor);
+	const ownCurrencies = getActorCurrencies(actor, { forActor, getAll: true });
+	const stackContext = getStackContext(actor, { kind });
+	const holders = listCurrencyHolders(actor, kind, [], [], stackContext.items);
+	const currencyStores = getCurrencyStores(actor);
+	const containedPath = stackContext.containedPath;
+	return getActorCurrencies(actor, { forActor, getAll: true, includeHolders: true }).map(currency => {
+		const sources = [];
+		if (currency.type === "attribute") {
+			for (const source of listCurrencySources(actor, currency, { holders, kind, currencyStores, stackContext })) {
+				const quantity = readCurrencySource(actor, source);
+				if (quantity) sources.push({ name: source.kind === "attribute" ? actor.name : source.item.name, quantity });
+			}
+		} else {
+			const ownQuantity = ownCurrencies.find(ownCurrency => ownCurrency.index === currency.index)?.quantity ?? 0;
+			if (ownQuantity) sources.push({ name: actor.name, quantity: ownQuantity });
+			for (const stack of findContainedStacks(stackContext, currency.data?.item ?? currency.item)) {
+				const container = actor.items.get(foundry.utils.getProperty(stack, containedPath));
+				sources.push({ name: container?.name ?? stack.name, quantity: Utilities.getItemQuantity(stack) });
+			}
+		}
+		return { ...currency, sources };
+	});
+}
+
+export function getStringFromCurrencyAmounts(target, { attributes = {}, items = [] } = {}) {
+	const actor = Utilities.getActor(target);
+	const currencies = getActorCurrencies(actor, { getAll: true });
+	const amounts = [];
+	for (const [path, quantity] of Object.entries(attributes)) {
+		const currency = currencies.find(currency => currency.type === "attribute" && currency.path === path);
+		if (currency && quantity > 0) amounts.push({ abbreviation: currency.abbreviation, quantity });
+	}
+	for (const entry of items) {
+		const itemData = entry.item ?? actor.items.get(entry._id);
+		const currency = currencies.find(currency => {
+			if (currency.type !== "item") return false;
+			if (currency.id === entry._id) return true;
+			return currency.data?.item && itemData && !Utilities.areItemsDifferent(currency.data.item, itemData);
+		});
+		if (currency && entry.quantity > 0) amounts.push({ abbreviation: currency.abbreviation, quantity: entry.quantity });
+	}
+	return getStringFromCurrencies(amounts);
+}
+
+export function canAffordExactCurrencies(target, currencies) {
+	const heldCurrencies = getActorCurrencies(target, { getAll: true, includeHolders: true });
+	return getPriceFromString(currencies, getCurrencyList(target)).currencies
+		.filter(currency => currency.quantity > 0)
+		.every(currency => {
+			const held = heldCurrencies.find(heldCurrency => {
+				if (heldCurrency.type !== currency.type) return false;
+				if (currency.type === "attribute") return heldCurrency.path === getCurrencyKey(currency);
+				return heldCurrency.data?.item && !Utilities.areItemsDifferent(heldCurrency.data.item, currency.data.item);
+			});
+			return (held?.quantity ?? 0) >= currency.quantity;
+		});
+}
+
+/**
+ * The currencies a currency dialog lists, with the amounts it starts from.
+ * - `edit`: a GM setting `source`'s currencies; every currency, at its total.
+ * - otherwise money moving from `source` to `target`, or onto the canvas when `target` is false: what `source` can
+ *   pay. Money moving onto the canvas leaves out currencies without an actor store, unless `user` is a GM. Money moving
+ *   into a physical space leaves out currencies that would need a new holder there that `user` may not create.
+ */
+export function getCurrencyDialogEntries(source, target = false, { edit = false, user = game.user } = {}) {
+	const currencies = getActorCurrencies(source, { getAll: edit, includeHolders: true });
+	if (edit) return currencies;
+	return currencies.filter(currency => {
+		if (currency.type !== "attribute") return true;
+		if (!target) return user.isGM || !isHolderOnlyCurrency(source, currency.path);
+		if (getActorKind(target) !== CONSTANTS.ACTOR_KINDS.PHYSICAL) return true;
+		return canReceiveCurrency(target, currency.path, { allowCreate: user.isGM, user });
+	});
+}
+
+/**
+ * The data for the message refusing the currency with key `path` because `target` has nothing to hold it. The holder
+ * is the first holder type the currency is kept on.
+ */
+export function getNothingToHoldData(target, path) {
+	const actor = Utilities.getActor(target);
+	const currency = getCurrencyList(actor).find(entry => getCurrencyKey(entry) === path);
+	const holderId = getCurrencyStores(actor).get(path)?.stores.find(store => store.on === "holder")?.holder;
+	const holderType = getHolderTypes().find(type => type.id === holderId);
+	return {
+		actor: actor.name,
+		currency: currency ? game.i18n.localize(currency.name) : path,
+		holder: holderType?.name || holderId || ""
+	};
+}
+
+export function getNothingToHoldMessage(target, path) {
+	return game.i18n.format("ITEM-PILES.Errors.NothingToHold", getNothingToHoldData(target, path));
+}
+
+/**
+ * Sets each currency's quantity to what the actor has of it: with `includeHolders`, the total of what can pay for it
+ * (getCurrencySources); without, the actor's own value or top-level stack, which is 0 for a currency without an actor
+ * store.
+ *
+ * `currencies` are the cached entries, holding the actor's own quantities. Each entry whose quantity changes is
+ * returned as a new object, and with `includeHolders` every entry is, so the cached entries keep the actor's own
+ * quantities. An actor with no holder types to match, and no item currency stored inside another item, has only its own
+ * values, which are read without walking its items.
+ */
+function addHeldCurrencies(actor, currencies, { includeHolders = false, excludeHolders = [], keepHolders = [] } = {}) {
+	if (!actor) return currencies;
+	const currencyStores = getCurrencyStores(actor);
+	const ownValues = () => currencies.map(currency => {
+		const holderOnly = (currency.type ?? "attribute") === "attribute" && currencyStores.get(currency.path)?.actor === false;
+		return holderOnly && currency.quantity ? { ...currency, quantity: 0 } : currency;
+	});
+	if (!includeHolders) return ownValues();
+	const containedPath = Utilities.getItemTypeHandler(CONSTANTS.ITEM_TYPE_METHODS.IS_CONTAINED_PATH);
+	const storesItems = !!containedPath && currencies.some(currency => currency.type === "item") && actor.items.some(item => {
+		const containerId = foundry.utils.getProperty(item, containedPath);
+		return !!containerId && actor.items.has(containerId);
+	});
+	if (!getHolderTypes().length && !storesItems) return ownValues();
+	const kind = getActorKind(actor);
+	const stackContext = getStackContext(actor, { kind, exclude: excludeHolders, keep: keepHolders });
+	const holders = listCurrencyHolders(actor, kind, excludeHolders, keepHolders, stackContext.items);
+	return currencies.map(currency => {
+		let total;
+		if (currency.type === "item") {
+			// currency.quantity is the actor's own top-level stack, so only stacks inside its items are added.
+			const stacks = findContainedStacks(stackContext, currency.data?.item ?? currency.item);
+			total = stacks.reduce((sum, stack) => sum + Utilities.getItemQuantity(stack), currency.quantity);
+		} else {
+			total = listCurrencySources(actor, currency, { holders, kind, currencyStores, stackContext })
+				.reduce((sum, source) => sum + readCurrencySource(actor, source), 0);
+		}
+		return { ...currency, quantity: Helpers.roundToDecimals(total, getCurrencyDecimals()) };
+	});
 }
 
 export function getCurrencyList(target = false, pileData = false) {
@@ -771,20 +2002,23 @@ export function shouldEvaluateChange(target, changes) {
 		|| flags.displayOne || flags.showItemName || flags.overrideSingleItemScale;
 }
 
+function getOverrideCurrencyList(flagData) {
+	const currencyList = (flagData.overrideCurrencies || []).concat(flagData.overrideSecondaryCurrencies || []);
+	return currencyList.length ? currencyList : false;
+}
+
 export async function updateItemPileData(target, newFlags, tokenData) {
 
 	if (!target) return;
 
 	const flagData = getActorFlagData(target, { data: foundry.utils.deepClone(newFlags) });
-	if (!tokenData) tokenData = {};
-	tokenData = foundry.utils.mergeObject(tokenData, {});
+	tokenData = foundry.utils.deepClone(tokenData || {});
 
 	let documentActor = Utilities.getActor(target);
 	const documentTokens = documentActor.getActiveTokens();
 
 	const items = getActorItems(documentActor, { itemFilters: flagData.overrideItemFilters });
-	const actorCurrencies = (flagData.overrideCurrencies || []).concat(flagData.overrideSecondaryCurrencies || []);
-	const currencies = getActorCurrencies(documentActor, { currencyList: actorCurrencies });
+	const currencies = getActorCurrencies(documentActor, { currencyList: getOverrideCurrencyList(flagData) });
 
 	const pileData = { data: flagData, items, currencies };
 
@@ -797,24 +2031,39 @@ export async function updateItemPileData(target, newFlags, tokenData) {
 
 	const sceneUpdates = documentTokens.reduce((acc, token) => {
 		const tokenDocument = token.document;
+		// Unlinked tokens reached through their base actor have their own contents, so their appearance is computed
+		// from those; they also keep their own pile settings unless new settings are being applied explicitly.
+		const viaBaseActor = !tokenDocument.actorLink && !documentActor.isToken;
+		const keepOwnFlags = viaBaseActor && !newFlags;
+		const tokenFlagData = keepOwnFlags ? getActorFlagData(tokenDocument) : flagData;
+		if (keepOwnFlags && !isValidItemPile(tokenDocument, tokenFlagData)) return acc;
+		const tokenPileData = viaBaseActor
+			? {
+				data: tokenFlagData,
+				items: getActorItems(tokenDocument.actor, { itemFilters: tokenFlagData.overrideItemFilters }),
+				currencies: getActorCurrencies(tokenDocument.actor, {
+					currencyList: getOverrideCurrencyList(tokenFlagData)
+				})
+			}
+			: pileData;
 		const overrideImage = foundry.utils.getProperty(tokenData, "texture.src")
 			?? foundry.utils.getProperty(tokenData, "img");
 		const overrideScale = foundry.utils.getProperty(tokenData, "texture.scaleX")
 			?? foundry.utils.getProperty(tokenData, "texture.scaleY")
 			?? foundry.utils.getProperty(tokenData, "scale");
-		const scale = getItemPileTokenScale(tokenDocument, pileData, overrideScale);
-		const newTokenData = foundry.utils.mergeObject(tokenData, {
-			"texture.src": getItemPileTokenImage(tokenDocument, pileData, overrideImage),
-			"name": getItemPileName(tokenDocument, pileData, tokenData?.name),
+		const scale = getItemPileTokenScale(tokenDocument, tokenPileData, overrideScale);
+		const newTokenData = foundry.utils.mergeObject(foundry.utils.deepClone(tokenData), {
+			"texture.src": getItemPileTokenImage(tokenDocument, tokenPileData, overrideImage),
+			"name": getItemPileName(tokenDocument, tokenPileData, tokenData?.name),
 		});
 		foundry.utils.mergeObject(newTokenData, getItemPileTokenScaleUpdate(tokenDocument, scale));
 		const data = {
 			"_id": tokenDocument.id,
-			[CONSTANTS.FLAGS.PILE]: cleanedFlagData,
 			[CONSTANTS.FLAGS.VERSION]: Helpers.getModuleVersion(),
 			...newTokenData
 		};
-		if (!tokenDocument.actorLink) {
+		if (!keepOwnFlags) data[CONSTANTS.FLAGS.PILE] = cleanedFlagData;
+		if (!tokenDocument.actorLink && !keepOwnFlags) {
 			data[CONSTANTS.ACTOR_DELTA_PROPERTY] = {
 				[CONSTANTS.FLAGS.PILE]: cleanedFlagData,
 				[CONSTANTS.FLAGS.VERSION]: Helpers.getModuleVersion(),
@@ -863,7 +2112,7 @@ export function cleanFlagData(flagData, { addRemoveFlag = false, existingData = 
 			if (!baseKeys.has(key)) {
 				delete flagData[key];
 				if (addRemoveFlag && (!existingDataKeys || existingDataKeys.has(key))) {
-					flagData["-=" + key] = null;
+					Utilities.setForcedDeletion(flagData, key);
 				}
 			}
 		}
@@ -871,7 +2120,7 @@ export function cleanFlagData(flagData, { addRemoveFlag = false, existingData = 
 	for (const key of toRemove) {
 		delete flagData[key];
 		if (addRemoveFlag && (!existingDataKeys || existingDataKeys.has(key))) {
-			flagData["-=" + key] = null;
+			Utilities.setForcedDeletion(flagData, key);
 		}
 	}
 	return flagData;
@@ -885,7 +2134,7 @@ export function cleanItemFlagData(flagData, { addRemoveFlag = false, existingDat
 	for (const key of toRemove) {
 		delete flagData[key];
 		if (addRemoveFlag && (!existingDataKeys || existingDataKeys.has(key))) {
-			flagData["-=" + key] = null;
+			Utilities.setForcedDeletion(flagData, key);
 		}
 	}
 	return flagData;
@@ -988,8 +2237,7 @@ function getDecimalDifferenceBetweenExchangeRates(currencies) {
 
 	const primaryCurrencies = currencies.filter(currency => !currency.secondary);
 
-	const decimals = Helpers.getSetting(SETTINGS.CURRENCY_DECIMAL_DIGITS, 0.00001);
-	const defaultDecimals = decimals.toString().split(".")?.[1]?.length ?? 0;
+	const defaultDecimals = getCurrencyDecimals();
 
 	if (primaryCurrencies.length === 1) {
 		return defaultDecimals;
@@ -1185,7 +2433,7 @@ export function getPriceFromString(str, currencyList = false) {
 	for (const part of parts) {
 		for (const currency of currencies) {
 
-			if (part[2] !== currency.identifier || !currency.exchangeRate) continue;
+			if (part[2] !== currency.identifier || (!currency.secondary && !currency.exchangeRate)) continue;
 
 			let lowerCasePart = part[1].toLowerCase();
 			if (lowerCasePart.startsWith("d") || lowerCasePart.match(/\d*d\d+/g)) {
@@ -1195,12 +2443,12 @@ export function getPriceFromString(str, currencyList = false) {
 				for (let i = 0; i < diceQuantity; i++) {
 					let num = Math.ceil(Math.random() * diceSize);
 					currency.quantity += num;
-					overallCost += num * currency.exchangeRate;
+					if (!currency.secondary) overallCost += num * currency.exchangeRate;
 				}
 			} else {
 				const roll = new Roll(part[1]).evaluateSync()
 				currency.quantity = roll.total;
-				overallCost += roll.total * currency.exchangeRate;
+				if (!currency.secondary) overallCost += roll.total * currency.exchangeRate;
 			}
 			currenciesToReturn.push(currency);
 		}
@@ -1231,6 +2479,11 @@ export function getCostOfItem(item, defaultCurrencies = false) {
 	return Math.max(0, overallCost);
 }
 
+// Whether two prices or currencies have the same attribute key, or both have none (item currencies).
+function hasSameDataKey(a, b) {
+	return (a?.data?.key ?? a?.data?.path) === (b?.data?.key ?? b?.data?.path);
+}
+
 function getItemFlagPriceData(priceData, quantity, modifier, defaultCurrencies, currencyList) {
 
 	return priceData.map(priceGroup => {
@@ -1247,7 +2500,7 @@ function getItemFlagPriceData(priceData, quantity, modifier, defaultCurrencies, 
 			}
 
 			const isRegularCurrency = !price.secondary ? currencyList.find(currency => {
-				return currency.name === price.name && currency.img === price.img && (currency.data.uuid === price.data.uuid || currency.data.path === price.data.path)
+				return currency.name === price.name && currency.img === price.img && (currency.data.uuid === price.data.uuid || hasSameDataKey(currency, price))
 			}) : false;
 
 			const totalCost = isRegularCurrency ? price.quantity * isRegularCurrency.exchangeRate : 0;
@@ -1302,7 +2555,8 @@ export function getPriceData({
 	buyerFlagData = false,
 	itemFlagData = false,
 	quantity = 1,
-	secondaryPrices = false
+	secondaryPrices = false,
+	buyerCurrencyCache = null
 } = {}) {
 
 	let priceData = [];
@@ -1372,14 +2626,9 @@ export function getPriceData({
 	const currencies = getActorCurrencies(merchant, { currencyList, getAll: true });
 	const defaultCurrencies = currencies.filter(currency => !currency.secondary);
 
-	let overheadCost = [];
-	if (sellerFlagData?.overheadCost?.length) {
-		overheadCost = overheadCost.concat(getItemFlagPriceData(sellerFlagData.overheadCost, quantity, modifier, defaultCurrencies, currencyList));
-	}
-
-	if (itemFlagData.overheadCost?.length) {
-		overheadCost = overheadCost.concat(getItemFlagPriceData(itemFlagData.overheadCost, quantity, modifier, defaultCurrencies, currencyList));
-	}
+	const overheadSources = [sellerFlagData?.overheadCost, itemFlagData.overheadCost].filter(source => source?.length);
+	const overheadCost = overheadSources.flatMap(source => getItemFlagPriceData(source, quantity, modifier, defaultCurrencies, currencyList));
+	const unitOverheadCost = overheadSources.flatMap(source => getItemFlagPriceData(source, 1, modifier, defaultCurrencies, currencyList));
 
 	const disableNormalCost = itemFlagData.disableNormalCost && (merchant === seller || (itemFlagData.purchaseOptionsAsSellOption && !buyerFlagData?.onlyAcceptBasePrice));
 	const hasOtherPrices = secondaryPrices?.length > 0 || itemFlagData.prices.filter(priceGroup => priceGroup.length).length > 0 || itemFlagData.sellPrices.filter(priceGroup => priceGroup.length).length > 0 || overheadCost.length > 0;
@@ -1410,7 +2659,7 @@ export function getPriceData({
 	// If the item does include its normal cost, we calculate that here
 	if (overallCost >= smallestExchangeRate && !disableNormalCost) {
 
-		let extraCost = overheadCost.map(price => price.totalCost).reduce((acc, cost) => acc + cost, 0);
+		let extraCost = unitOverheadCost.map(price => price.totalCost).reduce((acc, cost) => acc + cost, 0);
 
 		// Base prices is the displayed price, without quantity taken into account
 		const baseCost = Helpers.roundToDecimals((overallCost + extraCost) * modifier, decimals);
@@ -1510,7 +2759,7 @@ export function getPriceData({
 	const overheadCostPrices = overheadCost.filter(price => price?.prices?.length)
 		.map(price => price.prices.filter(subPrice => subPrice.secondary)).flat()
 		.reduce((acc, price) => {
-			const index = acc.findIndex(p => p.name === price.name && p.img === price.img && (p?.data?.uuid === price?.data?.uuid || p?.data?.path === price?.data?.path));
+			const index = acc.findIndex(p => p.name === price.name && p.img === price.img && (p?.data?.uuid === price?.data?.uuid || hasSameDataKey(p, price)));
 			if (index === -1) {
 				acc.push(price);
 			} else {
@@ -1526,7 +2775,7 @@ export function getPriceData({
 
 	for (const price of priceData) {
 		price.basePrices = price.basePrices.concat(overheadCostPrices).reduce((acc, price) => {
-			const index = acc.findIndex(p => p.name === price.name && p.img === price.img && (p?.data?.uuid === price?.data?.uuid || p?.data?.path === price?.data?.path));
+			const index = acc.findIndex(p => p.name === price.name && p.img === price.img && (p?.data?.uuid === price?.data?.uuid || hasSameDataKey(p, price)));
 			if (index === -1) {
 				acc.push(price);
 			} else {
@@ -1536,7 +2785,7 @@ export function getPriceData({
 			return acc;
 		}, []);
 		price.prices = price.prices.concat(overheadCostPrices).reduce((acc, price) => {
-			const index = acc.findIndex(p => p.name === price.name && p.img === price.img && (p?.data?.uuid === price?.data?.uuid || p?.data?.path === price?.data?.path));
+			const index = acc.findIndex(p => p.name === price.name && p.img === price.img && (p?.data?.uuid === price?.data?.uuid || hasSameDataKey(p, price)));
 			if (index === -1) {
 				acc.push(price);
 			} else {
@@ -1555,9 +2804,12 @@ export function getPriceData({
 	const buyerInfiniteCurrencies = buyerFlagData?.infiniteCurrencies;
 	const buyerInfiniteQuantity = buyerFlagData?.infiniteQuantity;
 
-	const recipientCurrencies = getActorCurrencies(buyer, { currencyList });
+	// A buyerCurrencyCache is a Map shared by the price reads of one refresh, keyed by currency list.
+	const recipientCurrencies = buyerCurrencyCache?.get(currencyList)
+		?? getActorCurrencies(buyer, { currencyList, getAll: true, includeHolders: true });
+	if (buyerCurrencyCache) buyerCurrencyCache.set(currencyList, recipientCurrencies);
 	const totalCurrencies = recipientCurrencies
-		.filter(currency => currency.exchangeRate !== undefined)
+		.filter(currency => !currency.secondary && currency.exchangeRate !== undefined)
 		.map(currency => currency.quantity * currency.exchangeRate).reduce((acc, num) => acc + num, 0);
 
 	// For each price group, check for properties and items and make sure that the actor can afford it
@@ -1587,7 +2839,13 @@ export function getPriceData({
 			}
 
 			if (price.type === "attribute") {
-				const attributeQuantity = Utilities.sanitizeNumber(foundry.utils.getProperty(buyer, price.data.path));
+				const key = getCurrencyKey(price);
+				const heldCurrency = recipientCurrencies.find(currency => {
+					return currency.type === "attribute" && currency.path === key;
+				});
+				const attributeQuantity = heldCurrency
+					? heldCurrency.quantity
+					: (price.data.path ? Utilities.sanitizeNumber(foundry.utils.getProperty(buyer, price.data.path)) : 0);
 				price.buyerQuantity = attributeQuantity;
 
 				if (price.percent) {
@@ -1610,13 +2868,18 @@ export function getPriceData({
 				priceGroup.maxQuantity = Math.min(priceGroup.maxQuantity, price.maxQuantity)
 
 			} else {
-				const priceItem = CompendiumUtilities.getItemFromCache(price.data.uuid);
-				const foundItem = priceItem
-					? Utilities.findSimilarItem(buyer.items, priceItem)
-					: false;
-				const itemQuantity = foundItem
-					? Utilities.getItemQuantity(foundItem)
-					: 0;
+				const priceItem = price.data.item ?? CompendiumUtilities.getItemFromCache(price.data.uuid);
+				const heldCurrency = priceItem && recipientCurrencies.find(currency => {
+					if (currency.type !== "item" || !currency.data?.item) return false;
+					return !Utilities.areItemsDifferent(currency.data.item, priceItem);
+				});
+				let itemQuantity = 0;
+				if (heldCurrency) {
+					itemQuantity = heldCurrency.quantity;
+				} else if (priceItem) {
+					const foundItem = Utilities.findSimilarItem(buyer.items, priceItem);
+					itemQuantity = foundItem ? Utilities.getItemQuantity(foundItem) : 0;
+				}
 				price.buyerQuantity = itemQuantity;
 				if (!itemQuantity) {
 					priceGroup.maxQuantity = 0;
@@ -1650,12 +2913,75 @@ export function getPriceData({
 	return priceData;
 }
 
+/**
+ * The price quantity that covers the item's full quantity; at least 1, so a sold-out item still shows a price.
+ */
+export function getWholeItemPriceQuantity(item) {
+	const quantityPerPrice = foundry.utils.getProperty(item, game.itempiles.API.QUANTITY_FOR_PRICE_ATTRIBUTE) ?? 1;
+	return Math.max(1, Math.ceil(Utilities.getItemQuantity(item) / quantityPerPrice));
+}
+
+// Whether the merchant sells the item in infinite quantity: the item's own setting, or the merchant's by default.
+function isItemInfiniteOnMerchant(item, merchantFlagData) {
+	const itemFlagData = getItemFlagData(item);
+	return {
+		"default": merchantFlagData.infiniteQuantity ?? false, "yes": true, "no": false
+	}[itemFlagData.infiniteQuantity ?? "default"] ?? false;
+}
+
+/**
+ * The reason a merchant deal can't include the item: merchants never sell holders whose type has
+ * `notSoldByMerchants`, and never buy holders whose type has `notBoughtByMerchants`, on their own or stored in an
+ * item being sold.
+ */
+function getMerchantItemRefusal(item, { seller, buyer, sellerFlagData, buyerFlagData }) {
+	if (sellerFlagData && isNotSoldByMerchants(item)) {
+		return ["ITEM-PILES.Errors.MerchantDoesntSell", { merchant: Utilities.getActor(seller).name, item: item.name }];
+	}
+	if (buyerFlagData) {
+		const actor = Utilities.getActor(seller);
+		const sold = actor?.items && item.id
+			? Array.from(getItemContents(actor, [item.id]), id => actor.items.get(id))
+			: [item];
+		const refused = sold.find(soldItem => isNotBoughtByMerchants(soldItem));
+		if (refused) {
+			return ["ITEM-PILES.Errors.MerchantDoesntBuy", { merchant: Utilities.getActor(buyer).name, item: refused.name }];
+		}
+	}
+	return null;
+}
+
+/**
+ * The reason a deal is refused because one side has nothing to hold money it would receive: the seller's payment, or
+ * the buyer's change. Only deals between a seller and a buyer are checked.
+ */
+function getUnreceivableMoney(paymentData, { seller, buyer, user, tradedItemIds, keptItemIds }) {
+	if (!seller || !buyer) return null;
+	const receivers = [
+		{ actor: seller, entries: paymentData.sellerReceive, excludeHolders: tradedItemIds, keepHolders: keptItemIds },
+		{ actor: buyer, entries: paymentData.buyerChange, excludeHolders: [], keepHolders: [] }
+	];
+	for (const { actor, entries, excludeHolders, keepHolders } of receivers) {
+		const allowCreate = canCreateHolderInDeal(actor, user);
+		for (const entry of entries) {
+			const path = getCurrencyKey(entry);
+			if (entry.type !== "attribute" || !entry.quantity || !path) continue;
+			if (canReceiveCurrency(actor, path, { allowCreate, excludeHolders, keepHolders, user })) continue;
+			return ["ITEM-PILES.Errors.NothingToHold", {
+				...getNothingToHoldData(actor, path), currency: game.i18n.localize(entry.name)
+			}];
+		}
+	}
+	return null;
+}
+
 export function getPaymentData({
 	purchaseData = [],
 	seller = false,
 	buyer = false,
 	sellerFlagData = false,
-	buyerFlagData = false
+	buyerFlagData = false,
+	user = game.user
 } = {}) {
 
 	buyerFlagData = getActorFlagData(buyer, { data: buyerFlagData });
@@ -1672,14 +2998,20 @@ export function getPaymentData({
 		? seller
 		: buyer;
 	const currencyList = getCurrencyList(merchant);
-	const currencies = getActorCurrencies(merchant, { currencyList, getAll: true });
+	const tradedItemIds = purchaseData.map(data => data.item?.id).filter(Boolean);
+	const keptItemIds = Array.from(getMerchantMoneyInSoldItems(seller, tradedItemIds).kept);
+	const currencies = getActorCurrencies(merchant, {
+		currencyList, getAll: true, includeHolders: true, excludeHolders: tradedItemIds, keepHolders: keptItemIds
+	});
 	const decimals = getDecimalDifferenceBetweenExchangeRates(currencies);
 
-	const recipientCurrencies = getActorCurrencies(buyer, { currencyList, getAll: true });
+	const recipientCurrencies = getActorCurrencies(buyer, { currencyList, getAll: true, includeHolders: true });
 
 	const buyerInfiniteCurrencies = buyerFlagData?.infiniteCurrencies;
 
 	const paymentData = purchaseData.map(data => {
+			// Holders are bought and sold whole, at their full quantity and price.
+			const wholeItem = !!data.item && isCurrencyHolder(data.item);
 			const prices = getPriceData({
 				cost: data.cost,
 				item: data.item,
@@ -1689,11 +3021,12 @@ export function getPaymentData({
 				sellerFlagData,
 				buyerFlagData,
 				itemFlagData: data.itemFlagData,
-				quantity: data.quantity || 1
+				quantity: wholeItem ? getWholeItemPriceQuantity(data.item) : (data.quantity || 1)
 			})[data.paymentIndex || 0];
 			return {
 				...prices,
-				item: data.item
+				item: data.item,
+				wholeItem
 			};
 		})
 		.reduce((priceData, priceGroup) => {
@@ -1743,21 +3076,49 @@ export function getPaymentData({
 
 			if (priceGroup.item) {
 
+				const refusal = priceData.canBuy && getMerchantItemRefusal(priceGroup.item, {
+					seller, buyer, sellerFlagData, buyerFlagData
+				});
+				if (refusal) {
+					priceData.canBuy = false;
+					priceData.reasons.push(refusal);
+				}
+				// The merchant's money stored in a container it sells stays with the merchant.
+				const leftBehind = sellerFlagData
+					? getMerchantMoneyInSoldItems(seller, [priceGroup.item.id]).kept
+					: new Set();
+
 				let items = [{ item: priceGroup.item, contained: false }];
+				const containedPath = Utilities.getItemTypeHandler(CONSTANTS.ITEM_TYPE_METHODS.IS_CONTAINED_PATH);
 				const itemTypeHandler = Utilities.getItemTypeHandler(CONSTANTS.ITEM_TYPE_METHODS.TRANSFER, priceGroup.item.type);
 				if (itemTypeHandler) {
 					const containedItems = [];
-					itemTypeHandler({ item: priceGroup.item, items: containedItems, raw: true })
-					items = items.concat(containedItems.map(item => ({ item, contained: true })))
+					// getPaymentData is synchronous: an async handler's promise is skipped and the items it pushed are used.
+					const handlerItems = itemTypeHandler({ item: priceGroup.item, items: containedItems, raw: true });
+					items = items.concat((Array.isArray(handlerItems) ? handlerItems : containedItems).map(item => ({ item, contained: true })))
 				}
 
 				for (const itemData of items) {
+					if (itemData.contained && leftBehind.has(itemData.item.id ?? itemData.item._id)) continue;
 
 					const itemQuantity = Utilities.getItemQuantity(itemData.item);
 
 					const quantityPerPrice = foundry.utils.getProperty(itemData.item, game.itempiles.API.QUANTITY_FOR_PRICE_ATTRIBUTE) ?? 1;
 
-					const requiredQuantity = Math.floor(priceGroup.quantity * quantityPerPrice);
+					const requiredQuantity = priceGroup.wholeItem
+						? Math.max(1, itemQuantity)
+						: Math.floor(priceGroup.quantity * quantityPerPrice);
+
+					const soldOut = priceGroup.wholeItem && !itemData.contained && itemQuantity <= 0
+						&& !(sellerFlagData && isItemInfiniteOnMerchant(itemData.item, sellerFlagData));
+					if (priceData.canBuy && soldOut) {
+						priceData.canBuy = false;
+						const reason = buyer === merchant ? "You" : "They";
+						priceData.reasons.push([`ITEM-PILES.Applications.TradeMerchantItem.${reason}LackQuantity`, {
+							quantity: itemQuantity,
+							requiredQuantity
+						}]);
+					}
 
 					if (priceData.canBuy && requiredQuantity > itemQuantity && requiredQuantity > (priceGroup.maxQuantity * quantityPerPrice)) {
 						priceData.canBuy = false;
@@ -1768,13 +3129,17 @@ export function getPaymentData({
 						}]);
 					}
 
+					const containerId = (containedPath && foundry.utils.getProperty(itemData.item, containedPath)) || null;
+
 					priceData.buyerReceive.push({
 						type: "item",
 						name: itemData.item.name,
 						img: itemData.item.img,
-						quantity: requiredQuantity,
+						quantity: itemData.contained ? itemQuantity : requiredQuantity,
 						item: itemData.item,
-						contained: itemData.contained
+						contained: itemData.contained,
+						id: itemData.item.id ?? itemData.item._id ?? null,
+						containerId: containerId
 					});
 				}
 			}
@@ -1786,6 +3151,18 @@ export function getPaymentData({
 
 			buyerReceive: [], buyerChange: [], sellerReceive: [], sellerChangeGiven: []
 		});
+
+	// Each item was checked on its own above; several affordable items can still cost more than the buyer has.
+	if (paymentData.canBuy && buyer && !buyerInfiniteCurrencies && paymentData.totalCurrencyCost > 0) {
+		const buyerWealth = Helpers.roundToDecimals(recipientCurrencies
+			.filter(currency => !currency.secondary)
+			.reduce((total, currency) => total + (Number(currency.quantity) || 0) * currency.exchangeRate, 0), decimals);
+		if (buyerWealth < paymentData.totalCurrencyCost) {
+			paymentData.canBuy = false;
+			const reason = (buyer === merchant ? "TheyCantAfford" : "YouCantAfford");
+			paymentData.reasons.push([`ITEM-PILES.Applications.TradeMerchantItem.${reason}`]);
+		}
+	}
 
 	if (!paymentData.canBuy) {
 
@@ -1810,6 +3187,15 @@ export function getPaymentData({
 		// The price array that we need to fill
 		const prices = getPriceArray(paymentData.totalCurrencyCost, recipientCurrencies)
 			.filter(currency => !currency.secondary);
+
+		// Currencies worth the same are priced in the primary currency alone; the buyer can still pay with the others.
+		for (const currency of recipientCurrencies) {
+			if (currency.secondary) continue;
+			const listed = prices.some(price => {
+				return price.id === currency.id || (price.name === currency.name && price.img === currency.img && price.type === currency.type);
+			});
+			if (!listed) prices.push({ ...currency, cost: 0, baseCost: 0, maxCurrencyCost: 0 });
+		}
 
 		// This is the target price amount we need to hit
 		let priceLeft = paymentData.totalCurrencyCost;
@@ -1869,35 +3255,33 @@ export function getPaymentData({
 		// we can start using the larger currencies, such as platinum in D&D 5e
 		if (currencies.length > 1) {
 
-			while (priceLeft > 0) {
+			// Each currency either covers the rest of the price or gives all the buyer has left of it, so one pass
+			// pays the price or uses up everything the buyer can pay with.
+			for (const buyerPrice of paymentData.finalPrices) {
 
-				// We then need to loop through each price, and check if we have any more left over
-				for (const buyerPrice of paymentData.finalPrices) {
+				if (priceLeft <= 0) break;
 
-					// If we don't, look for the next one
-					let buyerCurrencyQuantity = buyerPrice.buyerQuantity - buyerPrice.quantity;
-					if (!buyerCurrencyQuantity) continue;
+				// Skip currencies the buyer has none left of
+				const buyerCurrencyQuantity = buyerPrice.buyerQuantity - buyerPrice.quantity;
+				if (!(buyerCurrencyQuantity > 0)) continue;
 
-					// Otherwise, add enough to cover the remaining cost
-					const newQuantity = Math.ceil(Math.min(buyerCurrencyQuantity, priceLeft / buyerPrice.exchangeRate));
-					buyerPrice.quantity += newQuantity;
-					priceLeft = Helpers.roundToDecimals(priceLeft - (newQuantity * buyerPrice.exchangeRate), decimals);
+				// Otherwise, add enough to cover the remaining cost
+				const newQuantity = Math.ceil(Math.min(buyerCurrencyQuantity, priceLeft / buyerPrice.exchangeRate));
+				buyerPrice.quantity += newQuantity;
+				priceLeft = Helpers.roundToDecimals(priceLeft - (newQuantity * buyerPrice.exchangeRate), decimals);
 
-					if (priceLeft <= 0) break;
+			}
 
-				}
-
-				if (priceLeft > 0) {
-					paymentData.finalPrices = paymentData.finalPrices.sort((a, b) => b.exchangeRate - a.exchangeRate);
-				} else {
-					break;
-				}
+			if (priceLeft > 0) {
+				paymentData.canBuy = false;
+				const reason = (buyer === merchant ? "TheyCantAfford" : "YouCantAfford");
+				paymentData.reasons.push([`ITEM-PILES.Applications.TradeMerchantItem.${reason}`]);
 			}
 
 			paymentData.finalPrices = paymentData.finalPrices.sort((a, b) => b.exchangeRate - a.exchangeRate);
 
 			// Since the change will be negative, we'll need to flip it, since this is what we'll get back
-			let change = Math.abs(priceLeft);
+			let change = priceLeft < 0 ? Math.abs(priceLeft) : 0;
 
 			for (const currency of currencies) {
 
@@ -1990,6 +3374,12 @@ export function getPaymentData({
 
 	paymentData.finalPrices = paymentData.finalPrices.concat(paymentData.otherPrices);
 	paymentData.sellerReceive = paymentData.sellerReceive.concat(paymentData.otherPrices);
+
+	const unreceivable = getUnreceivableMoney(paymentData, { seller, buyer, user, tradedItemIds, keptItemIds });
+	if (unreceivable) {
+		paymentData.canBuy = false;
+		paymentData.reasons.push(unreceivable);
+	}
 
 	paymentData.basePriceString = paymentData.finalPrices
 		.filter(price => price.cost)
@@ -2246,8 +3636,8 @@ export function getNewItemsVaultPosition(item, gridData, { position = null } = {
 		});
 
 		const cellsToCheck = validCells.sort((a, b) => {
-			const distA = (new Ray(a, position)).distance;
-			const distB = (new Ray(b, position)).distance;
+			const distA = Utilities.distance_between(a, position);
+			const distB = Utilities.distance_between(b, position);
 			return distA - distB;
 		});
 
@@ -2271,6 +3661,53 @@ export function getNewItemsVaultPosition(item, gridData, { position = null } = {
 
 	return false;
 
+}
+
+/**
+ * Gives each item about to be created in a vault a free grid cell, honouring a requested position when it is free.
+ * Storing the cell lets later capacity checks see which cells are taken, whichever path added the item.
+ *
+ * @param {Actor} vaultActor
+ * @param {Array<Object>} itemsToCreate  Item data, updated in place
+ * @returns {Array<Object>}
+ */
+export function assignVaultPositions(vaultActor, itemsToCreate) {
+	if (!isItemPileVault(vaultActor) || !itemsToCreate.length) return itemsToCreate;
+	const vaultFlags = getActorFlagData(vaultActor);
+	const gridData = getVaultGridData(vaultActor);
+	for (const itemData of itemsToCreate) {
+		const flagData = getItemFlagData(itemData);
+		if (flagData.vaultExpander && vaultFlags.vaultExpansion) continue;
+		const requested = Helpers.isRealNumber(flagData.x) && Helpers.isRealNumber(flagData.y)
+			? { x: flagData.x, y: flagData.y, flipped: flagData.flipped }
+			: null;
+		const position = getNewItemsVaultPosition(itemData, gridData, { position: requested });
+		if (!position) continue;
+		const flipped = position.flipped ?? flagData.flipped ?? false;
+		foundry.utils.setProperty(itemData, CONSTANTS.FLAGS.ITEM + ".x", position.x);
+		foundry.utils.setProperty(itemData, CONSTANTS.FLAGS.ITEM + ".y", position.y);
+		foundry.utils.setProperty(itemData, CONSTANTS.FLAGS.ITEM + ".flipped", flipped);
+		const { width, height } = getVaultItemDimensions(itemData, { ...flagData, flipped });
+		for (let w = 0; w < width; w++) {
+			const x = Math.min(position.x + w, gridData.enabledCols - 1);
+			for (let h = 0; h < height; h++) {
+				const y = Math.min(position.y + h, gridData.enabledRows - 1);
+				gridData.grid[x][y] = itemData.name;
+				const index = gridData.freeCells.findIndex(cell => cell.x === x && cell.y === y);
+				if (index > -1) gridData.freeCells.splice(index, 1);
+			}
+		}
+	}
+	return itemsToCreate;
+}
+
+/**
+ * Whether a new holder of this type fits on the actor: anywhere but a vault, or in a vault with a free grid slot
+ * for it.
+ */
+export function canCreateHolderOn(actor, holderType) {
+	if (!isItemPileVault(actor)) return true;
+	return !!getNewItemsVaultPosition(createHolderItem(holderType, {}, actor), getVaultGridData(actor));
 }
 
 export function getVaultAccess(vaultActor, { flagData = false, hasRecipient = false } = {}) {
@@ -2301,8 +3738,10 @@ export function getVaultAccess(vaultActor, { flagData = false, hasRecipient = fa
 }
 
 export async function updateVaultLog(itemPile, {
-	actor = false, userId = false, items = [], attributes = [], withdrawal = true, vaultLogData = {},
+	actor = false, userId = false, items = [], attributes = {}, currencyDeltas = {}, withdrawal = true, vaultLogData = {},
 } = {}) {
+
+	attributes = { ...attributes, ...currencyDeltas };
 
 	const formattedItems = [];
 	const formattedCurrencies = [];
@@ -2343,7 +3782,7 @@ export async function updateVaultLog(itemPile, {
 	}
 
 	for (const [key, quantity] of Object.entries(attributes)) {
-		const currency = currencies.find(currency => currency.data.path === key);
+		const currency = currencies.find(currency => getCurrencyKey(currency) === key);
 		if (currency) {
 			formattedCurrencies.push({
 				actor: actor?.name ?? false,
@@ -2365,6 +3804,29 @@ export async function updateVaultLog(itemPile, {
 	return itemPile.update({
 		[CONSTANTS.FLAGS.LOG]: formattedItems.concat(formattedCurrencies).concat(vaultLog)
 	});
+}
+
+/**
+ * Logs signed deltas to a vault: increases as deposits and decreases as withdrawals.
+ *
+ * @param {Actor} itemPile
+ * @param {Object} options
+ * @param {string} options.userId
+ * @param {Array<{item: Object, quantity: number}>} [options.items]
+ * @param {Object<string, number>} [options.attributes]  Attribute path to signed delta
+ */
+export async function updateVaultLogFromDeltas(itemPile, { userId, items = [], attributes = {}, currencyDeltas = {} } = {}) {
+	attributes = { ...attributes, ...currencyDeltas };
+	for (const withdrawal of [false, true]) {
+		const matches = (quantity) => withdrawal ? quantity < 0 : quantity > 0;
+		const loggedItems = items.filter(entry => matches(entry.quantity))
+			.map(entry => ({ ...entry, quantity: Math.abs(entry.quantity) }));
+		const loggedAttributes = Object.fromEntries(Object.entries(attributes)
+			.filter(([, quantity]) => matches(quantity))
+			.map(([path, quantity]) => [path, Math.abs(quantity)]));
+		if (!loggedItems.length && foundry.utils.isEmpty(loggedAttributes)) continue;
+		await updateVaultLog(itemPile, { userId, items: loggedItems, attributes: loggedAttributes, withdrawal });
+	}
 }
 
 export function getActorLog(actor) {
@@ -2439,7 +3901,7 @@ export async function rollTable({
 
 	const roll = await new Roll(formula.toString(), rollData).evaluate({ allowInteractive: false });
 	if (roll.total <= 0) {
-		return [];
+		return { items: [], currencies: [] };
 	}
 
 	let results = [];
@@ -2491,7 +3953,7 @@ export async function rollTable({
 			});
 		} else {
 			let nameCurrencies = getPriceFromString(rollData.name);
-			if (nameCurrencies.overallCost) {
+			if (nameCurrencies.currencies.some(currency => currency.quantity)) {
 				currencies = nameCurrencies.currencies;
 			}
 		}

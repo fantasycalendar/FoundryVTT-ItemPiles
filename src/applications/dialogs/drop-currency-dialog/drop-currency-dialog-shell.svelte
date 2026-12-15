@@ -15,13 +15,19 @@
 
 	const targetCurrencyData = PileUtilities.getCurrencyList(targetActor);
 
-	const currencies = PileUtilities.getActorCurrencies(sourceActor, {
+	// Moving money offers what can pay; editing starts at the totals, which saving sets as differences.
+	const includeHolders = !!targetActor || !!settings?.getUpdates;
+
+	const currencies = settings.currencies ?? PileUtilities.getActorCurrencies(sourceActor, {
 		currencyList: targetCurrencyData.currencies,
-		getAll: settings?.unlimitedCurrencies
+		getAll: settings?.unlimitedCurrencies,
+		includeHolders,
+		excludeHolders: settings?.excludeHolders ?? []
 	});
 
 	const existingCurrencies = settings.existingCurrencies ?? PileUtilities.getActorCurrencies(sourceActor, {
-		currencyList: targetCurrencyData.currencies
+		currencyList: targetCurrencyData.currencies,
+		includeHolders
 	});
 
 	let attributes = currencies.filter(entry => entry.type === "attribute")
@@ -65,14 +71,31 @@
 
 	function submit() {
 
+		const attributesToSet = Object.fromEntries(attributes
+			.filter(attribute => settings.unlimitedCurrencies || attribute.currentQuantity)
+			.map(attribute => [attribute.path, settings.unlimitedCurrencies ? attribute.currentQuantity : Math.max(0, Math.min(attribute.quantity, attribute.currentQuantity))])
+		);
+
+		// Editing gives each item currency its new total, which is set as a difference from the actor's total.
+		if (settings.getUpdates) {
+			application.options.resolve({
+				attributes: attributesToSet,
+				items: items.map(item => ({
+					item: item.data.item,
+					abbreviation: item.abbreviation,
+					quantity: Math.max(0, Number(item.currentQuantity) || 0)
+				}))
+			});
+			application.close();
+			return;
+		}
+
 		const itemsToUpdate = items
 			.filter(item => (settings.unlimitedCurrencies || item.currentQuantity) && !item.create)
 			.map(item => {
 				return {
 					_id: item.id,
-					quantity: settings.getUpdates && item.quantity
-						? item.currentQuantity - item.quantity
-						: item.currentQuantity
+					quantity: item.currentQuantity
 				}
 			});
 
@@ -84,10 +107,7 @@
 			}))
 
 		application.options.resolve({
-			attributes: Object.fromEntries(attributes
-				.filter(attribute => settings.unlimitedCurrencies || attribute.currentQuantity)
-				.map(attribute => [attribute.path, settings.unlimitedCurrencies ? attribute.currentQuantity : Math.max(0, Math.min(attribute.quantity, attribute.currentQuantity))])
-			),
+			attributes: attributesToSet,
 			items: itemsToUpdate.concat(itemsToCreate)
 		});
 		application.close();

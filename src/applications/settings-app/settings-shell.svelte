@@ -1,7 +1,7 @@
 <script>
 	import SETTINGS from "../../constants/settings.js";
 
-	import { getContext } from 'svelte';
+	import { getContext, setContext } from 'svelte';
 	import { localize } from '#runtime/util/i18n';
 	import { ApplicationShell } from '#runtime/svelte/component/application';
 
@@ -14,6 +14,8 @@
 	import { TJSDialog } from "#runtime/svelte/application";
 	import CustomDialog from "../components/CustomDialog.svelte";
 	import { getDocumentTemplates } from "../../helpers/utilities.js";
+	import { getCurrencySetupProblems, localizeCurrencySetupProblem } from "../../helpers/pile-utilities.js";
+	import { createPendingSettingsStore, SETTINGS_STORE_CONTEXT } from "../../stores/settings-store.js";
 
 	const { application } = getContext('#external');
 
@@ -24,6 +26,14 @@
 	let userCanChangeSettings = game.user.hasPermission("SETTINGS_MODIFY");
 
 	getSettings();
+
+	const settingsStore = createPendingSettingsStore(pendingValues(settings));
+	setContext(SETTINGS_STORE_CONTEXT, settingsStore);
+	$: settingsStore.set(pendingValues(settings));
+
+	function pendingValues(settings) {
+		return Object.fromEntries(Object.entries(settings).map(([key, setting]) => [key, setting.value]));
+	}
 
 	function getSettings() {
 		settings = Object.fromEntries(Object.entries(SETTINGS.GET_DEFAULT()).map(entry => {
@@ -53,7 +63,31 @@
 		form.requestSubmit();
 	}
 
+	let errors = [];
+	let saving = false;
+
+	// Currencies and holder types are edited separately in this window, so they are checked against each other here,
+	// before any of them is written.
+	function getSetupErrors() {
+		if (!userCanChangeSettings) return [];
+		const setupKeys = [SETTINGS.CURRENCIES, SETTINGS.SECONDARY_CURRENCIES, SETTINGS.CURRENCY_HOLDERS];
+		const setupChanged = setupKeys.some(key => {
+			return !foundry.utils.objectsEqual({ value: settings[key].value }, { value: helpers.getSetting(key) });
+		});
+		if (!setupChanged) return [];
+		const problems = getCurrencySetupProblems({
+			currencies: settings[SETTINGS.CURRENCIES].value,
+			secondaryCurrencies: settings[SETTINGS.SECONDARY_CURRENCIES].value,
+			holderTypes: settings[SETTINGS.CURRENCY_HOLDERS].value
+		});
+		return problems.map(problem => localizeCurrencySetupProblem(problem, settings[SETTINGS.CURRENCY_HOLDERS].value));
+	}
+
 	async function updateSettings() {
+		if (saving) return;
+		errors = getSetupErrors();
+		if (errors.length) return;
+		saving = true;
 		let settingsToUpdate = Object.entries(settings).filter(entry => userCanChangeSettings || entry[1].scope === "client");
 		for (let [key, setting] of settingsToUpdate) {
 			await helpers.setSetting(key, setting.value);
@@ -122,7 +156,7 @@
 <svelte:options accessors={true}/>
 
 <ApplicationShell bind:elementRoot>
-	<form autocomplete="off" bind:this={form} on:submit|once|preventDefault={updateSettings}>
+	<form autocomplete="off" bind:this={form} on:submit|preventDefault={updateSettings}>
 
 		<h2 style="text-align: center; margin-bottom: 1rem;">{localize("ITEM-PILES.Applications.Settings.Title")}</h2>
 
@@ -213,6 +247,7 @@
 					         bind:data="{settings[SETTINGS.ITEM_PREVIEW_PERMISSION_LEVEL]}"/>
 					<SettingButton key={SETTINGS.CURRENCIES} bind:data="{settings[SETTINGS.CURRENCIES]}"/>
 					<SettingButton key={SETTINGS.SECONDARY_CURRENCIES} bind:data="{settings[SETTINGS.SECONDARY_CURRENCIES]}"/>
+					<SettingButton key={SETTINGS.CURRENCY_HOLDERS} bind:data="{settings[SETTINGS.CURRENCY_HOLDERS]}"/>
 					<Setting key={SETTINGS.CURRENCY_DECIMAL_DIGITS} bind:data="{settings[SETTINGS.CURRENCY_DECIMAL_DIGITS]}"
 					         disabled="{settings[SETTINGS.CURRENCIES].value.length !== 1}"/>
 					<SettingButton key={SETTINGS.ITEM_FILTERS} bind:data="{settings[SETTINGS.ITEM_FILTERS]}"/>
@@ -223,8 +258,16 @@
 
 		</section>
 
+		{#if errors.length}
+			<ul class="item-piles-settings-errors">
+				{#each errors as error}
+					<li>{error}</li>
+				{/each}
+			</ul>
+		{/if}
+
 		<footer>
-			<button on:click|once={requestSubmit} type="button">
+			<button on:click={requestSubmit} type="button">
 				<i class="far fa-save"></i> {localize("ITEM-PILES.Applications.Settings.Submit")}
 			</button>
 		</footer>
@@ -307,8 +350,12 @@
     }
   }
 
+  .item-piles-settings-errors {
+    color: var(--item-piles-danger);
+  }
+
   footer {
-    border-top: 1px solid rgba(0, 0, 0, 0.25);
+    border-top: 1px solid var(--item-piles-divider);
     margin-top: 0.5rem;
     padding-top: 0.5rem;
   }

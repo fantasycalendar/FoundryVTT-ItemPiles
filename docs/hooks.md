@@ -9,6 +9,8 @@
 - [Specific](#Specific)
   - [item-piles-preTransferEverything](#item-piles-preTransferEverything)
   - [item-piles-transferEverything](#item-piles-transferEverything)
+  - [item-piles-preCombineItemPiles](#item-piles-preCombineItemPiles)
+  - [item-piles-combineItemPiles](#item-piles-combineItemPiles)
 
 - [Interfaces](#Interfaces)
   - [item-piles-preRenderInterface](#item-piles-preRenderInterface)
@@ -134,6 +136,8 @@ Called when any document stops being dragged and is dropped - at least by native
 
 Called before all items and currencies are going to be transferred from the source to the target.
 
+When item piles are combined, this hook is called right after [item-piles-preCombineItemPiles](#item-piles-preCombineItemPiles) with the same arguments, so `source` is an array of the item piles and `sourceUpdates` an array with an object for each of them.
+
 | Param         | Type                             | Description                                                         |
 |---------------|----------------------------------|---------------------------------------------------------------------|
 | source        | <code>Actor/TokenDocument</code> | The source that is going to transfer all of its content             |
@@ -150,14 +154,49 @@ If the hook returns `false`, the action is interrupted.
 
 Called after all items and attributes have been transferred from the source to the target.
 
-| Param           | Type                             | Description                                                                                                                   |
-|-----------------|----------------------------------|-------------------------------------------------------------------------------------------------------------------------------|
-| source          | <code>Actor/TokenDocument</code> | The source that had all of its content transferred                                                                            |
-| target          | <code>Actor/TokenDocument</code> | The target that received all of the content                                                                                   |
-| itemDeltas      | <code>array</code>               | An array of objects each containing the item id and the quantity that was changed on the target                               |
-| attributeDeltas | <code>object</code>              | An object, where the keys are the attribute that was updated, and the value being the quantity that was changed on the target |
-| userId          | <code>string</code>              | The ID of the user that initiated this action                                                                                 |
-| interactionId   | <code>string/boolean</code>      | The ID of this interaction, to identify ongoing transfers                                                                     |
+| Param           | Type                             | Description                                                                                                                                                                    |
+|-----------------|----------------------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| source          | <code>Actor/TokenDocument</code> | The source that had all of its content transferred                                                                                                                             |
+| target          | <code>Actor/TokenDocument</code> | The target that received all of the content                                                                                                                                    |
+| itemDeltas      | <code>array</code>               | An array of objects each containing the item id and the quantity that was changed on the target                                                                                |
+| attributeDeltas | <code>object</code>              | An object, where the keys are the attribute that was updated, and the value being the quantity that was changed on the target                                                  |
+| userId          | <code>string</code>              | The ID of the user that initiated this action                                                                                                                                  |
+| interactionId   | <code>string/boolean</code>      | The ID of this interaction, to identify ongoing transfers                                                                                                                      |
+| currencyDeltas  | <code>object</code>              | An object, where the keys are the currency keys (`data.path`, or `data.key`) and the values the amount that changed, including currency on currency holders such as credsticks |
+
+When item piles are combined, this hook is called right after [item-piles-combineItemPiles](#item-piles-combineItemPiles) with the same arguments, so `source` is an array of the item piles' UUIDs.
+
+---
+
+### item-piles-preCombineItemPiles
+
+Called before several item piles are combined into one.
+
+| Param         | Type                             | Description                                                                         |
+|---------------|----------------------------------|-------------------------------------------------------------------------------------|
+| sources       | <code>array</code>               | The actors or token documents of the item piles that are going to be emptied        |
+| sourceUpdates | <code>array</code>               | An object for each source, containing the updated items and attributes on it        |
+| target        | <code>Actor/TokenDocument</code> | The item pile that is going to receive the content                                  |
+| targetUpdates | <code>object</code>              | An object containing the updated items and attributes on the target                 |
+| interactionId | <code>string/boolean</code>      | The ID of this interaction, to identify ongoing transfers                           |
+
+If the hook returns `false`, the action is interrupted. If it doesn't, [item-piles-preTransferEverything](#item-piles-preTransferEverything) is called next with the same arguments, and returning `false` there interrupts the action too.
+
+---
+
+### item-piles-combineItemPiles
+
+Called after several item piles have been combined into one.
+
+| Param           | Type                             | Description                                                                                                                                                                    |
+|-----------------|----------------------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| sources         | <code>array</code>               | The UUIDs of the item piles that were emptied                                                                                                                                  |
+| target          | <code>Actor/TokenDocument</code> | The item pile that received the content                                                                                                                                        |
+| itemDeltas      | <code>array</code>               | An array of objects each containing the item id and the quantity that was changed on the target                                                                                |
+| attributeDeltas | <code>object</code>              | An object, where the keys are the attribute that was updated, and the value being the quantity that was changed on the target                                                  |
+| userId          | <code>string</code>              | The ID of the user that initiated this action                                                                                                                                  |
+| interactionId   | <code>string/boolean</code>      | The ID of this interaction, to identify ongoing transfers                                                                                                                      |
+| currencyDeltas  | <code>object</code>              | An object, where the keys are the currency keys (`data.path`, or `data.key`) and the values the amount that changed, including currency on currency holders such as credsticks |
 
 ---
 
@@ -688,6 +727,8 @@ Called after an item has been dropped on the canvas.
 
 Called before an item is added to the target. This is not called in any transfers.
 
+With `removeExistingActorItems`, holders that are kept (see [Currency holders on merchants](api.md#currency-holders-on-merchants)) but stored in a container being removed are moved to the top level after this hook and before the items are written. These moves are not in `itemsToUpdate`.
+
 | Param                  | Type                             | Description                                                                               |
 |------------------------|----------------------------------|-------------------------------------------------------------------------------------------|
 | target                 | <code>Actor/TokenDocument</code> | The target that is going to receive the items                                             |
@@ -715,6 +756,8 @@ Called after an item has been added to the target. This is not called in any tra
 ### item-piles-preRemoveItems
 
 Called before an item is removed from the target. This is not called in any transfers.
+
+The merchant window's Clear All Items moves kept holders out of containers it removes before calling `removeItems`, so these moves happen before this hook and are not in its payload.
 
 | Param                  | Type                             | Description                                                                               |
 |------------------------|----------------------------------|-------------------------------------------------------------------------------------------|
@@ -759,6 +802,8 @@ If the hook returns `false`, the action is interrupted.
 ### item-piles-transferItems
 
 Called after items have been transferred from the source to the target.
+
+Item-based currency deposited into item piles and vaults, or withdrawn from vaults, through their windows calls [item-piles-transferCurrencies](#item-piles-transferCurrencies).
 
 | Param         | Type                             | Description                                                                                     |
 |---------------|----------------------------------|-------------------------------------------------------------------------------------------------|
@@ -818,6 +863,8 @@ Called before a trade between a merchant and an actor has determined what items 
 
 Called before a trade between a merchant and an actor has been finalized.
 
+`sellerUpdates.itemsToCreate` and `buyerUpdates.itemsToCreate` include holders created to receive money for a holder store.
+
 | Param         | Type                        | Description                                               |
 |---------------|-----------------------------|-----------------------------------------------------------|
 | sellingActor  | <code>Actor</code>          | The source actor that will sell the items                 |
@@ -833,16 +880,15 @@ If the hook returns `false`, the action is interrupted.
 
 ### item-piles-tradeItems
 
-Called before a trade between a merchant and an actor has been finalized.
+Called after a trade between a merchant and an actor has been finalized.
 
-| Param         | Type                        | Description                                               |
-|---------------|-----------------------------|-----------------------------------------------------------|
-| sellingActor  | <code>Actor</code>          | The source actor that will sell the items                 |
-| sellerUpdates | <code>object</code>         | An object containing the updates to apply to the seller   |
-| buyingActor   | <code>Actor</code>          | The target actor that will purchase the items             |
-| buyerUpdates  | <code>object</code>         | An object containing the updates to apply to the buyer    |
-| userId        | <code>string</code>         | The ID of the user that initiated this action             |
-| interactionId | <code>string/boolean</code> | The ID of this interaction, to identify ongoing transfers |
+| Param         | Type                             | Description                                                                                                                                                                                                  |
+|---------------|----------------------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| seller        | <code>Actor</code>               | The actor that sold the items                                                                                                                                                                                |
+| buyer         | <code>Actor</code>               | The actor that bought the items                                                                                                                                                                              |
+| itemPrices    | <code>object</code>              | The payment data of the trade, as [getPaymentData](api.md#getpaymentdata) returns it                                                                                                                         |
+| userId        | <code>string</code>              | The ID of the user that initiated this action                                                                                                                                                                |
+| interactionId | <code>string/boolean</code>      | The ID of this interaction, to identify ongoing transfers                                                                                                                                                    |
 
 ---
 
@@ -882,11 +928,12 @@ Called after a user gave an item to another user's actor.
 
 Called before attributes on the target are added to. Not called in the case of a transfer.
 
-| Param         | Type                             | Description                                                                                                                  |
-|---------------|----------------------------------|------------------------------------------------------------------------------------------------------------------------------|
-| target        | <code>Actor/TokenDocument</code> | The target whose attribute's value will be added to                                                                          |
-| actorUpdates  | <code>object</code>              | An object, where the keys are the attribute that is going to be updated, the value being the quantity is going to be changed |
-| interactionId | <code>string/boolean</code>      | The ID of this interaction, to identify ongoing transfers                                                                    |
+| Param         | Type                             | Description                                                                                                                                                                    |
+|---------------|----------------------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| target        | <code>Actor/TokenDocument</code> | The target whose attribute's value will be added to                                                                                                                            |
+| actorUpdates  | <code>object</code>              | The changes that will be written to the target itself, where the keys are the attribute paths and the values are their new values; money set on currency holders is in changes |
+| interactionId | <code>string/boolean</code>      | The ID of this interaction, to identify ongoing transfers                                                                                                                      |
+| changes       | <code>object</code>              | Every change to the target, including currency holder items, in the shape `sourceUpdates` has in `item-piles-preTransferCurrencies`                                            |
 
 If the hook returns `false`, the action is interrupted.
 
@@ -909,11 +956,12 @@ Called after attributes on the target have been added to. Not called in the case
 
 Called before attributes on the target are set. Not called in the case of a transfer.
 
-| Param         | Type                             | Description                                                                                                                  |
-|---------------|----------------------------------|------------------------------------------------------------------------------------------------------------------------------|
-| target        | <code>Actor/TokenDocument</code> | The target whose attribute's value will be set                                                                               |
-| actorUpdates  | <code>object</code>              | An object, where the keys are the attribute that is going to be updated, the value being the quantity is going to be changed |
-| interactionId | <code>string/boolean</code>      | The ID of this interaction, to identify ongoing transfers                                                                    |
+| Param         | Type                             | Description                                                                                                                                                                    |
+|---------------|----------------------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| target        | <code>Actor/TokenDocument</code> | The target whose attribute's value will be set                                                                                                                                 |
+| actorUpdates  | <code>object</code>              | The changes that will be written to the target itself, where the keys are the attribute paths and the values are their new values; money set on currency holders is in changes |
+| interactionId | <code>string/boolean</code>      | The ID of this interaction, to identify ongoing transfers                                                                                                                      |
+| changes       | <code>object</code>              | Every change to the target, including currency holder items, in the shape `sourceUpdates` has in `item-piles-preTransferCurrencies`                                            |
 
 If the hook returns `false`, the action is interrupted.
 
@@ -936,11 +984,12 @@ Called after attributes on the target have been set. Not called in the case of a
 
 Called before attributes on the target are subtracted from. Not called in the case of a transfer.
 
-| Param         | Type                             | Description                                                                                                                  |
-|---------------|----------------------------------|------------------------------------------------------------------------------------------------------------------------------|
-| target        | <code>Actor/TokenDocument</code> | The target whose attributes values' will be subtracted from                                                                  |
-| actorUpdates  | <code>object</code>              | An object, where the keys are the attribute that is going to be updated, the value being the quantity is going to be changed |
-| interactionId | <code>string/boolean</code>      | The ID of this interaction, to identify ongoing transfers                                                                    |
+| Param         | Type                             | Description                                                                                                                                                                    |
+|---------------|----------------------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| target        | <code>Actor/TokenDocument</code> | The target whose attributes values' will be subtracted from                                                                                                                    |
+| actorUpdates  | <code>object</code>              | The changes that will be written to the target itself, where the keys are the attribute paths and the values are their new values; money set on currency holders is in changes |
+| interactionId | <code>string/boolean</code>      | The ID of this interaction, to identify ongoing transfers                                                                                                                      |
+| changes       | <code>object</code>              | Every change to the target, including currency holder items, in the shape `sourceUpdates` has in `item-piles-preTransferCurrencies`                                            |
 
 If the hook returns `false`, the action is interrupted.
 
@@ -963,13 +1012,17 @@ Called after attributes on the target have been subtracted from. Not called in t
 
 Called before an attribute's value is transferred from the source to the target.
 
-| Param         | Type                             | Description                                                                                                                                |
-|---------------|----------------------------------|--------------------------------------------------------------------------------------------------------------------------------------------|
-| source        | <code>Actor/TokenDocument</code> | The source that is going to transfer its attributes' values                                                                                |
-| sourceUpdates | <code>object</code>              | An object, where the keys are the attribute that is going to be updated on the source, the value being the quantity is going to be changed |
-| target        | <code>Actor/TokenDocument</code> | The target whose attributes' values will added to                                                                                          |
-| targetUpdates | <code>object</code>              | An object, where the keys are the attribute that is going to be updated on the source, the value being the quantity is going to be changed |
-| interactionId | <code>string/boolean</code>      | The ID of this interaction, to identify ongoing transfers                                                                                  |
+| Param         | Type                             | Description                                                                                                                |
+|---------------|----------------------------------|----------------------------------------------------------------------------------------------------------------------------|
+| source        | <code>Actor/TokenDocument</code> | The source that is going to transfer its attributes' values                                                                |
+| sourceUpdates | <code>object</code>              | The changes that will be written to the source, where the keys are the attribute paths and the values are their new values |
+| target        | <code>Actor/TokenDocument</code> | The target whose attributes' values will added to                                                                          |
+| targetUpdates | <code>object</code>              | The changes that will be written to the target, where the keys are the attribute paths and the values are their new values |
+| interactionId | <code>string/boolean</code>      | The ID of this interaction, to identify ongoing transfers                                                                  |
+| sourceChanges | <code>object</code>              | Every change to the source, including currency holder items, in the shape `sourceUpdates` has in `item-piles-preTransferCurrencies` |
+| targetChanges | <code>object</code>              | Every change to the target, including currency holder items, in the shape `targetUpdates` has in `item-piles-preTransferCurrencies` |
+
+`sourceUpdates` and `targetUpdates` only have the changes to the actors themselves; money on currency holder items is in `sourceChanges` and `targetChanges`.
 
 If the hook returns `false`, the action is interrupted.
 
@@ -978,6 +1031,8 @@ If the hook returns `false`, the action is interrupted.
 ### item-piles-transferAttributes
 
 Called after an attribute's value has been transferred from the source to the target.
+
+Currency deposited into item piles and vaults, or withdrawn from vaults, through their windows calls [item-piles-transferCurrencies](#item-piles-transferCurrencies).
 
 | Param           | Type                             | Description                                                                                                                   |
 |-----------------|----------------------------------|-------------------------------------------------------------------------------------------------------------------------------|
@@ -993,13 +1048,13 @@ Called after an attribute's value has been transferred from the source to the ta
 
 Called before all attributes' values are transferred from the source to the target.
 
-| Param         | Type                             | Description                                                                                                                                |
-|---------------|----------------------------------|--------------------------------------------------------------------------------------------------------------------------------------------|
-| source        | <code>Actor/TokenDocument</code> | The source that is going to transfer all of its attributes' values                                                                         |
-| sourceUpdates | <code>object</code>              | An object, where the keys are the attribute that is going to be updated on the source, the value being the quantity is going to be changed |
-| target        | <code>Actor/TokenDocument</code> | The target whose attributes' values will added to                                                                                          |
-| targetUpdates | <code>object</code>              | An object, where the keys are the attribute that is going to be updated on the source, the value being the quantity is going to be changed |
-| interactionId | <code>string/boolean</code>      | The ID of this interaction, to identify ongoing transfers                                                                                  |
+| Param         | Type                             | Description                                                                                                                |
+|---------------|----------------------------------|----------------------------------------------------------------------------------------------------------------------------|
+| source        | <code>Actor/TokenDocument</code> | The source that is going to transfer all of its attributes' values                                                         |
+| sourceUpdates | <code>object</code>              | The changes that will be written to the source, where the keys are the attribute paths and the values are their new values |
+| target        | <code>Actor/TokenDocument</code> | The target whose attributes' values will added to                                                                          |
+| targetUpdates | <code>object</code>              | The changes that will be written to the target, where the keys are the attribute paths and the values are their new values |
+| interactionId | <code>string/boolean</code>      | The ID of this interaction, to identify ongoing transfers                                                                  |
 
 If the hook returns `false`, the action is interrupted.
 
@@ -1023,15 +1078,15 @@ Called after all attributes' values was transferred from the source to the targe
 
 ### item-piles-preUpdateCurrencies
 
-Called before currencies are updated to an actor. Not called in the case of a transfer.
+Called before currencies are updated to an actor. Not called in the case of a transfer. Also called when a GM saves coin item currencies in Edit Currencies, as is the item pile's macro with the `updateCurrencies` action.
 
-| Param                  | Type                                  | Description                                                                                                                  |
-|------------------------|---------------------------------------|------------------------------------------------------------------------------------------------------------------------------|
-| target                 | <code>Actor/TokenDocument/UUID</code> | The target that will have currencies added to it                                                                             |
-| actorUpdates           | <code>object</code>                   | An object, where the keys are the attribute that is going to be updated, the value being the quantity is going to be changed |
-| itemsToCreate          | <code>array</code>                    | An array of objects each containing the item id and the quantity that was added                                              |
-| itemQuantitiesToUpdate | <code>array</code>                    | An array of objects each containing the item id and the quantity that was updated                                            |
-| interactionId          | <code>string/boolean</code>           | The ID of this interaction, to identify ongoing transfers                                                                    |
+| Param                  | Type                                  | Description                                                                                                                |
+|------------------------|---------------------------------------|----------------------------------------------------------------------------------------------------------------------------|
+| target                 | <code>Actor/TokenDocument/UUID</code> | The target that will have currencies added to it                                                                           |
+| actorUpdates           | <code>object</code>                   | The changes that will be written to the target, where the keys are the attribute paths and the values are their new values |
+| itemsToCreate          | <code>array</code>                    | An array of the item data that will be created, which may include new currency holders (such as credsticks)                |
+| itemQuantitiesToUpdate | <code>array</code>                    | An array of the item updates that will be made, which may include currency holders and currency stored inside containers   |
+| interactionId          | <code>string/boolean</code>           | The ID of this interaction, to identify ongoing transfers                                                                  |
 
 If the hook returns `false`, the action is interrupted.
 
@@ -1039,15 +1094,16 @@ If the hook returns `false`, the action is interrupted.
 
 ### item-piles-updateCurrencies
 
-Called after currencies were updated to the target. Not called in the case of a transfer.
+Called after currencies were updated to the target. Not called in the case of a transfer. Also called when a GM saves coin item currencies in Edit Currencies, as is the item pile's macro with the `updateCurrencies` action.
 
-| Param           | Type                                  | Description                                                                                                     |
-|-----------------|---------------------------------------|-----------------------------------------------------------------------------------------------------------------|
-| target          | <code>Actor/TokenDocument/UUID</code> | The target whose currencies were added to                                                                       |
-| itemDeltas      | <code>array</code>                    | An array of objects each containing the item id and the quantity that was changed                               |
-| attributeDeltas | <code>object</code>                   | An object, where the keys are the attribute that was updated, and the value being the quantity that was changed |
-| userId          | <code>string</code>                   | The ID of the user that initiated this action                                                                   |
-| interactionId   | <code>string/boolean</code>           | The ID of this interaction, to identify ongoing transfers                                                       |
+| Param           | Type                                  | Description                                                                                                                                                                    |
+|-----------------|---------------------------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| target          | <code>Actor/TokenDocument/UUID</code> | The target whose currencies were added to                                                                                                                                      |
+| itemDeltas      | <code>array</code>                    | An array of objects each containing the item id and the quantity that was changed                                                                                              |
+| attributeDeltas | <code>object</code>                   | An object, where the keys are the attribute that was updated, and the value being the quantity that was changed                                                                |
+| userId          | <code>string</code>                   | The ID of the user that initiated this action                                                                                                                                  |
+| interactionId   | <code>string/boolean</code>           | The ID of this interaction, to identify ongoing transfers                                                                                                                      |
+| currencyDeltas  | <code>object</code>                   | An object, where the keys are the currency keys (`data.path`, or `data.key`) and the values the amount that changed, including currency on currency holders such as credsticks |
 
 ---
 
@@ -1055,13 +1111,13 @@ Called after currencies were updated to the target. Not called in the case of a 
 
 Called before currencies are added to an actor. Not called in the case of a transfer.
 
-| Param                  | Type                                  | Description                                                                                                                  |
-|------------------------|---------------------------------------|------------------------------------------------------------------------------------------------------------------------------|
-| target                 | <code>Actor/TokenDocument/UUID</code> | The target that will have currencies added to it                                                                             |
-| actorUpdates           | <code>object</code>                   | An object, where the keys are the attribute that is going to be updated, the value being the quantity is going to be changed |
-| itemsToCreate          | <code>array</code>                    | An array of objects each containing the item id and the quantity that was added                                              |
-| itemQuantitiesToUpdate | <code>array</code>                    | An array of objects each containing the item id and the quantity that was updated                                            |
-| interactionId          | <code>string/boolean</code>           | The ID of this interaction, to identify ongoing transfers                                                                    |
+| Param                  | Type                                  | Description                                                                                                                |
+|------------------------|---------------------------------------|----------------------------------------------------------------------------------------------------------------------------|
+| target                 | <code>Actor/TokenDocument/UUID</code> | The target that will have currencies added to it                                                                           |
+| actorUpdates           | <code>object</code>                   | The changes that will be written to the target, where the keys are the attribute paths and the values are their new values |
+| itemsToCreate          | <code>array</code>                    | An array of the item data that will be created, which may include new currency holders (such as credsticks)                |
+| itemQuantitiesToUpdate | <code>array</code>                    | An array of the item updates that will be made, which may include currency holders and currency stored inside containers   |
+| interactionId          | <code>string/boolean</code>           | The ID of this interaction, to identify ongoing transfers                                                                  |
 
 If the hook returns `false`, the action is interrupted.
 
@@ -1071,13 +1127,14 @@ If the hook returns `false`, the action is interrupted.
 
 Called after currencies were added to the target. Not called in the case of a transfer.
 
-| Param           | Type                                  | Description                                                                                                     |
-|-----------------|---------------------------------------|-----------------------------------------------------------------------------------------------------------------|
-| target          | <code>Actor/TokenDocument/UUID</code> | The target whose currencies were added to                                                                       |
-| itemDeltas      | <code>array</code>                    | An array of objects each containing the item id and the quantity that was changed                               |
-| attributeDeltas | <code>object</code>                   | An object, where the keys are the attribute that was updated, and the value being the quantity that was changed |
-| userId          | <code>string</code>                   | The ID of the user that initiated this action                                                                   |
-| interactionId   | <code>string/boolean</code>           | The ID of this interaction, to identify ongoing transfers                                                       |
+| Param           | Type                                  | Description                                                                                                                                                                    |
+|-----------------|---------------------------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| target          | <code>Actor/TokenDocument/UUID</code> | The target whose currencies were added to                                                                                                                                      |
+| itemDeltas      | <code>array</code>                    | An array of objects each containing the item id and the quantity that was changed                                                                                              |
+| attributeDeltas | <code>object</code>                   | An object, where the keys are the attribute that was updated, and the value being the quantity that was changed                                                                |
+| userId          | <code>string</code>                   | The ID of the user that initiated this action                                                                                                                                  |
+| interactionId   | <code>string/boolean</code>           | The ID of this interaction, to identify ongoing transfers                                                                                                                      |
+| currencyDeltas  | <code>object</code>                   | An object, where the keys are the currency keys (`data.path`, or `data.key`) and the values the amount that changed, including currency on currency holders such as credsticks |
 
 ---
 
@@ -1085,12 +1142,13 @@ Called after currencies were added to the target. Not called in the case of a tr
 
 Called before currencies were removed from the target. Not called in the case of a transfer.
 
-| Param                  | Type                                  | Description                                                                                                                  |
-|------------------------|---------------------------------------|------------------------------------------------------------------------------------------------------------------------------|
-| target                 | <code>Actor/TokenDocument/UUID</code> | The target that will have its currencies removed                                                                             |
-| actorUpdates           | <code>object</code>                   | An object, where the keys are the attribute that is going to be updated, the value being the quantity is going to be changed |
-| itemQuantitiesToUpdate | <code>array</code>                    | An array of objects each containing the item id and the quantity that was updated                                            |
-| interactionId          | <code>string/boolean</code>           | The ID of this interaction, to identify ongoing transfers                                                                    |
+| Param                  | Type                                  | Description                                                                                                                           |
+|------------------------|---------------------------------------|---------------------------------------------------------------------------------------------------------------------------------------|
+| target                 | <code>Actor/TokenDocument/UUID</code> | The target that will have its currencies removed                                                                                      |
+| actorUpdates           | <code>object</code>                   | The changes that will be written to the target, where the keys are the attribute paths and the values are their new values            |
+| itemQuantitiesToUpdate | <code>array</code>                    | An array of the item updates that will be made, which may include currency holders and currency stored inside containers              |
+| interactionId          | <code>string/boolean</code>           | The ID of this interaction, to identify ongoing transfers                                                                             |
+| itemsToDelete          | <code>array</code>                    | An array of the IDs of the items that will be deleted, such as emptied currency holders and emptied currency stacks inside containers |
 
 If the hook returns `false`, the action is interrupted.
 
@@ -1100,13 +1158,14 @@ If the hook returns `false`, the action is interrupted.
 
 Called after currencies was removed from the target. Not called in the case of a transfer.
 
-| Param           | Type                                  | Description                                                                                                     |
-|-----------------|---------------------------------------|-----------------------------------------------------------------------------------------------------------------|
-| target          | <code>Actor/TokenDocument/UUID</code> | The target whose currencies were removed from                                                                   |
-| itemDeltas      | <code>array</code>                    | An array of objects each containing the item id and the quantity that was changed                               |
-| attributeDeltas | <code>object</code>                   | An object, where the keys are the attribute that was updated, and the value being the quantity that was changed |
-| userId          | <code>string</code>                   | The ID of the user that initiated this action                                                                   |
-| interactionId   | <code>string/boolean</code>           | The ID of this interaction, to identify ongoing transfers                                                       |
+| Param           | Type                                  | Description                                                                                                                                                                    |
+|-----------------|---------------------------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| target          | <code>Actor/TokenDocument/UUID</code> | The target whose currencies were removed from                                                                                                                                  |
+| itemDeltas      | <code>array</code>                    | An array of objects each containing the item id and the quantity that was changed                                                                                              |
+| attributeDeltas | <code>object</code>                   | An object, where the keys are the attribute that was updated, and the value being the quantity that was changed                                                                |
+| userId          | <code>string</code>                   | The ID of the user that initiated this action                                                                                                                                  |
+| interactionId   | <code>string/boolean</code>           | The ID of this interaction, to identify ongoing transfers                                                                                                                      |
+| currencyDeltas  | <code>object</code>                   | An object, where the keys are the currency keys (`data.path`, or `data.key`) and the values the amount that changed, including currency on currency holders such as credsticks |
 
 ---
 
@@ -1128,16 +1187,17 @@ If the hook returns `false`, the action is interrupted.
 
 ### item-piles-transferCurrencies
 
-Called after currencies have been transferred from the source to the target.
+Called after currencies have been transferred from the source to the target, including currency deposited into item piles and vaults, or withdrawn from vaults, through their windows.
 
-| Param           | Type                             | Description                                                                                                                   |
-|-----------------|----------------------------------|-------------------------------------------------------------------------------------------------------------------------------|
-| source          | <code>Actor/TokenDocument</code> | The source that transferred currencies                                                                                        |
-| target          | <code>Actor/TokenDocument</code> | The target that received the currencies                                                                                       |
-| itemDeltas      | <code>array</code>               | An array of objects each containing the item id and the quantity that was changed on the target                               |
-| attributeDeltas | <code>object</code>              | An object, where the keys are the attribute that was updated, and the value being the quantity that was changed on the target |
-| userId          | <code>string</code>              | The ID of the user that initiated this action                                                                                 |
-| interactionId   | <code>string/boolean</code>      | The ID of this interaction, to identify ongoing transfers                                                                     |
+| Param           | Type                             | Description                                                                                                                                                                    |
+|-----------------|----------------------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| source          | <code>Actor/TokenDocument</code> | The source that transferred currencies                                                                                                                                         |
+| target          | <code>Actor/TokenDocument</code> | The target that received the currencies                                                                                                                                        |
+| itemDeltas      | <code>array</code>               | An array of objects each containing the item id and the quantity that was changed on the target                                                                                |
+| attributeDeltas | <code>object</code>              | An object, where the keys are the attribute that was updated, and the value being the quantity that was changed on the target                                                  |
+| userId          | <code>string</code>              | The ID of the user that initiated this action                                                                                                                                  |
+| interactionId   | <code>string/boolean</code>      | The ID of this interaction, to identify ongoing transfers                                                                                                                      |
+| currencyDeltas  | <code>object</code>              | An object, where the keys are the currency keys (`data.path`, or `data.key`) and the values the amount that changed, including currency on currency holders such as credsticks |
 
 ---
 
@@ -1161,14 +1221,15 @@ If the hook returns `false`, the action is interrupted.
 
 Called after all the source's currencies were transferred from the source to the target.
 
-| Param           | Type                             | Description                                                                                                                   |
-|-----------------|----------------------------------|-------------------------------------------------------------------------------------------------------------------------------|
-| source          | <code>Actor/TokenDocument</code> | The source that transferred all of its currencies                                                                             |
-| target          | <code>Actor/TokenDocument</code> | The target that received all of the currencies                                                                                |
-| itemDeltas      | <code>array</code>               | An array of objects each containing the item id and the quantity that was changed on the target                               |
-| attributeDeltas | <code>object</code>              | An object, where the keys are the attribute that was updated, and the value being the quantity that was changed on the target |
-| userId          | <code>string</code>              | The ID of the user that initiated this action                                                                                 |
-| interactionId   | <code>string/boolean</code>      | The ID of this interaction, to identify ongoing transfers                                                                     |
+| Param           | Type                             | Description                                                                                                                                                                    |
+|-----------------|----------------------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| source          | <code>Actor/TokenDocument</code> | The source that transferred all of its currencies                                                                                                                              |
+| target          | <code>Actor/TokenDocument</code> | The target that received all of the currencies                                                                                                                                 |
+| itemDeltas      | <code>array</code>               | An array of objects each containing the item id and the quantity that was changed on the target                                                                                |
+| attributeDeltas | <code>object</code>              | An object, where the keys are the attribute that was updated, and the value being the quantity that was changed on the target                                                  |
+| userId          | <code>string</code>              | The ID of the user that initiated this action                                                                                                                                  |
+| interactionId   | <code>string/boolean</code>      | The ID of this interaction, to identify ongoing transfers                                                                                                                      |
+| currencyDeltas  | <code>object</code>              | An object, where the keys are the currency keys (`data.path`, or `data.key`) and the values the amount that changed, including currency on currency holders such as credsticks |
 
 ---
 

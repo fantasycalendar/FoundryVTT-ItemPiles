@@ -30,25 +30,33 @@
 		return weekday;
 	});
 
-	pileData.closedDays = pileData.closedDays.filter(closedWeekday => {
-		return weekdays.some(weekday => weekday.name === closedWeekday);
-	});
+	// Entries are pruned against the calendar's own weekdays and note categories, which exist only while
+	// Simple Calendar is active; otherwise the stored values are kept as they are.
+	if (simpleCalendarActive) {
+		pileData.closedDays = pileData.closedDays.filter(closedWeekday => {
+			return weekdays.some(weekday => weekday.name === closedWeekday);
+		});
+	}
 
 	const holidays = (simpleCalendarActive ? window.SimpleCalendar.api.getCurrentCalendar().noteCategories : []).map(holiday => {
 		return { name: holiday.name, selected: pileData.closedHolidays.includes(holiday.name) };
 	});
 
-	pileData.closedHolidays = pileData.closedHolidays.filter(closedHoliday => {
-		return holidays.some(holiday => holiday.name === closedHoliday);
-	});
+	if (simpleCalendarActive) {
+		pileData.closedHolidays = pileData.closedHolidays.filter(closedHoliday => {
+			return holidays.some(holiday => holiday.name === closedHoliday);
+		});
+	}
 
 	const refreshItemsHolidays = (simpleCalendarActive ? window.SimpleCalendar.api.getCurrentCalendar().noteCategories : []).map(holiday => {
 		return { name: holiday.name, selected: pileData.refreshItemsHolidays.includes(holiday.name) };
 	});
 
-	pileData.refreshItemsHolidays = pileData.refreshItemsHolidays.filter(refreshItemsHoliday => {
-		return refreshItemsHolidays.some(holiday => holiday.name === refreshItemsHoliday);
-	});
+	if (simpleCalendarActive) {
+		pileData.refreshItemsHolidays = pileData.refreshItemsHolidays.filter(refreshItemsHoliday => {
+			return refreshItemsHolidays.some(holiday => holiday.name === refreshItemsHoliday);
+		});
+	}
 
 	async function showItemTypePriceModifiers() {
 		const data = pileData.itemTypePriceModifiers || [];
@@ -57,7 +65,8 @@
 			{ id: `item-type-price-modifier-item-pile-config-${pileActor.id}` },
 			{ title: localize("ITEM-PILES.Applications.ItemTypePriceModifiersEditor.TitleActor", { actor_name: pileActor.name }), }
 		).then((result) => {
-			pileData.itemTypePriceModifiers = result || [];
+			if (result == null) return;
+			pileData.itemTypePriceModifiers = result;
 		});
 	}
 
@@ -68,7 +77,8 @@
 			{ id: `price-modifier-item-pile-config-${pileActor.id}` },
 			{ title: localize("ITEM-PILES.Applications.PriceModifiersEditor.TitleActor", { actor_name: pileActor.name }), }
 		).then((result) => {
-			pileData.actorPriceModifiers = result || [];
+			if (result == null) return;
+			pileData.actorPriceModifiers = result;
 			pileData.actorPriceModifiers.forEach(modifier => {
 				if (modifier.actor) {
 					delete modifier['actor'];
@@ -84,7 +94,8 @@
 			{ id: `merchant-columns-item-pile-config-${pileActor.id}` },
 			{ title: localize("ITEM-PILES.Applications.MerchantColumnsEditor.TitleActor", { actor_name: pileActor.name }), }
 		).then((result) => {
-			pileData.merchantColumns = Array.isArray(result) ? result : [];
+			if (!Array.isArray(result)) return;
+			pileData.merchantColumns = result;
 		});
 	}
 
@@ -413,7 +424,7 @@
 
 	<div class="form-group item-piles-top-divider">
 		<label>
-			<p style="color: #c02609;">
+			<p style="color: var(--item-piles-warning);">
 				{localize("ITEM-PILES.Applications.ItemPileConfig.Merchant.RefreshItemsWarning")}
 			</p>
 		</label>

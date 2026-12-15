@@ -6,7 +6,8 @@ import CONSTANTS from "../constants/constants.js";
 import ItemPileSocket from "../socket.js";
 import * as Helpers from "../helpers/helpers.js";
 import * as Utilities from "../helpers/utilities.js";
-import TradeStore from "../applications/trading-app/trade-store.js";
+import * as PileUtilities from "../helpers/pile-utilities.js";
+import TradeStore, { countOfferableItemCurrency } from "../applications/trading-app/trade-store.js";
 import TradingApp from "../applications/trading-app/trading-app.js";
 import Transaction from "../helpers/transaction.js";
 
@@ -333,18 +334,44 @@ export default class TradeAPI {
 		trade.store.updateAcceptedState(userId, status);
 		if (userId === game.user.id && (trade.store.leftTraderUser.id === game.user.id || trade.store.rightTraderUser.id === game.user.id)) {
 			if (trade.store.tradeIsAccepted) {
-				setTimeout(async () => {
-					if (trade.store.tradeIsAccepted) {
-						ItemPileSocket.executeForUsers(
-							ItemPileSocket.HANDLERS.EXECUTE_TRADE,
-							[trade.store.leftTraderUser.id, trade.store.rightTraderUser.id],
-							trade.store.publicTradeId,
-							trade.store.privateTradeId,
-							userId);
-					}
-				}, 2000);
+				setTimeout(() => this._completeAcceptedTrade(trade, userId), 2000);
 			}
 		}
+	}
+
+	/**
+	 * Completes a trade both traders accepted, after checking the offers once more. When an offered item's money or
+	 * contents changed, a player's offer exceeds what their trader has, or a trader can't hold money offered to them,
+	 * both traders refresh their offers and nothing is traded. The check runs once, on the accepting client, against its
+	 * copy of both actors, just before the trade executes.
+	 *
+	 * @param {{ store: TradeStore }} trade   The ongoing trade
+	 * @param {string} userId                 The user whose acceptance completed the trade
+	 * @returns {Promise<boolean>}            Whether the trade was sent for completion
+	 */
+	static async _completeAcceptedTrade(trade, userId) {
+		const store = trade.store;
+		if (!store.tradeIsAccepted) return false;
+		const users = [store.leftTraderUser.id, store.rightTraderUser.id];
+		if (!store.offersStillValid()) {
+			ItemPileSocket.executeForUsers(ItemPileSocket.HANDLERS.REFRESH_TRADE_OFFER, users, store.publicTradeId, store.privateTradeId);
+			return false;
+		}
+		ItemPileSocket.executeForUsers(ItemPileSocket.HANDLERS.EXECUTE_TRADE, users, store.publicTradeId, store.privateTradeId, userId);
+		return true;
+	}
+
+	/**
+	 * Refreshes this client's side of an ongoing trade and withdraws its acceptance.
+	 *
+	 * @param {string} tradeId     The trade's public id
+	 * @param {string} privateId   The trade's private id, known only to the two traders
+	 */
+	static async _refreshTradeOffer(tradeId, privateId) {
+		const trade = this._getOngoingTrade(tradeId);
+		if (!trade?.store.isUserParticipant) return;
+		if (trade.store.privateTradeId !== privateId) return;
+		trade.store.refreshOffer();
 	}
 
 	static async _userDisconnected() {
@@ -430,31 +457,7 @@ export default class TradeAPI {
 		if (trade.store.privateTradeId !== privateId) return;
 		const updates = trade.store.getTradeData();
 
-		const itemsToAdd = [];
-		for (const entry of updates.add.items) {
-			let item = updates.targetActor.items.get(entry.id);
-			if (!item) {
-				item = await foundry.utils.fromUuid(entry.uuid);
-				if (!item) continue;
-			}
-			const itemData = item.toObject();
-			itemsToAdd.push(Utilities.setItemQuantity(itemData, entry.quantity, true));
-		}
-
-		const itemsToRemove = []
-		for (const entry of updates.remove.items) {
-			const item = updates.sourceActor.items.get(entry.id);
-			if (!item) continue;
-			const itemData = item.toObject();
-			itemsToRemove.push(Utilities.setItemQuantity(itemData, entry.quantity, true));
-		}
-
-		const transaction = new Transaction(updates.sourceActor);
-		await transaction.appendItemChanges(itemsToAdd);
-		await transaction.appendItemChanges(itemsToRemove, { remove: true });
-		await transaction.appendDocumentChanges(updates.add.attributes);
-		await transaction.appendDocumentChanges(updates.remove.attributes, { remove: true });
-		await transaction.commit();
+		await this._applyTradeData(updates);
 
 		if (trade.store.isPrivate) {
 			const data = trade.store.export();
@@ -467,6 +470,93 @@ export default class TradeAPI {
 			}
 			return ItemPileSocket.executeForEveryone(ItemPileSocket.HANDLERS.TRADE_COMPLETED, tradeId, updates);
 		}
+	}
+
+	static async _applyTradeData(updates) {
+
+		const itemsToAdd = [];
+		const contentsToAdd = new Map();
+		for (const entry of updates.add.items) {
+			// The other trader's client may already have handed the item over, so the entry's copy stands in for it.
+			const liveItem = updates.targetActor.items.get(entry.id);
+			const item = liveItem ?? (entry.uuid ? await foundry.utils.fromUuid(entry.uuid) : null);
+			const itemData = item?.toObject() ?? foundry.utils.deepClone(entry.data);
+			if (!itemData) continue;
+			const holder = !entry.currency && PileUtilities.isCurrencyHolder(itemData);
+			if (holder) {
+				const contents = liveItem
+					? PileUtilities.getStoredItemsData(updates.targetActor, liveItem.id)
+					: foundry.utils.deepClone(entry.contents ?? []);
+				for (const content of contents) contentsToAdd.set(content._id, content);
+			}
+			// A holder moves whole, whatever quantity the offer names.
+			const quantity = holder ? Utilities.getItemQuantity(itemData) : entry.quantity;
+			itemsToAdd.push(Utilities.setItemQuantity(itemData, quantity, true));
+		}
+
+		const contentsToRemove = new Map();
+		for (const entry of updates.remove.items) {
+			const item = updates.sourceActor.items.get(entry.id);
+			if (entry.currency || !item || !PileUtilities.isCurrencyHolder(item)) continue;
+			for (const content of PileUtilities.getStoredItemsData(updates.sourceActor, item.id)) {
+				contentsToRemove.set(content._id, content);
+			}
+		}
+
+		const itemsToRemove = [];
+		const itemCurrenciesToRemove = [];
+		for (const entry of updates.remove.items) {
+			const item = updates.sourceActor.items.get(entry.id);
+			if (entry.currency) {
+				// A GM's coin items dropped from the sidebar come from no actor.
+				if (!item && updates.giverIsGM) continue;
+				const itemData = item?.toObject() ?? entry.data;
+				if (itemData) itemCurrenciesToRemove.push({ type: "item", data: { item: itemData }, quantity: entry.quantity });
+				continue;
+			}
+			if (!item || contentsToRemove.has(item.id)) continue;
+			itemsToRemove.push(Utilities.setItemQuantity(item.toObject(), entry.quantity, true));
+		}
+
+		const toCurrencyEntries = (attributes) => attributes.map(attribute => ({
+			type: "attribute", data: { path: attribute.path }, quantity: attribute.quantity
+		}));
+
+		// Items in the trader's offer leave with the money they have: it doesn't pay for this trade, and money received
+		// in it doesn't go onto them.
+		const offeredItemIds = updates.remove.items
+			.filter(entry => !entry.currency)
+			.map(entry => entry.id)
+			.filter(Boolean);
+
+		// GMs are unbound: only what the GM's character has outside the offer is taken, and the GM supplies the rest.
+		let attributesToRemove = updates.remove.attributes;
+		if (updates.giverIsGM) {
+			const available = PileUtilities.getActorCurrencies(updates.sourceActor, {
+				getAll: true, includeHolders: true, excludeHolders: offeredItemIds
+			});
+			attributesToRemove = attributesToRemove.map(attribute => ({
+				...attribute,
+				quantity: Math.min(attribute.quantity, available.find(currency => currency.path === attribute.path)?.quantity ?? 0)
+			}));
+			for (const entry of itemCurrenciesToRemove) {
+				entry.quantity = Math.min(entry.quantity, countOfferableItemCurrency(updates.sourceActor, offeredItemIds, entry.data.item));
+			}
+		}
+
+		const transaction = new Transaction(updates.sourceActor, {
+			allowCreate: !!updates.allowCreate, user: updates.user ?? null
+		});
+		await transaction.appendItemChanges(itemsToAdd.filter(itemData => !contentsToAdd.has(itemData._id)), { moved: true });
+		await transaction.appendItemChanges(Array.from(contentsToAdd.values()), { moved: true, create: true });
+		await transaction.appendItemChanges(itemsToRemove, { remove: true });
+		await transaction.appendItemChanges(Array.from(contentsToRemove.values()), { remove: true, type: "item" });
+		await transaction.appendCurrencyChanges(toCurrencyEntries(updates.add.attributes), { excludeHolders: offeredItemIds });
+		await transaction.appendCurrencyChanges(toCurrencyEntries(attributesToRemove), {
+			remove: true, excludeHolders: offeredItemIds
+		});
+		await transaction.appendCurrencyChanges(itemCurrenciesToRemove, { remove: true, excludeHolders: offeredItemIds });
+		return transaction.commit();
 	}
 
 	static async _tradeCompleted(tradeId) {

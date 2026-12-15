@@ -200,11 +200,12 @@
 			},
 		});
 		if (!doContinue) return false;
-		await game.itempiles.API.removeItems(store.actor, game.itempiles.API.getActorItems(store.actor)
-			.filter(item => {
-				const itemFlags = PileUtilities.getItemFlagData(item);
-				return services === itemFlags.isService && !itemFlags.keepOnMerchant && !itemFlags.keepIfZero;
-			}));
+		const itemsToClear = PileUtilities.getMerchantItemsToClear(store.actor, { services });
+		const holderMoves = PileUtilities.getKeptHolderMoves(store.actor,
+			PileUtilities.getHolderIdsKeptOnReplace(store.actor), itemsToClear.map(item => item.id));
+		// Moved first: a system may delete a container's contents along with it.
+		if (holderMoves.length) await store.actor.updateEmbeddedDocuments("Item", holderMoves);
+		await game.itempiles.API.removeItems(store.actor, itemsToClear);
 	}
 
 	async function previewItem(itemData) {
@@ -299,7 +300,7 @@
 					<button
 						slot="right"
 						class="item-piles-rolled-item-button"
-						style="color:red;"
+						style="color: var(--item-piles-danger);"
 						on:click={() => removeAddedItem(item)}
 						data-fast-tooltip={localize("ITEM-PILES.Merchant.RemoveItem")}
 					>
@@ -330,7 +331,7 @@
 					<button
 						slot="right"
 						class="item-piles-rolled-item-button"
-						style="color:red;"
+						style="color: var(--item-piles-danger);"
 						on:click={() => removeAddedItem(item)}
 						data-fast-tooltip={localize("ITEM-PILES.Merchant.RemoveItem")}
 					>
@@ -365,19 +366,19 @@
 					<div style="max-width: 100%; overflow: hidden; text-overflow: ellipsis;">
 						<strong style="max-width:100%; word-break: break-all;">{$tables[table.uuid].name}</strong>
 					</div>
-					<button class="item-piles-rolled-item-button"
+					<button class="item-piles-rolled-item-button item-piles-icon-button"
 					        on:click={() => { removeTable(table.uuid) }}
 					        data-fast-tooltip={localize("ITEM-PILES.Merchant.ToolTipRemoveTable")}
 					>
-						<i class="fas fa-trash" style="color:#de0e0e;"></i>
+						<i class="fas fa-trash" style="color: var(--item-piles-danger);"></i>
 					</button>
-					<button class="item-piles-rolled-item-button"
+					<button class="item-piles-rolled-item-button item-piles-icon-button"
 					        on:click={() => { table.open = !table.open; }}
 					        data-fast-tooltip={localize("ITEM-PILES.Merchant.TooltipConfigureTable")}
 					>
 						<i class="fas fa-cog"></i>
 					</button>
-					<button class="item-piles-rolled-item-button"
+					<button class="item-piles-rolled-item-button item-piles-icon-button"
 					        on:click={() => { table.open = false; evaluateTable(table, keepRolled); }}
 					        data-fast-tooltip={localize("ITEM-PILES.Merchant.TooltipRollTable")}
 					        style="margin-right:0;">
@@ -500,7 +501,7 @@
 				</button>
 
 				<button class="item-piles-button"
-				        style="color:red; max-width:30px;"
+				        style="color: var(--item-piles-danger); max-width:30px;"
 				        on:click={() => { $itemsRolled = []; }}
 				        data-fast-tooltip={localize("ITEM-PILES.Merchant.ToolTipRemoveAllRolledItems")}>
 					<i class="fas fa-trash"/>
@@ -536,7 +537,7 @@
 							<small style="white-space: nowrap;">{item.price}</small>
 							<i
 								class="fas fa-times"
-								style="color: #555; font-size: 0.75rem; opacity: 0.75;"
+								style="color: var(--item-piles-text-muted); font-size: 0.75rem;"
 							/>
 						{/if}
 						<div class="item-piles-quantity-input-container">
@@ -551,7 +552,7 @@
 
 					<button
 						class="item-piles-rolled-item-button"
-						style="color:red;"
+						style="color: var(--item-piles-danger);"
 						on:click={() => removeItem(item)}
 						data-fast-tooltip={localize("ITEM-PILES.Merchant.RemoveItem")}
 					>
@@ -617,6 +618,8 @@
   }
 
   .item-piles-rolled-item-button {
+    --item-piles-icon-button-size: 22px;
+    --item-piles-icon-button-icon-size: 1em;
     min-height: 22px;
     min-width: 22px;
     margin: 2px;

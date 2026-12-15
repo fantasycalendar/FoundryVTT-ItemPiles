@@ -8,6 +8,7 @@
   * [ITEM_PRICE_ATTRIBUTE](#ITEM_PRICE_ATTRIBUTE)
   * [ITEM_QUANTITY_ATTRIBUTE](#ITEM_QUANTITY_ATTRIBUTE)
   * [ITEM_FILTERS](#ITEM_FILTERS)
+  * [CURRENCY_HOLDERS](#CURRENCY_HOLDERS)
   * [ITEM_SIMILARITIES](#ITEM_SIMILARITIES)
   * [UNSTACKABLE_ITEM_TYPES](#UNSTACKABLE_ITEM_TYPES)
   * [PILE_DEFAULTS](#PILE_DEFAULTS)
@@ -19,6 +20,7 @@
   * [setItemQuantityAttribute](#setItemQuantityAttribute)
   * [setItemPriceAttribute](#setItemPriceAttribute)
   * [setItemFilters](#setItemFilters)
+  * [setCurrencyHolders](#setCurrencyHolders)
   * [setItemSimilarities](#setItemSimilarities)
   * [setUnstackableItemTypes](#setUnstackableItemTypes)
   * [setPileDefaults](#setPileDefaults)
@@ -91,6 +93,7 @@
   * [rollItemTable](#rollItemTable)
   * [getPricesForItem](#getPricesForItem)
   * [tradeItems](#tradeItems)
+  * [registerItemPileType](#registerItemPileType)
 
 ## System settings methods
 
@@ -150,6 +153,14 @@ The filters for item types eligible for interaction within this system
 
 ---
 
+### CURRENCY_HOLDERS
+
+`game.itempiles.API.CURRENCY_HOLDERS` ⇒ `Array<Object>`
+
+The kinds of items that hold currency, such as coin pouches or credsticks; see [Currency holders](#currency-holders)
+
+---
+
 ### ITEM_SIMILARITIES
 
 `game.itempiles.API.ITEM_SIMILARITIES` ⇒ `Array<string>`
@@ -199,7 +210,7 @@ Sets the actor class type used for the original item pile actor in this system
 
 `game.itempiles.API.setCurrencies(inCurrencies)` ⇒ `Promise`
 
-Sets the currencies used in this system
+Sets the currencies used in this system. Attribute currencies can set `stores` and `data.key` (see [Currency stores](#currency-stores)). The list is refused if a currency's stores or key are invalid, if a store names a holder type that isn't in the Currency Holders setting, or if two attribute currencies have the same key.
 
 | Param        | Type                                                                                                         |
 |--------------|--------------------------------------------------------------------------------------------------------------|
@@ -211,7 +222,7 @@ Sets the currencies used in this system
 
 `game.itempiles.API.setSecondaryCurrencies(inCurrencies)` ⇒ `Promise`
 
-Sets the secondary currencies used in this system
+Sets the secondary currencies used in this system. Attribute currencies can set `stores` and `data.key` (see [Currency stores](#currency-stores)). The list is refused if a currency's stores or key are invalid, if a store names a holder type that isn't in the Currency Holders setting, or if two attribute currencies have the same key.
 
 | Param                 | Type                                                                     |
 |-----------------------|--------------------------------------------------------------------------|
@@ -264,6 +275,18 @@ Sets the items filters for interaction within this system
 | Param     | Type                                     |
 |-----------|------------------------------------------|
 | inFilters | `Array<{path: string, filters: string}>` |
+
+---
+
+### setCurrencyHolders
+
+`game.itempiles.API.setCurrencyHolders(inHolderTypes)` ⇒ `Promise`
+
+Sets the kinds of items that hold currency. The list is validated first; see [Currency holders](#currency-holders)
+
+| Param         | Type            |
+|---------------|-----------------|
+| inHolderTypes | `Array<Object>` |
 
 ---
 
@@ -321,30 +344,149 @@ Sets the types of items that will always be considered unique when transferring 
 
 A combination of all the methods above, but this integrates a system's specific settings more readily into item piles, allowing users to also change the settings afterward.
 
-| Param                              | Type                                                                                                                                                                                            | Description                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
-|------------------------------------|-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| data                               | `object`                                                                                                                                                                                        |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
-| data.VERSION                       | `string`                                                                                                                                                                                        | The integration version - it acts as your system configuration version, and when your system config is applied, it checks the `VERSION` against the user's stored `VERSION`, and override it if it is newer. I.E. if the user has version `1.0.1` of your config and you update it to be `1.0.2`, your config will override theirs. This means users can configure their item pile system data (eg, delete currencies or create new ones), and your config is only applied when you increment it. |
-| data.ACTOR_CLASS_TYPE              | `string`                                                                                                                                                                                        | The system's actor class type to represent item piles                                                                                                                                                                                                                                                                                                                                                                                                                                             |
-| data.ITEM_PRICE_ATTRIBUTE          | `string`                                                                                                                                                                                        | The property path to the system's item price attribute                                                                                                                                                                                                                                                                                                                                                                                                                                            |
-| data.ITEM_QUANTITY_ATTRIBUTE       | `string`                                                                                                                                                                                        | The property path to the system's item quantity attribute                                                                                                                                                                                                                                                                                                                                                                                                                                         |
-| data.QUANTITY_FOR_PRICE_ATTRIBUTE  | `string`                                                                                                                                                                                        | The property path to the system's item quantity per price attribute                                                                                                                                                                                                                                                                                                                                                                                                                               |
-| data.ITEM_FILTERS                  | `Array<{path: string, filters: string}>`                                                                                                                                                        | The filters to determine which items to not include as droppable or tradeable, eg skills or spells                                                                                                                                                                                                                                                                                                                                                                                                |
-| data.ITEM_SIMILARITIES             | `Array<string>`                                                                                                                                                                                 | The array of property path strings used to determine item similarities, and similar items are always stacked (unless they are unstackable, see below)                                                                                                                                                                                                                                                                                                                                             |
-| data.UNSTACKABLE_ITEM_TYPES        | `Array<string>`                                                                                                                                                                                 | The array of property path strings used to determine item types that cannot stack, no matter what                                                                                                                                                                                                                                                                                                                                                                                                 |
-| data.PILE_DEFAULTS                 | `Object`                                                                                                                                                                                        | The system specific default values for item pile actors created in this system, applied on actor creation when item piles are created                                                                                                                                                                                                                                                                                                                                                             |
-| data.TOKEN_FLAG_DEFAULTS           | `Object`                                                                                                                                                                                        | The system specific default values for item pile tokens created in this system, applied on token creation when item piles are created                                                                                                                                                                                                                                                                                                                                                             |
-| data.ITEM_TRANSFORMER              | `undefined/Function`                                                                                                                                                                            | An optional function that gets run over items before picked up, traded, or bought, mostly used to translate item data or for sanitization (used in D&D5e to turn spells into spell scrolls)                                                                                                                                                                                                                                                                                                       |
-| data.ITEM_TYPE_HANDLERS            | `undefined/Object`                                                                                                                                                                              | An object that determines additional behavior for certain item types, such as containers, see [Item Piles: D&D 5e](https://github.com/fantasycalendar/FoundryVTT-ItemPilesDnD5e/blob/master/dist/module.js#L58-L77)                                                                                                                                                                                                                                                                               |
-| data.ITEM_COST_TRANSFORMER         | `undefined/Function`                                                                                                                                                                            | An optional function that gets run when fetching the price of an item - expects the return value to be a number that is the total value in the primary currency                                                                                                                                                                                                                                                                                                                                   |
-| data.ITEM_PREVIEW_PERMISSION_LEVEL | `undefined/Number`                                                                                                                                                                              | An optional number that configures the ownership level of the item window that is shown when players click on items in item piles. In some systems, the description is only visible when the level is set to "Observer" (2), while the default "Limited" (1) is fine for most systems.                                                                                                                                                                                                            |
-| data.PRICE_MODIFIER_TRANSFORMER    | `undefined/Function`                                                                                                                                                                            | An optional function that gets run when fetching the price modifier of an actor                                                                                                                                                                                                                                                                                                                                                                                                                   |
-| data.VAULT_STYLES                  | `undefined/Array<{ path: string, value: string, styling: Object }>`                                                                                                                             | A list of styles for vaults where the `path` is the property each entry is matched to the `value` (eg, `system.rarity` matches the value `uncommon`) and applies the `styling` to that vault grid item                                                                                                                                                                                                                                                                                            |
-| data.SYSTEM_HOOKS                  | `undefined/Function`                                                                                                                                                                            | An optional function that gets executed after the module is ready - mostly used to set up system specific hooks relating to Item Piles                                                                                                                                                                                                                                                                                                                                                            |
-| data.CURRENCIES                    | `Array<{ primary: boolean, type: string ["attribute"/"item"], img: string, abbreviation: string, data: Object<{ path: string } / { uuid: string } / { item: object }>, exchangeRate: number }>` | The array of currencies for this system, each entry is an object containing data for each currency                                                                                                                                                                                                                                                                                                                                                                                                |
-| data.SECONDARY_CURRENCIES          | `Array<{ type: string ["attribute"/"item"], img: string, abbreviation: string, data: Object<{ path: string } / { uuid: string } / { item: object }> }>`                                         | The array of secondary currencies for this system                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
-| data.CURRENCY_DECIMAL_DIGITS       | `undefined/number`                                                                                                                                                                              | How many decimals should be shown for fractional amounts of currency (only works when only 1 currency is configured)                                                                                                                                                                                                                                                                                                                                                                              |
-| version                            | `string`                                                                                                                                                                                        | Which game system version this configuration should be applied to  - default `latest`, but should ideally be the system version it is compatible with.                                                                                                                                                                                                                                                                                                                                            |
+| Param                              | Type                                                                                                                                                                                                                                               | Description                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+|------------------------------------|----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| data                               | `object`                                                                                                                                                                                                                                           |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| data.VERSION                       | `string`                                                                                                                                                                                                                                           | The integration version - it acts as your system configuration version, and when your system config is applied, it checks the `VERSION` against the user's stored `VERSION`, and override it if it is newer. I.E. if the user has version `1.0.1` of your config and you update it to be `1.0.2`, your config will override theirs. This means users can configure their item pile system data (eg, delete currencies or create new ones), and your config is only applied when you increment it. |
+| data.ACTOR_CLASS_TYPE              | `string`                                                                                                                                                                                                                                           | The system's actor class type to represent item piles                                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| data.ITEM_PRICE_ATTRIBUTE          | `string`                                                                                                                                                                                                                                           | The property path to the system's item price attribute                                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| data.ITEM_QUANTITY_ATTRIBUTE       | `string`                                                                                                                                                                                                                                           | The property path to the system's item quantity attribute                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| data.QUANTITY_FOR_PRICE_ATTRIBUTE  | `string`                                                                                                                                                                                                                                           | The property path to the system's item quantity per price attribute                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| data.ITEM_FILTERS                  | `Array<{path: string, filters: string}>`                                                                                                                                                                                                           | The filters to determine which items to not include as droppable or tradeable, eg skills or spells                                                                                                                                                                                                                                                                                                                                                                                                |
+| data.ITEM_SIMILARITIES             | `Array<string>`                                                                                                                                                                                                                                    | The array of property path strings used to determine item similarities, and similar items are always stacked (unless they are unstackable, see below)                                                                                                                                                                                                                                                                                                                                             |
+| data.UNSTACKABLE_ITEM_TYPES        | `Array<string>`                                                                                                                                                                                                                                    | The array of property path strings used to determine item types that cannot stack, no matter what                                                                                                                                                                                                                                                                                                                                                                                                 |
+| data.PILE_DEFAULTS                 | `Object`                                                                                                                                                                                                                                           | The system specific default values for item pile actors created in this system, applied on actor creation when item piles are created                                                                                                                                                                                                                                                                                                                                                             |
+| data.TOKEN_FLAG_DEFAULTS           | `Object`                                                                                                                                                                                                                                           | The system specific default values for item pile tokens created in this system, applied on token creation when item piles are created                                                                                                                                                                                                                                                                                                                                                             |
+| data.ITEM_TRANSFORMER              | `undefined/Function`                                                                                                                                                                                                                               | An optional function that gets run over items before picked up, traded, or bought, mostly used to translate item data or for sanitization (used in D&D5e to turn spells into spell scrolls)                                                                                                                                                                                                                                                                                                       |
+| data.ITEM_TYPE_HANDLERS            | `undefined/Object`                                                                                                                                                                                                                                 | An object that determines additional behavior for certain item types, such as containers, see [Item Piles: D&D 5e](https://github.com/fantasycalendar/FoundryVTT-ItemPilesDnD5e/blob/master/dist/module.js#L58-L77)                                                                                                                                                                                                                                                                               |
+| data.ITEM_COST_TRANSFORMER         | `undefined/Function`                                                                                                                                                                                                                               | An optional function that gets run when fetching the price of an item - expects the return value to be a number that is the total value in the primary currency                                                                                                                                                                                                                                                                                                                                   |
+| data.ITEM_PREVIEW_PERMISSION_LEVEL | `undefined/Number`                                                                                                                                                                                                                                 | An optional number that configures the ownership level of the item window that is shown when players click on items in item piles. In some systems, the description is only visible when the level is set to "Observer" (2), while the default "Limited" (1) is fine for most systems.                                                                                                                                                                                                            |
+| data.PRICE_MODIFIER_TRANSFORMER    | `undefined/Function`                                                                                                                                                                                                                               | An optional function that gets run when fetching the price modifier of an actor                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| data.VAULT_STYLES                  | `undefined/Array<{ path: string, value: string, styling: Object }>`                                                                                                                                                                                | A list of styles for vaults where the `path` is the property each entry is matched to the `value` (eg, `system.rarity` matches the value `uncommon`) and applies the `styling` to that vault grid item                                                                                                                                                                                                                                                                                            |
+| data.SYSTEM_HOOKS                  | `undefined/Function`                                                                                                                                                                                                                               | An optional function that gets executed after the module is ready - mostly used to set up system specific hooks relating to Item Piles                                                                                                                                                                                                                                                                                                                                                            |
+| data.CURRENCIES                    | `Array<{ primary: boolean, type: string ["attribute"/"item"], img: string, abbreviation: string, data: Object<{ path: string } / { key: string } / { uuid: string } / { item: object }>, exchangeRate: number, stores: undefined/Array<Object> }>` | The array of currencies for this system, each entry is an object containing data for each currency. Attribute currencies can say where their amounts are kept with `stores` (see [Currency stores](#currency-stores)).                                                                                                                                                                                                                                                                            |
+| data.SECONDARY_CURRENCIES          | `Array<{ type: string ["attribute"/"item"], img: string, abbreviation: string, data: Object<{ path: string } / { key: string } / { uuid: string } / { item: object }>, stores: undefined/Array<Object> }>`                                         | The array of secondary currencies for this system. Attribute currencies can say where their amounts are kept with `stores` (see [Currency stores](#currency-stores)).                                                                                                                                                                                                                                                                                                                             |
+| data.CURRENCY_DECIMAL_DIGITS       | `undefined/number`                                                                                                                                                                                                                                 | How many decimals should be shown for fractional amounts of currency (only works when only 1 currency is configured)                                                                                                                                                                                                                                                                                                                                                                              |
+| data.CURRENCY_HOLDERS              | `undefined/Array<Object>`                                                                                                                                                                                                                          | Optional item types that hold currency, such as credsticks; see [Currency holders](#currency-holders) below                                                                                                                                                                                                                                                                                                                                                                                       |
+| version                            | `string`                                                                                                                                                                                                                                           | The game system version this configuration applies from, default `latest`. Call `addSystemIntegration` once per version. A configuration registered for the running system version is used if there is one. Otherwise a numbered version applies from that system version up to the next numbered version, `latest` applies above the newest numbered version, and the oldest numbered version also applies to older system versions. |
+
+---
+
+#### Currency stores
+
+An attribute currency's `stores` list where its amounts are kept, in spending order. Without `stores`, a currency is kept on the actor (`[{ on: "actor" }]`).
+
+| Store                            | Description                                                                                                                                            |
+|----------------------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------|
+| `{ on: "actor" }`                | The amount at `data.path` on the actor                                                                                                                 |
+| `{ on: "holder", holder, path }` | The amount at `path` in the stored data (`_source`) of each item of the holder type whose `id` is `holder` (see [Currency holders](#currency-holders)) |
+
+**Keys.** A currency's key is `data.key`, or `data.path` when it has none. A currency with an actor store is keyed by `data.path`; a currency without one needs `data.key`. Keys are unique among attribute currencies. `addAttributes`, `removeAttributes`, `setAttributes`, `transferAttributes`, currency strings, hook payloads (`attributeDeltas`, `currencyDeltas`), sharing data and vault logs use the key.
+
+**Spending.** Stores are spent in list order, and a holder store's holders in sheet order. On merchants only the merchant's own holders count (see [Currency holders on merchants](#currency-holders-on-merchants)).
+
+<a id="receiving"></a>
+**Receiving.** Income goes to the first store; when that store can't take it, the other stores are tried in list order. An actor store always takes it. A holder store takes it on its first holder, in sheet order; with none, on a new holder made from the holder type's `createItem` when the requesting user is a GM, in the merchant deals described in [Currency holders on merchants](#currency-holders-on-merchants), or when the holder type has `playersCreate` and the requesting user owns the receiving actor (in a trade, the receiving trader's user), and the actor has room for it (a vault needs a free slot). When no store can take it, the action is refused with "{actor} has nothing to hold {currency}." before anything changes. Spending more than the actor has is refused the same way. A holder created to receive money has quantity 1 and is reported as a created item. A merchant with infinite currencies stores no money: income in a currency without an actor store is recorded in the currency changes and goes nowhere.
+
+**Loose money.** A currency with an actor store can lie loose: loot piles, containers, vaults and other piles keep it on their own value, and their holders keep their own money. A currency without an actor store never lies loose: it is never dropped on the canvas, deposited loose, taken by Take All or split as loose money, and piles keep it only on their holders.
+
+**Item currencies.** Stacks of an item currency count wherever they are on the actor: at the top level, or stored inside other items at any depth (with the system's `IS_CONTAINED_PATH` item type handler), unless an item around them has a holder type with `ignoresCurrencyItems`. Top-level stacks are spent first, then stacks inside other items in sheet order; income goes onto the top-level stack. On merchants only stacks inside the merchant's own holders count, and loot piles, containers and vaults count only their top-level stacks. Item currencies have no `stores`.
+
+**Checks.** Currencies and holder types are checked against each other when they are saved (on Submit in the module settings window, a pile's currency editors, `addSystemIntegration`, `setCurrencyHolders`, `setCurrencies` and `setSecondaryCurrencies`): `stores` is a non-empty array on attribute currencies only, with at most one actor store, holder stores that name a holder type in the list with a non-empty `path`, and no holder type named twice; an actor store needs `data.path`, and a currency without one needs `data.key`; keys are unique. A holder type that a store names can't be removed while the store exists. Stored settings are not rechecked when read: a store naming a missing holder type reads as 0.
+
+Coins in D&D 5e, kept on the actor and then in containers:
+
+```js
+CURRENCIES: [{
+	type: "attribute",
+	name: "DND5E.CurrencyGP",
+	img: "icons/commodities/currency/coin-embossed-crown-gold.webp",
+	abbreviation: "{#}GP",
+	data: { path: "system.currency.gp" },
+	stores: [{ on: "actor" }, { on: "holder", holder: "containers", path: "system.currency.gp" }],
+	primary: true,
+	exchangeRate: 1
+}],
+CURRENCY_HOLDERS: [{
+	id: "containers",
+	name: "Containers",
+	filter: [{ path: "type", filters: "container" }]
+}]
+```
+
+Credits in Starfinder 2e, kept only on credsticks, which store them at `system.price.value.sp` and prepare them as `system.price.value.credits`. API calls use the key `credits`:
+
+```js
+SECONDARY_CURRENCIES: [{
+	type: "attribute",
+	name: "Credits",
+	img: "icons/commodities/currency/coin-embossed-unicorn-silver.webp",
+	abbreviation: "{#}C",
+	data: { key: "credits" },
+	stores: [{ on: "holder", holder: "credstick", path: "system.price.value.sp" }]
+}],
+CURRENCY_HOLDERS: [{
+	id: "credstick",
+	name: "Credstick",
+	filter: [{ path: "type", filters: "treasure" }, { path: "system.category", filters: "credstick" }],
+	createItem: { name: "Credstick", type: "treasure", system: { category: "credstick", quantity: 1, price: { value: {} } } },
+	playersCreate: true,
+	notSoldByMerchants: true,
+	notBoughtByMerchants: true
+}]
+```
+
+Gems as an item currency, counted in pouches and other containers:
+
+```js
+SECONDARY_CURRENCIES: [{
+	type: "item",
+	name: "Gems",
+	img: "icons/commodities/gems/gem-faceted-round-white.webp",
+	abbreviation: "{#} Gems",
+	data: { uuid: "Compendium.world.currencies.Item.gemItemId" }
+}]
+```
+
+#### Currency holders
+
+Currency holders are items that hold money, such as coin pouches, containers with coins, or credsticks. A holder keeps the currencies whose stores name its holder type (see [Currency stores](#currency-stores)). Holder types apply on every kind of actor, and holders are listed as items in every Item Piles window. On characters, their money counts as the character's. On merchants, only the holders described in [Currency holders on merchants](#currency-holders-on-merchants) are the merchant's money. On loot piles, containers, vaults and other piles, money on holders stays on them; only currencies without an actor store count as the pile's money on its holders.
+
+Holder types are plain data. GMs configure them in the module's System settings (Currency Holders), and `CURRENCY_HOLDERS` in a system integration is that setting's default, the same as `ITEM_FILTERS`. Amounts are read from and written to the item's stored data (its `_source`), so a store's `path` must be the stored field, even where the system prepares the value under another name.
+
+In a system integration's `SOFT_MIGRATIONS`, each `CURRENCY_HOLDERS` entry replaces the stored holder type with the same `id`, and entries with a new `id` are added. Stored holder types the migration leaves out are kept, and entries without an `id` are skipped. `CURRENCIES` and `SECONDARY_CURRENCIES` entries are matched by key (`data.key`, or `data.path`) to the currencies in the settings: each applies only the fields it gives, and its `stores` replace the list in the settings whole. Entries without a match are skipped, and currencies the migration leaves out are kept, along with a GM's names and deletions. For example, `{ data: { path: "system.currency.gp" }, stores: [...] }` gives the gold currency in the settings its stores and changes nothing else.
+
+**Set up in each world.** Once in each world, when the integration is installed and the Currency Holders setting is empty, Item Piles writes holder settings: the integration's `CURRENCY_HOLDERS`, with the `stores` of its currencies merged into the world's currencies by key (as a soft migration does), or, when the integration has no `CURRENCY_HOLDERS`, a holder type with the id `containers`. Item Piles tells the GMs in a whispered chat message. A world whose currencies fail the checks is set up on a later load, once they pass. Applying the integration's settings (a new world, an integration update without a soft migration, and Reset) counts as this setup, and writes the `containers` holder type when the integration has no `CURRENCY_HOLDERS`.
+
+The `containers` holder type has a `type` filter with the item types that `ITEM_TYPE_HANDLERS` mark with `HAS_CURRENCY` and whose new items have a currency's `data.path`. Each attribute currency without `stores` or `data.key`, at a path one of those types has, is kept on the actor and then on those items at the same path. GMs edit it in Currency Holders like any other holder type.
+
+An integration that ships its own holder type for these items should give it the id `containers`. A soft migration that brings that id replaces the world's `containers` holder type, including one a GM changed. A soft migration that brings other holder types removes the `containers` holder type Item Piles wrote and the stores that name it; one a GM changed, or one a currency is kept on alone, stays and moves after the integration's holder types.
+
+Merchants and item piles with their own currencies (Override Currencies) use those lists, which have no `stores` unless a GM gives them some: on them, money on containers doesn't count for buyers, and Split doesn't share it.
+
+| Key                  | Type                     | Description                                                                                                                                                                    |
+|----------------------|--------------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| id                   | `string`                 | A unique identifier for this kind of holder                                                                                                                                    |
+| name                 | `undefined/string`       | A label for this kind of holder, shown in the Currency Holders editor and the currencies editors                                                                               |
+| filter               | `Array<{path, filters}>` | Filters in the same format as `ITEM_FILTERS`, all of which an item must match to be a holder; `filters` values can be strings, numbers or booleans                             |
+| createItem           | `undefined/Object`       | Item data for new holders, used only where a holder may be created (see [Receiving](#receiving)); a new holder is a copy of it, with the received amount at its store's `path` |
+| deleteWhenEmpty      | `undefined/boolean`      | Whether a holder is deleted once spending empties it, unless other items are stored in it                                                                                     |
+| ignoresCurrencyItems | `undefined/boolean`      | Whether currency items stored inside these items, at any depth, are left out of their owner's money                                                                            |
+| playersCreate        | `undefined/boolean`      | Whether a player's action may create a holder of this kind from `createItem` on an actor the player owns; see [Receiving](#receiving)                                          |
+| notSoldByMerchants   | `undefined/boolean`      | On merchants, holders of this kind are always the merchant's money, and merchants never sell them                                                                              |
+| notBoughtByMerchants | `undefined/boolean`      | Merchants never buy holders of this kind                                                                                                                                       |
+
+**Holders and quantity.** Money on a holder belongs to the whole item, whatever its quantity. Items that match a holder type never stack, including D&D 5e containers when containers are a holder type. Moving a holder moves the whole item at its full quantity (quantity inputs offer only all of it, and vaults can't split it). Holders made from item data (`createItem`, roll tables, compendium or sidebar drops, `addItems`, `createItemPile`) become one item per unit, each with the money in the data. A merchant or item with infinite quantity sells a holder like any item: each buyer gets a copy with its money.
+
+#### Currency holders on merchants
+
+- Holders whose type has `notSoldByMerchants` are always the merchant's own money, whatever their Hidden and Not for sale flags, and only the merchant's owners see them in the merchant window. Buying one directly is refused before anything changes: `getPaymentData` returns `canBuy: false` with "{merchant} doesn't sell {item}.". A container the merchant sells goes without them: each one, with everything stored inside it, stays with the merchant and moves to its top level, and `buyerReceive` doesn't list them.
+- Other holders with Hidden and Not for sale both on are also the merchant's own money: they pay change and receive payments. A merchant's other holders are goods: they never pay or receive, and their money goes to the buyer with the item. Item flags on holders use the normal defaults.
+- Merchants never buy holders whose type has `notBoughtByMerchants`: the merchant window's sell list leaves them out, and `getPaymentData` refuses a sale that includes one, on its own or stored in an item being sold, with "{merchant} doesn't buy {item}.". Giving, dropping and transferring to a merchant outside a sale are unaffected.
+- A holder sold, deposited or added to a merchant, or created with one through `createItemPile`, loses its stored Hidden and Not for sale flags; the merchant's Hide New Items setting, and flags passed with an entry (`{ item, quantity, flags }`), are applied after that. Holders created from `createItem` don't copy its Hidden and Not for sale flags; its other Item Piles item flags, such as a vault size, are kept. A holder created on a merchant to receive its money starts Hidden and Not for sale, unless its type has `notSoldByMerchants`.
+- Holders are bought and sold whole, at their full quantity and price. A merchant (or item) with infinite quantity sells each buyer a copy of the holder with its money. A merchant that keeps sold-out items keeps a sold holder at quantity 0 with its money set to 0, and doesn't sell it again until it is restocked.
+- Replacing an actor's items (`addItems` with `removeExistingActorItems`, which `refreshMerchantInventory` and `rollItemTable` use) keeps holders with money on them on any actor and, on merchants, holders that are the merchant's own money. Only the holder and its money are kept: item-currency stacks stored directly inside it stay unless its holder type has `ignoresCurrencyItems`, other items stored inside it are removed like other items, and a kept holder inside a removed container is moved to the top level first. Simple Calendar restocks and the Populate tab's Clear All Items keep the same holders.
+- A merchant no player owns, or any merchant in a deal a GM makes, gets a holder from `createItem` when it has none to receive money for a holder store. A merchant with infinite currencies takes such money without one. Otherwise the deal is refused before anything changes: `getPaymentData` with both a seller and a buyer returns `canBuy: false` when the seller can't receive the payment or the buyer can't receive the change.
 
 ---
 
@@ -682,7 +824,7 @@ Deletes a pile, calling the relevant hooks.
 
 `game.itempiles.API.splitItemPileContents(target, options)` ⇒ `Promise<object/boolean>`
 
-Splits an item pile's content between all players (or a specified set of target actors).
+Splits an item pile's content between all players (or a specified set of target actors). When `instigator` is one of the targets and item sharing is on, it keeps the pile's currency holders that have money being split, with its share left on them. Currencies without an actor store that a target has nothing to hold are not split, and stay on the pile with their holders. The returned item deltas include the currency holders given to the instigator.
 
 **Returns
 **: `Promise<object/boolean>` - An object containing the changes to the pile actor and each actor that received items and attributes. It returns `false` if the given actor was not an item pile.
@@ -856,17 +998,17 @@ Transfers all items between the source and the target.
 
 `game.itempiles.API.setAttributes(target, attributes, options)` ⇒ `Promise<object>`
 
-Sets attributes on an actor
+Sets attributes on an actor. A currency kept on the actor has only the actor's own value set, and its holders are left as they are. A currency kept only on holders is set as a total: an increase is received like any income, a decrease is spent in spending order. To set a currency's total, holders included, use [updateCurrencies](#updateCurrencies).
 
-**Returns
-**: `Promise<object>` - An array containing a key value pair of the attribute path and the quantity of that attribute that was set
+**Returns**: `Promise<object>` - An object with each attribute path and how much its quantity changed, such as `-7` when 10 is set to 3
 
-| Param                   | Type                        | Default | Description                                                                              |
-|-------------------------|-----------------------------|---------|------------------------------------------------------------------------------------------|
-| target                  | `Actor/Token/TokenDocument` |         | The target whose attribute will have their quantity set                                  |
-| attributes              | `object`                    |         | An object with each key being an attribute path, and its value being the quantity to set |
-| options                 | `object`                    |         | Options to pass to the function                                                          |
-| [options.interactionId] | `string/boolean`            | `false` | The interaction ID of this action                                                        |
+| Param                      | Type                        | Default | Description                                                                              |
+|----------------------------|-----------------------------|---------|------------------------------------------------------------------------------------------|
+| target                     | `Actor/Token/TokenDocument` |         | The target whose attribute will have their quantity set                                  |
+| attributes                 | `object`                    |         | An object with each key being an attribute path, and its value being the quantity to set |
+| options                    | `object`                    |         | Options to pass to the function                                                          |
+| [options.skipVaultLogging] | `boolean`                   | `false` | Whether to skip logging this action to the target actor if it is a vault                 |
+| [options.interactionId]    | `string/boolean`            | `false` | The interaction ID of this action                                                        |
 
 ---
 
@@ -874,7 +1016,7 @@ Sets attributes on an actor
 
 `game.itempiles.API.addAttributes(target, attributes, options)` ⇒ `Promise<object>`
 
-Adds attributes on an actor
+Adds attributes on an actor. Currency keys are added or removed as money, holders included: an increase is received like any income, a decrease is spent in spending order.
 
 **Returns
 **: `Promise<object>` - An array containing a key value pair of the attribute path and the quantity of that attribute that was added
@@ -892,7 +1034,7 @@ Adds attributes on an actor
 
 `game.itempiles.API.removeAttributes(target, attributes, options)` ⇒ `Promise<object>`
 
-Subtracts attributes on the target
+Subtracts attributes on the target. A currency kept on the actor is subtracted from the actor's own value, even below zero where the system allows it, and its holders are left as they are. A currency kept only on holders is spent in spending order, and removing more of it than the holders have throws an error and changes nothing. To spend money from holders too, use [removeCurrencies](#removeCurrencies).
 
 **Returns
 **: `Promise<object>` - An array containing a key value pair of the attribute path and the quantity of that attribute that was removed
@@ -910,7 +1052,7 @@ Subtracts attributes on the target
 
 `game.itempiles.API.transferAttributes(source, target, attributes, options)` ⇒ `Promise<object>`
 
-Transfers a set quantity of an attribute from a source to a target, removing it or subtracting from the source and adds it the target
+Transfers a set quantity of an attribute from a source to a target, removing it or subtracting from the source and adds it the target. Attribute currencies move as money, never as items: from a character or merchant, its own value and then its currency holders; from an item pile, its own money and, for currencies without an actor store, the money on its currency holders. The target receives them by the receiving rules of currency holders, and a currency it has nothing to hold refuses the whole transfer. Currencies are transferred by their key (`data.key`, or `data.path`).
 
 **Returns
 **: `Promise<object>` - An object containing a key value pair of each attribute transferred, the key being the attribute path and its value being the quantity that was transferred
@@ -929,7 +1071,7 @@ Transfers a set quantity of an attribute from a source to a target, removing it 
 
 `game.itempiles.API.transferAllAttributes(source, target, options)` ⇒ `Promise<object>`
 
-Transfers all dynamic attributes from a source to a target, removing it or subtracting from the source and adding them to the target
+Transfers all dynamic attributes from a source to a target, removing it or subtracting from the source and adding them to the target. Currencies without an actor store are not transferred.
 
 **Returns
 **: `Promise<object>` - An object containing a key value pair of each attribute transferred, the key being the attribute path and its value being the quantity that was transferred
@@ -949,7 +1091,7 @@ Transfers all dynamic attributes from a source to a target, removing it or subtr
 
 Transfers all items and attributes between the source and the target.
 
-**Returns**: `Promise<object>` - An object containing all items and attributes transferred to the target
+**Returns**: `Promise<object>` - An object containing `itemsTransferred` and `attributesTransferred` for the target, and `currenciesTransferred`, the change to each attribute currency by key, including currency on currency holders
 
 | Param                      | Type                        | Default | Description                                                                       |
 |----------------------------|-----------------------------|---------|-----------------------------------------------------------------------------------|
@@ -985,9 +1127,9 @@ Transfers all items and attributes between the source and the target.
 
 `game.itempiles.API.updateCurrencies(target, currencies, options)` ⇒ `Promise<object>`
 
-Updates currencies to the target. It differs from the add and remove operations in that it "sets" the currency of the target with the passed value. This is useful in cases where you want to pre-fill something with a specific amount of currency.
+Updates currencies to the target. It differs from the add and remove operations in that it "sets" the currency of the target with the passed value. This is useful in cases where you want to pre-fill something with a specific amount of currency. Setting a currency applies the difference from the actor's total, holders included: an increase is received like any income, a decrease is spent in spending order. The currency string is read against the target's currency list, which is the world's list unless the target has its own currencies.
 
-**Returns**: `Promise<object>` - An object containing the items and attributes added to the target
+**Returns**: `Promise<object>` - An object containing the items and attributes added to the target, and `currencyDeltas`, the change to each attribute currency by key, including currency on currency holders
 
 | Param                   | Type                             | Default | Description                                    |
 |-------------------------|----------------------------------|---------|------------------------------------------------|
@@ -1019,9 +1161,9 @@ game.itempiles.API.updateCurrencies(actor, "1d4gp 1d3sp")
 
 `game.itempiles.API.addCurrencies(target, currencies, options)` ⇒ `Promise<object>`
 
-Adds currencies to the target
+Adds currencies to the target. The currency string is read against the target's currency list, which is the world's list unless the target has its own currencies.
 
-**Returns**: `Promise<object>` - An object containing the items and attributes added to the target
+**Returns**: `Promise<object>` - An object containing the items and attributes added to the target, and `currencyDeltas`, the change to each attribute currency by key, including currency on currency holders
 
 | Param                   | Type                             | Default | Description                                    |
 |-------------------------|----------------------------------|---------|------------------------------------------------|
@@ -1053,9 +1195,9 @@ game.itempiles.API.addCurrencies(tokenOrActor, "1d4gp");
 
 `game.itempiles.API.removeCurrencies(target, currencies, options)` ⇒ `Promise<object>`
 
-Removes currencies from the target
+Removes currencies from the target. The currency string is read against the target's currency list, which is the world's list unless the target has its own currencies.
 
-**Returns**: `Promise<array>` - An object containing the items and attributes removed from the target
+**Returns**: `Promise<array>` - An object containing the items and attributes removed from the target, and `currencyDeltas`, the change to each attribute currency by key, including currency on currency holders
 
 | Param                   | Type                             | Default | Description                                       |
 |-------------------------|----------------------------------|---------|---------------------------------------------------|
@@ -1088,9 +1230,9 @@ game.itempiles.API.removeCurrencies(tokenOrActor, "1d4gp");
 
 `game.itempiles.API.transferCurrencies(source, target, items, options)` ⇒ `Promise<object>`
 
-Transfers currencies between the source and the target.
+Transfers currencies between the source and the target. The currency string is read against the source's currency list, which is the world's list unless the source has its own currencies.
 
-**Returns**: `Promise<object>` - An object containing the items and attributes transferred to the target
+**Returns**: `Promise<object>` - An object containing the items and attributes transferred to the target, and `currencyDeltas`, the change to each attribute currency by key, including currency on currency holders
 
 | Param                   | Type                        | Default | Description                                         |
 |-------------------------|-----------------------------|---------|-----------------------------------------------------|
@@ -1099,6 +1241,7 @@ Transfers currencies between the source and the target.
 | currencies              | `string`                    |         | A string of currencies to transfer (eg, "5gp 25sp") |
 | options                 | `object`                    |         | Options to pass to the function                     |
 | [options.change]        | `boolean`                   | `true`  | Whether the actor can get change back               |
+| [options.exact]         | `boolean`                   | `false` | Whether to move exactly the given amount of each currency, without paying with other currencies or giving change |
 | [options.interactionId] | `string/boolean`            | `false` | The interaction ID of this action                   |
 
 ---
@@ -1109,7 +1252,7 @@ Transfers currencies between the source and the target.
 
 Transfers all currencies between the source and the target.
 
-**Returns**: `Promise<object>` - An object containing all items and attributes transferred to the target
+**Returns**: `Promise<object>` - An object containing all items and attributes transferred to the target, and `currencyDeltas`, the change to each attribute currency by key, including currency on currency holders
 
 | Param                   | Type                        | Default | Description                               |
 |-------------------------|-----------------------------|---------|-------------------------------------------|
@@ -1248,6 +1391,8 @@ Turns a string of currencies into an object containing payment data, and the cha
 | target           | `string/Actor/TokenDocument/Token` |         | The target to get the currencies from                     |
 | options          | `object`                           |         | Options to pass to the function                           |
 | [options.getAll] | `boolean`                          | `false` | Whether to get all the currencies, regardless of quantity |
+| [options.secondary] | `boolean`                          | `true`  | Whether to include secondary currencies                   |
+| [options.includeHolders] | `boolean`                          | `false` | Whether to add what the target's currency holders hold (such as coins in its containers) to each currency's quantity |
 
 ---
 
@@ -1352,18 +1497,34 @@ Get the prices array for a given item
 
 ### tradeItems
 
-`game.itempiles.API.tradeItems(seller, buyer, items, [interactionId])` ⇒ `Promise<Object>`
+`game.itempiles.API.tradeItems(seller, buyer, items, options)` ⇒ `Promise<Object>`
 
 Trades multiple items between one actor to another, and currencies and/or change is exchanged between them
 
-**Returns**: `Promise<Object>` - The items that were created and the attributes that were changed
+**Returns**: `Promise<Object>` - An object containing the buyer's `itemDeltas` and `attributeDeltas`, `currencyDeltas`, the change to each of the buyer's attribute currencies by key, including currency on currency holders, and `itemPrices`, the payment data of the trade
 
-| Param           | Type                                                                         | Default | Description                                                                                                                                                                                                                                                                                                                   |
-|-----------------|------------------------------------------------------------------------------|---------|-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| seller          | `Actor/Token/TokenDocument`                                                  |         | The actor that is selling the item                                                                                                                                                                                                                                                                                            |
-| buyer           | `Actor/Token/TokenDocument`                                                  |         | The actor that is buying the item                                                                                                                                                                                                                                                                                             |
-| items           | `Array<Object<{item: Item/string, quantity: number, paymentIndex: number}>>` |         | An array of objects containing the item or the id of the                                                                                              item to be sold, the quantity to be sold, and the payment                                                                                              index to be used |
-| [interactionId] | `string/boolean`                                                             | `false` | The ID of this interaction                                                                                                                                                                                                                                                                                                    |
+| Param                   | Type                                                                         | Default | Description                                                                                                                                                                                                                                                                                                                   |
+|-------------------------|------------------------------------------------------------------------------|---------|-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| seller                  | `Actor/Token/TokenDocument`                                                  |         | The actor that is selling the item                                                                                                                                                                                                                                                                                            |
+| buyer                   | `Actor/Token/TokenDocument`                                                  |         | The actor that is buying the item                                                                                                                                                                                                                                                                                             |
+| items                   | `Array<Object<{item: Item/string, quantity: number, paymentIndex: number}>>` |         | An array of objects containing the item or the id of the                                                                                              item to be sold, the quantity to be sold, and the payment                                                                                              index to be used |
+| options                 | `object`                                                                     |         | Options to pass to the function                                                                                                                                                                                                                                                                                               |
+| [options.interactionId] | `string/boolean`                                                             | `false` | The ID of this interaction                                                                                                                                                                                                                                                                                                    |
+
+---
+
+### registerItemPileType
+
+`game.itempiles.API.registerItemPileType(type, label, flags, options)` ⇒ `Promise`
+
+Registers a custom item pile type, which GMs can then pick in the item pile config.
+
+| Param        | Type           | Default      | Description                                                                                                                                                       |
+|--------------|----------------|--------------|-------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| type         | `string`       |              | The pile type's key                                                                                                                                               |
+| label        | `string`       |              | The name shown for it                                                                                                                                             |
+| flags        | `Array/object` | `[]`         | The settings shown for this pile type in the item pile config                                                                                                     |
+| options.kind | `string`       | `"physical"` | `"merchant"` for merchant-like piles, whose money is their own value and the holders that are their money; `"physical"` for piles that hold money like loot piles |
 
 
 

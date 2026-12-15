@@ -133,6 +133,15 @@ const CONSTANTS = {
 
 	CUSTOM_PILE_TYPES: {},
 
+	// Kind of actor (ACTOR_KINDS) of each custom pile type, set by registerItemPileType.
+	CUSTOM_PILE_KINDS: {},
+
+	ACTOR_KINDS: {
+		CHARACTER: "character",
+		MERCHANT: "merchant",
+		PHYSICAL: "physical"
+	},
+
 	PILE_DEFAULTS: {
 		// Core settings
 		enabled: false,

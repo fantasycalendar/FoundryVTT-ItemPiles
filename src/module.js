@@ -3,7 +3,7 @@ import "./styles/styles.scss";
 import CONSTANTS from "./constants/constants.js";
 import registerUIOverrides from "./foundry-ui-overrides.js";
 import { registerLibwrappers, registerSystemLibwrappers } from "./libwrapper.js";
-import { applySystemSpecificStyles, checkSystem, patchCurrencySettings, registerSettings } from "./settings.js";
+import { applySystemSpecificStyles, checkSystem, patchCurrencySettings, registerSettings, seedContainerHolders, seedVaultStyles } from "./settings.js";
 import { registerHotkeysPost, registerHotkeysPre } from "./hotkeys.js";
 import Socket from "./socket.js";
 import API from "./API/api.js";
@@ -81,6 +81,16 @@ Hooks.once("init", async () => {
 			}, { inPlace: false });
 		}
 	});
+
+	// TODO: Remove this patch when upgrading to TRL 0.3, which strips these classes in the SvelteApp constructor.
+	const injectHTML = SvelteApplication.prototype._injectHTML;
+	SvelteApplication.prototype._injectHTML = function (...args) {
+		this.options.classes = [
+			...this.options.classes.filter(cls => cls !== "themed" && !cls.startsWith("theme-") && cls !== "item-piles-window"),
+			"item-piles-window"
+		];
+		return injectHTML.apply(this, args);
+	};
 });
 
 Hooks.once("ready", () => {
@@ -120,8 +130,6 @@ Hooks.once("ready", () => {
 
 		Hooks.callAll(CONSTANTS.HOOKS.READY);
 
-		registerSystemLibwrappers();
-
 		displayChatMessage();
 
 	}, 100);
@@ -130,10 +138,15 @@ Hooks.once("ready", () => {
 
 Hooks.once(CONSTANTS.HOOKS.READY, async () => {
 	setTimeout(async () => {
+		// Deferred so that integrations which await between addSystemIntegration calls have finished registering.
+		registerSystemLibwrappers();
+
 		if (game.user.isGM) {
 			await checkSystem();
 			await patchCurrencySettings();
+			await seedVaultStyles();
 			await runMigrations();
+			await seedContainerHolders();
 		}
 
 		if (SYSTEMS.DATA.SYSTEM_HOOKS) {
@@ -149,7 +162,8 @@ Hooks.on(CONSTANTS.HOOKS.RESET_SETTINGS, async () => {
 	for (let setting of game.settings.storage.get("world").filter(setting => setting.key.startsWith(`${CONSTANTS.MODULE_NAME}.`))) {
 		await setting.delete();
 	}
-	checkSystem();
+	await checkSystem();
+	await seedVaultStyles();
 })
 
 

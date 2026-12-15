@@ -11,6 +11,7 @@
 	import TradeEntry from "./TradeEntry.svelte";
 	import DropCurrencyDialog from "../dialogs/drop-currency-dialog/drop-currency-dialog.js";
 	import * as Utilities from "../../helpers/utilities.js";
+	import PrivateAPI from "../../API/private-api.js";
 
 	export let elementRoot;
 	export let store;
@@ -27,6 +28,22 @@
 
 	let isGM = game.user.isGM;
 	let systemHasCurrencies = game.itempiles.API.CURRENCIES.length > 0;
+
+	// Whether a trader can hold money depends on their items, so item changes on either actor recompute refusals.
+	let traderItemsChanged = 0;
+	const onTraderItemChange = (item) => {
+		if (item.parent === store.leftTraderActor || item.parent === store.rightTraderActor) traderItemsChanged++;
+	};
+	const itemHooks = ["createItem", "updateItem", "deleteItem"]
+		.map(hook => [hook, Hooks.on(hook, onTraderItemChange)]);
+	onDestroy(() => itemHooks.forEach(([hook, id]) => Hooks.off(hook, id)));
+
+	let refusals = { left: {}, right: {} };
+	$: {
+		$leftCurrencies; $rightCurrencies; $leftItems; $rightItems; traderItemsChanged;
+		refusals = store.getRefusals();
+	}
+	$: hasRefusals = !foundry.utils.isEmpty(refusals.left) || !foundry.utils.isEmpty(refusals.right);
 
 	async function dropItem(data) {
 
@@ -50,6 +67,8 @@
 			warningContent: "ITEM-PILES.Dialogs.TypeWarning.TradeContent"
 		});
 		if (!validItem) return;
+
+		if (!(await PrivateAPI._confirmMoneyInItem(store.leftTraderActor, item, "Trade", store.rightTraderActor))) return;
 
 		const actorItemCurrencyList = PileUtilities.getCurrencyList(store.leftTraderActor).filter(entry => entry.type !== "attribute");
 		const isCurrency = !!Utilities.findSimilarItem(actorItemCurrencyList.map(item => item.data), validItem);
@@ -113,7 +132,8 @@
 				title: game.i18n.localize("ITEM-PILES.Trade.AddCurrency.Title"),
 				content: game.i18n.format("ITEM-PILES.Trade.AddCurrency.Content", { trader_actor_name: store.rightTraderActor.name }),
 				button: game.i18n.localize("ITEM-PILES.Trade.AddCurrency.Label"),
-				unlimitedCurrencies: asGM
+				unlimitedCurrencies: asGM,
+				excludeHolders: store.getOfferedItemIds()
 			}
 		);
 
@@ -121,11 +141,11 @@
 
 		currenciesToAdd.items.forEach(item => {
 			const itemData = store.leftTraderActor.items.get(item.item._id).toObject();
-			store.addItem(itemData, { quantity: item.quantity, currency: true })
+			const quantity = store.leftTraderIsGM ? item.quantity : Math.min(item.quantity, store.getOfferableItemCurrencyQuantity(itemData));
+			store.addItem(itemData, { quantity, currency: true })
 		});
 
-		const currencies = PileUtilities.getActorCurrencies(store.leftTraderActor, { getAll: asGM })
-			.filter(currency => currency.type === "attribute");
+		const currencies = store.getOfferableCurrencies({ getAll: asGM });
 
 		Object.entries(currenciesToAdd.attributes).forEach(([path, quantity]) => {
 			const currency = currencies.find(currency => currency.path === path);
@@ -218,7 +238,8 @@
 								{/if}
 
 								{#each $leftCurrencies as currency (currency.path)}
-									<TradeEntry bind:data={currency} {store} editable={store.isUserParticipant}/>
+									<TradeEntry bind:data={currency} {store} editable={store.isUserParticipant}
+									            refusal={refusals.left[currency.path]}/>
 								{/each}
 
 								{#each $leftItemCurrencies as item (item.id)}
@@ -234,6 +255,7 @@
 					{#if store.isUserParticipant}
 
 					<button type="button" style="flex:0 1 auto; margin-top: 0.25rem;"
+					        disabled={!$leftTraderAccepted && hasRefusals}
 					        on:click={() => { store.toggleAccepted() }}>
 							{#if $leftTraderAccepted}
 								<i class="fas fa-times"></i>
@@ -281,7 +303,8 @@
 							     class:item-piles-top-divider={$rightCurrencies.length || $rightItemCurrencies.length}>
 
 								{#each $rightCurrencies as currency (currency.path)}
-									<TradeEntry bind:data={currency} {store} editable={false}/>
+									<TradeEntry bind:data={currency} {store} editable={false}
+									            refusal={refusals.right[currency.path]}/>
 								{/each}
 
 								{#each $rightItemCurrencies as item (item.id)}
@@ -313,7 +336,7 @@
 
   .col:not(:last-child) {
     padding-right: 10px;
-    border-right: 1px solid rgba(0, 0, 0, 0.35);
+    border-right: 1px solid var(--item-piles-divider);
   }
 
   .row {
@@ -343,7 +366,7 @@
     width: 13px;
     height: 13px;
     border-radius: 50%;
-    background: #435068;
+    background: var(--item-piles-spinner);
     animation-timing-function: cubic-bezier(0, 1, 1, 0);
   }
 

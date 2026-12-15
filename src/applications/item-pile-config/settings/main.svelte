@@ -6,6 +6,7 @@
 	import { localize } from "#runtime/util/i18n";
 	import * as Helpers from "../../../helpers/helpers.js";
 	import SETTINGS from "../../../constants/settings.js";
+	import CONSTANTS from "../../../constants/constants.js";
 	import TextEditorDialog from "../../dialogs/text-editor-dialog/text-editor-dialog.js";
 	import { writable } from "svelte/store";
 
@@ -14,6 +15,9 @@
 	export let pileEnabled;
 
 	const deleteWhenEmptySetting = localize(Helpers.getSetting(SETTINGS.DELETE_EMPTY_PILES) ? "Yes" : "No");
+
+	// Only lootable piles are deleted once emptied (see PileUtilities.shouldItemPileBeDeleted).
+	$: canDeleteWhenEmpty = pileData.type === CONSTANTS.PILE_TYPES.PILE || pileData.type === CONSTANTS.PILE_TYPES.CONTAINER;
 
 	let hasOverrideCurrencies = writable(typeof pileData?.overrideCurrencies === "object");
 	let hasOverrideSecondaryCurrencies = writable(typeof pileData?.overrideSecondaryCurrencies === "object");
@@ -60,9 +64,11 @@
 			pileData.overrideCurrencies,
 			{
 				id: `currencies-item-pile-config-${pileActor.id}`,
-				title: game.i18n.format("ITEM-PILES.Applications.CurrenciesEditor.TitleActor", { actor_name: pileActor.name })
+				title: game.i18n.format("ITEM-PILES.Applications.CurrenciesEditor.TitleActor", { actor_name: pileActor.name }),
+				override: true,
 			},
 		).then((result) => {
+			if (result == null) return;
 			pileData.overrideCurrencies = result;
 		});
 	}
@@ -73,9 +79,11 @@
 			pileData.overrideSecondaryCurrencies,
 			{
 				id: `secondary-currencies-item-pile-config-${pileActor.id}`,
-				title: game.i18n.format("ITEM-PILES.Applications.SecondaryCurrenciesEditor.TitleActor", { actor_name: pileActor.name })
+				title: game.i18n.format("ITEM-PILES.Applications.SecondaryCurrenciesEditor.TitleActor", { actor_name: pileActor.name }),
+				override: true,
 			},
 		).then((result) => {
+			if (result == null) return;
 			pileData.overrideSecondaryCurrencies = result;
 		});
 	}
@@ -89,6 +97,7 @@
 				title: game.i18n.format("ITEM-PILES.Applications.FilterEditor.TitleActor", { actor_name: pileActor.name })
 			}
 		).then((result) => {
+			if (result == null) return;
 			pileData.overrideItemFilters = result;
 		});
 	}
@@ -102,6 +111,7 @@
 				title: game.i18n.format("ITEM-PILES.Applications.RequiredItemPropertiesEditor.TitleActor", { actor_name: pileActor.name }),
 			},
 		).then((result) => {
+			if (result == null) return;
 			pileData.requiredItemProperties = result;
 		});
 	}
@@ -162,20 +172,22 @@
 	<MacroSelector bind:macro={pileData.macro}/>
 </div>
 
-<div class="form-group">
-	<label style="flex:4;">
-		<span>{localize("ITEM-PILES.Applications.ItemPileConfig.Main.DeleteWhenEmpty")}</span>
-		<p>{localize("ITEM-PILES.Applications.ItemPileConfig.Main.DeleteWhenEmptyExplanation")}</p>
-	</label>
-	<select bind:value={pileData.deleteWhenEmpty} style="flex:4;">
-		<option
-			value="default">{localize("ITEM-PILES.Applications.ItemPileConfig.Main.DeleteWhenEmptyDefault")}
-			({localize(deleteWhenEmptySetting)})
-		</option>
-		<option value={true}>{localize("ITEM-PILES.Applications.ItemPileConfig.Main.DeleteWhenEmptyYes")}</option>
-		<option value={false}>{localize("ITEM-PILES.Applications.ItemPileConfig.Main.DeleteWhenEmptyNo")}</option>
-	</select>
-</div>
+{#if canDeleteWhenEmpty}
+	<div class="form-group">
+		<label style="flex:4;">
+			<span>{localize("ITEM-PILES.Applications.ItemPileConfig.Main.DeleteWhenEmpty")}</span>
+			<p>{localize("ITEM-PILES.Applications.ItemPileConfig.Main.DeleteWhenEmptyExplanation")}</p>
+		</label>
+		<select bind:value={pileData.deleteWhenEmpty} style="flex:4;">
+			<option
+				value="default">{localize("ITEM-PILES.Applications.ItemPileConfig.Main.DeleteWhenEmptyDefault")}
+				({localize(deleteWhenEmptySetting)})
+			</option>
+			<option value={true}>{localize("ITEM-PILES.Applications.ItemPileConfig.Main.DeleteWhenEmptyYes")}</option>
+			<option value={false}>{localize("ITEM-PILES.Applications.ItemPileConfig.Main.DeleteWhenEmptyNo")}</option>
+		</select>
+	</div>
+{/if}
 
 <div class="form-group">
 	<label>

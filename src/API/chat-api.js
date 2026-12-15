@@ -19,7 +19,6 @@ export default class ChatAPI {
 		Helpers.hooks.on(CONSTANTS.HOOKS.PILE.SPLIT_INVENTORY, this._outputSplitItemPileInventory.bind(this));
 		Helpers.hooks.on(CONSTANTS.HOOKS.TRADE.STARTED, this._outputTradeStarted.bind(this));
 		Helpers.hooks.on(CONSTANTS.HOOKS.TRADE.COMPLETE, this._outputTradeComplete.bind(this));
-		Helpers.hooks.on(CONSTANTS.HOOKS.ITEM.TRADE, this._outputMerchantTradeComplete.bind(this));
 		Helpers.hooks.on(CONSTANTS.HOOKS.ITEM.GIVE, this._outputGiveItem.bind(this));
 
 		$(document).on("click", ".item-piles-chat-card .item-piles-collapsible", async function () {
@@ -199,11 +198,31 @@ export default class ChatAPI {
 		return this._outputTradeCompleteToChat(instigator, party_1, party_2, publicTradeId, isPrivate);
 	}
 
-	static async _outputMerchantTradeComplete(source, target, priceInformation, userId, interactionId) {
-		if (!Helpers.getSetting(SETTINGS.OUTPUT_TO_CHAT)) return;
-		if (!PileUtilities.isItemPileMerchant(source)) return;
-		if (!interactionId || game.user.id !== userId || !Helpers.getSetting(SETTINGS.OUTPUT_TO_CHAT)) return;
-		return ItemPileSocket.executeAsGM(ItemPileSocket.HANDLERS.MERCHANT_TRADE_CHAT_MESSAGE, source.uuid, target.uuid, priceInformation, userId, interactionId);
+	static _chatWriteQueues = new Map();
+
+	/**
+	 * Runs chat card writes that share a key one after another, so concurrent updates to the same card each see
+	 * the previous one's result.
+	 */
+	static _queueChatWrite(key, write) {
+		const previous = this._chatWriteQueues.get(key) ?? Promise.resolve();
+		const next = previous.then(write, write);
+		const settled = next.catch(() => {});
+		this._chatWriteQueues.set(key, settled);
+		settled.then(() => {
+			if (this._chatWriteQueues.get(key) === settled) this._chatWriteQueues.delete(key);
+		});
+		return next;
+	}
+
+	/**
+	 * Called on the GM by PrivateAPI._tradeItems once a trade with a merchant completes.
+	 */
+	static async _outputMerchantTrade(sellerUuid, buyerUuid, priceInformation, userId, interactionId, { sellerIsMerchant = true } = {}) {
+		if (!interactionId || !Helpers.getSetting(SETTINGS.OUTPUT_TO_CHAT)) return;
+		const merchantUuid = sellerIsMerchant ? sellerUuid : buyerUuid;
+		const actorUuid = sellerIsMerchant ? buyerUuid : sellerUuid;
+		return this._outputMerchantTradeToChat(merchantUuid, actorUuid, priceInformation, userId, interactionId, { sold: !sellerIsMerchant });
 	}
 
 	/**
@@ -359,16 +378,15 @@ export default class ChatAPI {
 
 		const sourceActor = Utilities.getActor(sourceUuid);
 
-		const divideBy = Object.values(actorDeltas).length;
-
-		const [items, itemCurrencies] = await this._formatItemData(sourceActor, pileDeltas.itemDeltas, divideBy);
-		const currencies = this._formatCurrencyData(sourceActor, pileDeltas.attributeDeltas, divideBy).concat(itemCurrencies);
+		const shares = Object.entries(actorDeltas).map(([uuid, deltas]) => {
+			const actor = Utilities.getActor(uuid);
+			return { name: actor.name, img: actor.img, received: this._describeSplitShare(actor, deltas) };
+		}).filter(share => share.received);
 
 		const chatCardHtml = await foundry.applications.handlebars.renderTemplate(CONSTANTS.PATH + "templates/chat/looted.html", {
-			message: game.i18n.format("ITEM-PILES.Chat.Split", { num_players: divideBy }),
+			message: game.i18n.format("ITEM-PILES.Chat.Split", { num_players: Object.keys(actorDeltas).length }),
 			itemPile: sourceActor,
-			items: items,
-			currencies: currencies
+			shares
 		});
 
 		return this._createNewChatMessage(userId, {
@@ -379,6 +397,41 @@ export default class ChatAPI {
 			speaker: ChatMessage.getSpeaker({ alias: game.user.name })
 		});
 
+	}
+
+	/**
+	 * What one character received in a split, as one line: money first, then items, then currency holders with the
+	 * money on them, such as "4GP, 2 Rope, Wallet (4GP)". What is stored inside a received holder is part of the
+	 * holder's entry.
+	 */
+	static _describeSplitShare(actor, { currencyDeltas = {}, itemDeltas = [] } = {}) {
+		const currencies = PileUtilities.getActorCurrencies(actor, { getAll: true });
+		const amount = (currency, quantity) => currency.abbreviation.replace("{#}", quantity);
+		const containedPath = Utilities.getItemTypeHandler(CONSTANTS.ITEM_TYPE_METHODS.IS_CONTAINED_PATH);
+		const holderIds = new Set(itemDeltas.filter(({ item }) => PileUtilities.isCurrencyHolder(item)).map(({ item }) => item._id));
+		const money = [];
+		const items = [];
+		const holders = [];
+		for (const currency of currencies) {
+			const quantity = currencyDeltas[currency.path];
+			if (currency.type === "attribute" && quantity > 0) money.push(amount(currency, quantity));
+		}
+		for (const { item, quantity } of itemDeltas) {
+			if (!(quantity > 0)) continue;
+			if (containedPath && holderIds.has(foundry.utils.getProperty(item, containedPath))) continue;
+			if (PileUtilities.isCurrencyHolder(item)) {
+				const held = PileUtilities.describeMoneyHeldByItem(item, actor);
+				holders.push(held ? `${item.name} (${held})` : item.name);
+				continue;
+			}
+			const currency = PileUtilities.getItemCurrencyData(item, { actorCurrencies: currencies });
+			if (currency) {
+				money.push(amount(currency, quantity));
+			} else {
+				items.push(quantity > 1 ? `${quantity} ${item.name}` : item.name);
+			}
+		}
+		return money.concat(items, holders).join(", ");
 	}
 
 	static async _outputTradeStartedToChat(party_1, party_2, publicTradeId) {
@@ -453,7 +506,20 @@ export default class ChatAPI {
 
 	}
 
-	static async _outputMerchantTradeToChat(sourceUuid, targetUuid, priceInformation, userId, interactionId) {
+	static _outputMerchantTradeToChat(sourceUuid, targetUuid, priceInformation, userId, interactionId, { sold = false } = {}) {
+		return this._queueChatWrite(`merchant|${sourceUuid}|${targetUuid}`, () => {
+			return this._writeMerchantTradeToChat(sourceUuid, targetUuid, priceInformation, userId, interactionId, { sold });
+		});
+	}
+
+	static _merchantTradeMessage(sold, actorName, merchantName) {
+		return game.i18n.format(sold ? "ITEM-PILES.Chat.MerchantSold" : "ITEM-PILES.Chat.MerchantTraded", {
+			name: actorName,
+			merchant: merchantName
+		});
+	}
+
+	static async _writeMerchantTradeToChat(sourceUuid, targetUuid, priceInformation, userId, interactionId, { sold = false } = {}) {
 
 		const sourceActor = Utilities.getActor(sourceUuid);
 		const targetActor = Utilities.getActor(targetUuid);
@@ -468,7 +534,7 @@ export default class ChatAPI {
 
 		for (const message of messages) {
 			const flags = foundry.utils.getProperty(message, CONSTANTS.FLAGS.PILE);
-			if (flags && flags.version && !foundry.utils.isNewerVersion(Helpers.getModuleVersion(), flags.version) && flags.source === sourceUuid && flags.target === targetUuid && flags.interactionId === interactionId && this._messageMatchesOutputVisibility(message, userId)) {
+			if (flags && flags.version && !foundry.utils.isNewerVersion(Helpers.getModuleVersion(), flags.version) && flags.source === sourceUuid && flags.target === targetUuid && flags.interactionId === interactionId && !!flags.sold === sold && this._messageMatchesOutputVisibility(message, userId)) {
 				return this._updateExistingMerchantMessage(message, sourceActor, targetActor, priceInformation, interactionId)
 			}
 		}
@@ -476,10 +542,7 @@ export default class ChatAPI {
 		const pileData = PileUtilities.getActorFlagData(sourceActor);
 
 		const chatCardHtml = await foundry.applications.handlebars.renderTemplate(CONSTANTS.PATH + "templates/chat/merchant-traded.html", {
-			message: game.i18n.format("ITEM-PILES.Chat.MerchantTraded", {
-				name: targetActor.name,
-				merchant: sourceActor.name
-			}),
+			message: this._merchantTradeMessage(sold, targetActor.name, sourceActor.name),
 			merchant: {
 				name: sourceActor.name,
 				img: pileData.merchantImage || sourceActor.img
@@ -499,7 +562,8 @@ export default class ChatAPI {
 				source: sourceUuid,
 				target: targetUuid,
 				priceInformation: [priceInformation],
-				interactionId: interactionId
+				interactionId: interactionId,
+				sold
 			}
 		});
 
@@ -621,10 +685,7 @@ export default class ChatAPI {
 		const pileData = PileUtilities.getActorFlagData(sourceActor);
 
 		const chatCardHtml = await foundry.applications.handlebars.renderTemplate(CONSTANTS.PATH + "templates/chat/merchant-traded.html", {
-			message: game.i18n.format("ITEM-PILES.Chat.MerchantTraded", {
-				name: targetActor.name,
-				merchant: sourceActor.name
-			}),
+			message: this._merchantTradeMessage(!!flags.sold, targetActor.name, sourceActor.name),
 			merchant: {
 				name: sourceActor.name,
 				img: pileData.merchantImage || sourceActor.img

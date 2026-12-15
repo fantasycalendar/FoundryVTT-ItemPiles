@@ -25,7 +25,6 @@ export default class DropItemDialog extends SvelteApplication {
 					target
 				}
 			},
-			close: () => this.options.resolve?.(null),
 			...options
 		});
 		this.item = item;
@@ -38,6 +37,11 @@ export default class DropItemDialog extends SvelteApplication {
 			height: "auto",
 			classes: ["item-piles-app"]
 		})
+	}
+
+	async close(options = {}) {
+		this.options.resolve?.(null);
+		return super.close(options);
 	}
 
 	static getActiveApps(item, target) {

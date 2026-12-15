@@ -1,6 +1,8 @@
 import { SYSTEMS } from "../systems.js";
 import { refreshItemTypesThatCanStack } from "../helpers/utilities.js";
 import { applySystemSpecificStyles } from "../settings.js";
+import { clearHolderTypeCache, clearCurrencyStoreCache } from "../helpers/pile-utilities.js";
+import { cachedActorCurrencies, cachedCurrencyList } from "../helpers/caches.js";
 
 const SETTINGS = {
 
@@ -32,6 +34,7 @@ const SETTINGS = {
 	// System Settings
 	CURRENCIES: "currencies",
 	SECONDARY_CURRENCIES: "secondaryCurrencies",
+	CURRENCY_HOLDERS: "currencyHolders",
 	CURRENCY_DECIMAL_DIGITS: "currencyDecimalDigits",
 	ITEM_FILTERS: "itemFilters",
 	ACTOR_CLASS_TYPE: "actorClassType",
@@ -53,6 +56,8 @@ const SETTINGS = {
 	SYSTEM_NOT_FOUND_WARNING_SHOWN: "systemNotFoundWarningShown",
 	SYSTEM_VERSION: "systemVersion",
 	CUSTOM_ITEM_CATEGORIES: "customItemCategories",
+	VAULT_STYLES_SEEDED: "vaultStylesSeeded",
+	CONTAINER_HOLDERS_SETUP: "containerHoldersSetup",
 
 	HIDE_TOKEN_BORDER_OPTIONS: {
 		EVERYONE: "everyone",
@@ -101,7 +106,12 @@ const SETTINGS = {
 			config: false,
 			system: true,
 			default: SYSTEMS.DATA.CURRENCIES,
-			type: Array
+			type: Array,
+			onChange: () => {
+				clearCurrencyStoreCache();
+				cachedActorCurrencies.clear();
+				cachedCurrencyList.clear();
+			}
 		},
 
 		[SETTINGS.SECONDARY_CURRENCIES]: {
@@ -114,7 +124,12 @@ const SETTINGS = {
 			config: false,
 			system: true,
 			default: SYSTEMS.DATA.SECONDARY_CURRENCIES,
-			type: Array
+			type: Array,
+			onChange: () => {
+				clearCurrencyStoreCache();
+				cachedActorCurrencies.clear();
+				cachedCurrencyList.clear();
+			}
 		},
 
 		[SETTINGS.CURRENCY_DECIMAL_DIGITS]: {
@@ -128,6 +143,24 @@ const SETTINGS = {
 			min: 0,
 			max: 1,
 			type: Number
+		},
+
+		[SETTINGS.CURRENCY_HOLDERS]: {
+			name: "ITEM-PILES.Settings.CurrencyHolders.Title",
+			label: "ITEM-PILES.Settings.CurrencyHolders.Label",
+			hint: "ITEM-PILES.Settings.CurrencyHolders.Hint",
+			icon: "fas fa-wallet",
+			application: "currency-holders",
+			scope: "world",
+			config: false,
+			system: true,
+			default: SYSTEMS.DATA.CURRENCY_HOLDERS,
+			onChange: () => {
+				clearHolderTypeCache();
+				cachedActorCurrencies.clear();
+				cachedCurrencyList.clear();
+			},
+			type: Array
 		},
 
 		[SETTINGS.ITEM_FILTERS]: {
@@ -205,6 +238,7 @@ const SETTINGS = {
 			application: "vault-styles",
 			scope: "world",
 			config: false,
+			system: true,
 			default: SYSTEMS.DATA.VAULT_STYLES,
 			type: Array
 		},
@@ -352,6 +386,20 @@ const SETTINGS = {
 			config: false,
 			default: false,
 			type: Boolean
+		},
+
+		[SETTINGS.VAULT_STYLES_SEEDED]: {
+			scope: "world",
+			config: false,
+			default: false,
+			type: Boolean
+		},
+
+		[SETTINGS.CONTAINER_HOLDERS_SETUP]: {
+			scope: "world",
+			config: false,
+			default: {},
+			type: Object
 		},
 
 		[SETTINGS.OUTPUT_TO_CHAT]: {

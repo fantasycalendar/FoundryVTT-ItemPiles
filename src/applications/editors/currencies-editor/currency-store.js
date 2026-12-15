@@ -4,17 +4,24 @@ import CONSTANTS from "../../../constants/constants.js";
 import * as Helpers from "../../../helpers/helpers.js";
 import { localize } from "#runtime/util/i18n";
 import * as CompendiumUtilities from "../../../helpers/compendium-utilities.js";
+import { getCurrencyKey, getCurrencyStoreList } from "../../../helpers/pile-utilities.js";
 
 export default class CurrencyStore {
 
 	constructor(data, secondary = false) {
 		this.secondary = secondary;
+		const ids = new Set();
 		this.currencies = writable(data.map((entry, index) => {
-			return {
-				...entry,
-				index,
-				id: entry.data?.path ?? entry.data?._id ?? foundry.utils.randomID()
+			const currency = foundry.utils.deepClone(entry);
+			if ((currency.type ?? "attribute") === "attribute") {
+				currency.stores = foundry.utils.deepClone(getCurrencyStoreList(currency));
+				currency.data = { ...(currency.data ?? {}) };
 			}
+			const id = getCurrencyKey(entry) ?? entry.data?._id;
+			// A repeated key (which saving refuses) gets a row id of its own, so the list still opens.
+			const rowId = id && !ids.has(id) ? id : foundry.utils.randomID();
+			ids.add(rowId);
+			return { ...currency, index, id: rowId };
 		}));
 	}
 
@@ -47,7 +54,8 @@ export default class CurrencyStore {
 				abbreviation: "{#}N",
 				data: {
 					path: ""
-				}
+				},
+				stores: [{ on: "actor" }],
 			}, this.secondary ? {} : {
 				primary: !currencies.length,
 				exchangeRate: 1
@@ -132,7 +140,22 @@ export default class CurrencyStore {
 	}
 
 	export() {
-		return get(this.currencies);
+		return get(this.currencies).map(currency => {
+			if ((currency.type ?? "attribute") !== "attribute") return currency;
+			const { stores = [{ on: "actor" }], data = {}, ...rest } = currency;
+			const cleanStores = stores.map(store => store.on === "actor"
+				? { on: "actor" }
+				: { on: "holder", holder: store.holder, path: (store.path ?? "").trim() });
+			const onActor = cleanStores.some(store => store.on === "actor");
+			const { path, key, ...otherData } = data;
+			const exported = {
+				...rest,
+				data: onActor ? { ...otherData, path: (path ?? "").trim() } : { ...otherData, key: (key ?? "").trim() }
+			};
+			// A currency kept only on the actor is saved in the shape every Item Piles version reads.
+			if (cleanStores.length > 1 || !onActor) exported.stores = cleanStores;
+			return exported;
+		});
 	}
 
 }

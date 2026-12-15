@@ -1,15 +1,25 @@
 <script>
 
+	import { localize } from '#runtime/util/i18n';
 	import * as Helpers from "../../helpers/helpers.js";
 	import * as Utilities from "../../helpers/utilities.js";
+	import * as PileUtilities from "../../helpers/pile-utilities.js";
 	import SETTINGS from "../../constants/settings.js";
 	import { SYSTEMS } from "../../systems.js";
 
 	export let store;
 	export let data;
 	export let editable = true;
+	export let refusal = "";
+
+	$: quantityEditable = editable && !data.holder;
 
 	const canPreview = data.id && (Helpers.getSetting(SETTINGS.INSPECT_ITEMS_IN_TRADE) || editable)
+
+	$: ownerActor = [store.leftTraderActor, store.rightTraderActor].find(actor => actor?.items.has(data.id));
+	$: heldMoney = data.currency ? "" : PileUtilities.describeMoneyHeldByItem(
+		ownerActor?.items.get(data.id) ?? data.data, ownerActor
+	);
 
 	function previewItem() {
 		if (!canPreview || !data.id) return;
@@ -57,10 +67,14 @@
 	<div class="item-piles-name item-piles-text">
 		<div class="item-piles-name-container">
 			<p class:item-piles-clickable-link="{canPreview}" on:click={previewItem}>{data.name}</p>
+			{#if heldMoney}
+				<i class="fas fa-coins item-piles-holds-money" style="margin-left: 0.25rem;"
+				   data-tooltip={localize("ITEM-PILES.Dialogs.ItemHoldsMoney.RowHolds", { money: heldMoney })}></i>
+			{/if}
 		</div>
 	</div>
 
-	{#if editable}
+	{#if quantityEditable}
 		<div style="flex: 0 1 17px; margin: 0 5px;">
 			{#if data.editing}
 				<a class="item-piles-clickable-green item-piles-confirm-quantity" on:click="{updateQuantity}">
@@ -70,9 +84,9 @@
 		</div>
 	{/if}
 
-	<div class="item-piles-text-right" class:item-piles-quantity-container={editable}
+	<div class="item-piles-text-right" class:item-piles-quantity-container={quantityEditable}
 	     on:click={(evt) => evt.stopPropagation()}>
-		{#if editable}
+		{#if quantityEditable}
 			<div class="item-piles-quantity-container">
 				{#if data.editing}
 					<div class="item-piles-quantity-input-container">
@@ -95,3 +109,17 @@
 		{/if}
 	</div>
 </div>
+
+{#if refusal}
+	<p class="item-piles-trade-refusal">{refusal}</p>
+{/if}
+
+<style lang="scss">
+
+  .item-piles-trade-refusal {
+    color: var(--item-piles-danger);
+    margin: 0 0.5rem 0.25rem;
+    font-size: 0.85em;
+  }
+
+</style>

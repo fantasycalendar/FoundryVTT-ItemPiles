@@ -297,7 +297,7 @@
 
 		if (collisions.length) {
 
-			if (item.item.areItemsSimilar(collisions[0].item) && !globalThis.keyboard.downKeys.has("ControlLeft")) {
+			if (item.item.areItemsSimilar(collisions[0].item) && !game.keyboard.downKeys.has("ControlLeft")) {
 				return collisions[0].item.merge(item.item);
 			}
 

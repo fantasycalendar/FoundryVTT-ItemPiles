@@ -3,8 +3,10 @@
 	import { getContext } from 'svelte';
 	import editors from "../editors/index.js";
 	import { openEditor } from "../../helpers/helpers.js";
+	import { SETTINGS_STORE_CONTEXT } from "../../stores/settings-store.js";
 
 	const { application } = getContext('#external');
+	const settingsStore = getContext(SETTINGS_STORE_CONTEXT);
 
 	export let key;
 	export let data;
@@ -23,7 +25,7 @@
 			const combinedData = data?.mergedDefaults
 				? foundry.utils.mergeObject(data.mergedDefaults, data.value)
 				: data.value;
-			openEditor(key, combinedData).then((result) => {
+			openEditor(key, combinedData, { settingsStore }).then((result) => {
 				if (!result) return;
 				if (data?.mergedDefaults) {
 					result = foundry.utils.diffObject(data?.mergedDefaults, result);
@@ -69,7 +71,7 @@
 <style lang="scss">
 
   .setting:not(:last-child) {
-    border-bottom: 1px solid rgba(0, 0, 0, 0.25);
+    border-bottom: 1px solid var(--item-piles-divider);
     margin-bottom: 0.5rem;
     padding-bottom: 0.5rem;
   }

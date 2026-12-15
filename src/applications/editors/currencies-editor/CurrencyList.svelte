@@ -1,14 +1,22 @@
 <script>
 	import FilePicker from "../../components/FilePicker.svelte";
 	import DropZone from "../../components/DropZone.svelte";
+	import StoreChips from "./StoreChips.svelte";
 	import * as Helpers from "../../../helpers/helpers.js";
 	import { applyStyles } from '#runtime/svelte/action/dom/style';
 	import { localize } from "#runtime/util/i18n";
 
 	export let store;
+	export let holderTypes;
 
 	const currenciesStore = store.currencies;
+
+	$: holderChoices = ($holderTypes ?? [])
+		.filter(holderType => holderType?.id)
+		.map(holderType => ({ id: holderType.id, name: holderType.name || holderType.id }));
+
 	let isHovering = false;
+	let draggingStore = false;
 
 	$: currencies = $currenciesStore;
 
@@ -27,12 +35,12 @@
 	}
 
 	$: style = {
-		"grid-template-columns": `${store.secondary ? "" : "28px"} 1.25fr ${store.secondary ? "" : "60px"} 0.5fr 60px 1fr 28px`
+		"grid-template-columns": `${store.secondary ? "" : "28px"} 1.25fr ${store.secondary ? "" : "60px"} 0.5fr 60px 1fr 1.5fr 28px`
 	}
 
 </script>
 
-<DropZone bind:isHovering={isHovering} callback={dropData}>
+<DropZone bind:isHovering={isHovering} callback={dropData} active={!draggingStore}>
 	<div class="item-piles-sortable-list-columns header" use:applyStyles={style}>
 		{#if !store.secondary}
 			<div style="justify-content:flex-start;">{localize("ITEM-PILES.General.Primary")}</div>
@@ -44,6 +52,9 @@
 		<div>{localize("ITEM-PILES.General.Short")}</div>
 		<div>{localize("ITEM-PILES.General.Icon")}</div>
 		<div>{localize("ITEM-PILES.General.Data")}</div>
+		<div>
+			{localize("ITEM-PILES.Applications.CurrenciesEditor.KeptOn")}
+		</div>
 		<div><a on:click={() => store.addAttribute()}><i class="fas fa-plus"></i></a></div>
 	</div>
 	<div class="table-container">
@@ -74,16 +85,25 @@
 					<FilePicker type="imagevideo" showImage={true} showInput={false} bind:value={item.img}/>
 				</div>
 				<div>
-					{#if item.type === "attribute"}
-						<input type="text" bind:value={item.data.path} placeholder="system.attributes.hp.value"/>
+					{#if item.type === "attribute" && item.stores.some(store => store.on === "actor")}
+						<input type="text" name="dataPath" bind:value={item.data.path} placeholder="system.attributes.hp.value"/>
+					{:else if item.type === "attribute"}
+						<input type="text" name="dataKey" bind:value={item.data.key} placeholder="credits"/>
 					{:else}
 						<button type="button" on:click={() => store.editItem(index)}>
 							<i class="fas fa-eye"></i> View item
 						</button>
 					{/if}
 				</div>
+				<div class="item-piles-currency-stores">
+					{#if item.type === "attribute"}
+						<StoreChips bind:item {holderChoices} on:dragging={(event) => draggingStore = event.detail}/>
+					{:else}
+						<span class="item-piles-store-static">{localize("ITEM-PILES.Applications.CurrenciesEditor.ItemStacks")}</span>
+					{/if}
+				</div>
 				<div>
-					<button type="button" class="delete-button" on:click={() => store.removeEntry(index)}>
+					<button type="button" class="delete-button item-piles-icon-button" on:click={() => store.removeEntry(index)}>
 						<i class="fas fa-times"></i>
 					</button>
 				</div>
@@ -96,12 +116,24 @@
 
   .item-piles-sortable-list-columns {
 
+    // An open Kept on popover makes the row taller; the fields stay level with the chips.
+    > div {
+      align-self: start;
+      min-height: 28px;
+    }
+
+    .item-piles-currency-stores {
+      flex-wrap: wrap;
+      align-items: stretch;
+      gap: 0.125rem;
+    }
+
     .full-span {
       padding: 2rem 1rem;
       grid-column: 1/-1;
       font-size: 1.5rem;
       border-radius: 5px;
-      border: 2px dashed rgba(0, 0, 0, 0.35);
+      border: 2px dashed var(--item-piles-divider);
     }
   }
 
@@ -121,7 +153,7 @@
     left: 0;
     border-radius: 5px;
     box-shadow: inset 0 0 15px 5px rgb(0, 0, 0, 0.5);
-    background-color: rgba(255, 255, 255, 0.75);
+    background-color: var(--item-piles-drop-overlay);
     z-index: 100000;
     display: flex;
     justify-content: center;

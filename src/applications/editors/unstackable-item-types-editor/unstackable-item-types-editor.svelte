@@ -72,7 +72,7 @@
 						</select>
 					</td>
 					<td class="small">
-						<button type="button" on:click={remove(index)}><i class="fas fa-times"></i></button>
+						<button class="item-piles-icon-button" type="button" on:click={remove(index)}><i class="fas fa-times"></i></button>
 					</td>
 				</tr>
 			{/each}

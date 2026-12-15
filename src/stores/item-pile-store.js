@@ -143,12 +143,12 @@ export default class ItemPileStore {
 						let result = await foundry.utils.fromUuid(item.uuid);
 						itemResults.push(result)
 					}
-					itemsToAdd = itemResults.deepFlatten();
+					itemsToAdd = itemsToAdd.concat(itemResults.deepFlatten());
 					break;
 				case "RollTable":
 					let results = await this.onDropRollTables(folder.contents);
-					itemsToAdd = results.map(result => result.items).deepFlatten();
-					currenciesToAdd = results.map(result => result.currencies).join(" ");
+					itemsToAdd = itemsToAdd.concat(results.items);
+					currenciesToAdd = currenciesToAdd.concat(results.currencies);
 					break;
 				default:
 					Helpers.custom_warning(game.i18n.format("ITEM-PILES.Warnings.DroppedFolderNotSupported", { type: folder.type }), true)
@@ -221,6 +221,11 @@ export default class ItemPileStore {
 
 		const source = Utilities.getSourceActorFromDropData(data);
 
+		if (!source && !game.user.isGM) {
+			Helpers.custom_warning(game.i18n.localize("ITEM-PILES.Errors.NoSourceDrop"), true);
+			return false;
+		}
+
 		if (PileUtilities.isItemPileMerchant(this.actor) && !(game.user.isGM || this.actor.isOwner)) {
 			Helpers.custom_warning(game.i18n.localize("ITEM-PILES.Warnings.NoMerchantOwnership"), true);
 			return;
@@ -253,8 +258,8 @@ export default class ItemPileStore {
 		this.items.set([]);
 		this.visibleItems.set([]);
 
-		this.pileCurrencies.set(PileUtilities.getActorCurrencies(this.actor, { getAll: true }));
-		this.recipientCurrencies.set(this.recipient ? PileUtilities.getActorCurrencies(this.recipient, { getAll: true }) : []);
+		this.pileCurrencies.set(PileUtilities.getActorCurrencies(this.actor, { getAll: true, includeHolders: true }));
+		this.recipientCurrencies.set(this.recipient ? PileUtilities.getActorCurrencies(this.recipient, { getAll: true, includeHolders: true }) : []);
 
 		this.currencies.set([]);
 		this.allCurrencies.set([]);
@@ -286,7 +291,7 @@ export default class ItemPileStore {
 			}
 			if (foundry.utils.hasProperty(updateData, CONSTANTS.FLAGS.PILE)) {
 				this.pileData.set(PileUtilities.getActorFlagData(this.actor));
-				this.pileCurrencies.set(PileUtilities.getActorCurrencies(this.actor, { getAll: true }));
+				this.pileCurrencies.set(PileUtilities.getActorCurrencies(this.actor, { getAll: true, includeHolders: true }));
 				this.refreshItems();
 			}
 			this.name.set(this.actor.name);
@@ -303,7 +308,7 @@ export default class ItemPileStore {
 				}
 				if (foundry.utils.hasProperty(updateData, CONSTANTS.FLAGS.PILE)) {
 					this.recipientPileData.set(PileUtilities.getActorFlagData(this.recipient));
-					this.recipientCurrencies.set(PileUtilities.getActorCurrencies(this.recipient, { getAll: true }));
+					this.recipientCurrencies.set(PileUtilities.getActorCurrencies(this.recipient, { getAll: true, includeHolders: true }));
 					this.refreshItems();
 				}
 			});
@@ -363,7 +368,7 @@ export default class ItemPileStore {
 					forActor: this.recipient,
 					getAll: false
 				}).forEach(currency => {
-					if (currency.type !== "item") {
+					if (currency.type !== "item" && !PileUtilities.isHolderOnlyCurrency(this.actor, currency.path)) {
 						if (attributes.some(existingAttribute => existingAttribute.path === currency.path && existingAttribute.parent === containerPileItem.item)) return;
 						const currencyPileItem = new this.AttributeClass(this, currency, true, !!currency?.secondary, containerPileItem)
 						currencyPileItem.containerID.set(containerPileItem.item.id);
@@ -527,6 +532,7 @@ export default class ItemPileStore {
 	}
 
 	createItem(item) {
+		this.refreshHeldCurrencies();
 		if (PileUtilities.isItemInvalid(this.actor, item)) return;
 		const items = get(this.allItems);
 		const deletedItems = items
@@ -545,6 +551,7 @@ export default class ItemPileStore {
 	}
 
 	deleteItem(item) {
+		this.refreshHeldCurrencies();
 		if (PileUtilities.isItemInvalid(this.actor, item)) return;
 		const items = get(this.allItems);
 		const pileItem = items.find(pileItem => pileItem.id === item.id);
@@ -557,6 +564,16 @@ export default class ItemPileStore {
 			pileItem.id = null;
 			pileItem.quantity.set(0);
 			pileItem.quantityLeft.set(0);
+		}
+	}
+
+	updateItem() {
+		this.refreshHeldCurrencies();
+	}
+
+	refreshHeldCurrencies() {
+		for (const attribute of get(this.attributes)) {
+			attribute.refreshHeldQuantity?.();
 		}
 	}
 
@@ -587,19 +604,42 @@ export default class ItemPileStore {
 			}
 		}
 
-		const attributes = get(this.attributes);
-		for (let attribute of attributes) {
-			attributesToUpdate[attribute.path] = get(attribute.quantity);
+		// Only edited rows are saved, each onto what it shows: the pile, a container, or the pile's holders.
+		const pileQuantities = {};
+		const heldQuantities = {};
+		const containerUpdates = new Map();
+		for (const attribute of get(this.attributes)) {
+			const quantity = get(attribute.quantity);
+			const document = attribute.parent;
+			if (document === this.actor) pileQuantities[attribute.path] = quantity;
+			if (attribute.readQuantity() === quantity) continue;
+			if (document !== this.actor) {
+				const update = containerUpdates.get(document.id) ?? { _id: document.id };
+				update[attribute.path] = quantity;
+				containerUpdates.set(document.id, update);
+			} else if (attribute.isHeld) {
+				heldQuantities[attribute.path] = quantity;
+			} else {
+				attributesToUpdate[attribute.path] = quantity;
+			}
 		}
 
 		const pileSharingData = SharingUtilities.getItemPileSharingData(this.actor);
 
-		await this.actor.update(attributesToUpdate);
+		if (!foundry.utils.isEmpty(attributesToUpdate)) {
+			await this.actor.update(attributesToUpdate);
+		}
+		if (containerUpdates.size) {
+			await this.actor.updateEmbeddedDocuments("Item", Array.from(containerUpdates.values()));
+		}
+		if (!foundry.utils.isEmpty(heldQuantities)) {
+			await game.itempiles.API.setAttributes(this.actor, heldQuantities, { interactionId: this.interactionId });
+		}
 		if (pileSharingData?.currencies) {
 			pileSharingData.currencies = pileSharingData.currencies.map(currency => {
-				if (attributesToUpdate[currency.path] !== undefined) {
+				if (pileQuantities[currency.path] !== undefined) {
 					currency.actors = currency.actors.map(actor => {
-						actor.quantity = Math.max(0, Math.min(actor.quantity, attributesToUpdate[currency.path]));
+						actor.quantity = Math.max(0, Math.min(actor.quantity, pileQuantities[currency.path]));
 						return actor;
 					})
 				}
@@ -631,12 +671,18 @@ export default class ItemPileStore {
 	}
 
 	async depositCurrency() {
-		const result = await DropCurrencyDialog.show(this.recipient, this.actor, { localization: "DepositCurrencies" });
+		const result = await DropCurrencyDialog.show(this.recipient, this.actor, {
+			localization: "DepositCurrencies",
+			currencies: PileUtilities.getCurrencyDialogEntries(this.recipient, this.actor)
+		});
 		return this._addCurrency(result, this.recipient, this.actor);
 	}
 
 	async withdrawCurrency() {
-		const result = await DropCurrencyDialog.show(this.actor, this.recipient, { localization: "WithdrawCurrencies" });
+		const result = await DropCurrencyDialog.show(this.actor, this.recipient, {
+			localization: "WithdrawCurrencies",
+			currencies: PileUtilities.getCurrencyDialogEntries(this.actor, this.recipient)
+		});
 		return this._addCurrency(result, this.actor, this.recipient);
 	}
 
@@ -646,7 +692,8 @@ export default class ItemPileStore {
 		const result = await DropCurrencyDialog.show(source, target, {
 			localization: !target ? "EditCurrencies" : false,
 			unlimitedCurrencies: !target && game.user.isGM,
-			existingCurrencies: PileUtilities.getActorCurrencies(source),
+			currencies: PileUtilities.getCurrencyDialogEntries(source, target, { edit: !target }),
+			existingCurrencies: PileUtilities.getActorCurrencies(source, { includeHolders: true }),
 			getUpdates: !target
 		});
 		return this._addCurrency(result, source, target);
@@ -660,23 +707,33 @@ export default class ItemPileStore {
 
 			if (!game.user.isGM) return;
 
-			if (!foundry.utils.isEmpty(currencies.attributes)) {
-				await game.itempiles.API.setAttributes(source, currencies.attributes, { interactionId: this.interactionId })
-			}
-			if (currencies.items.length) {
-				const itemsToAdd = currencies.items.filter(currency => currency.quantity > 0);
-				const itemsToRemove = currencies.items.filter(currency => currency.quantity < 0);
-				await game.itempiles.API.addItems(source, itemsToAdd, { interactionId: this.interactionId })
-				await game.itempiles.API.removeItems(source, itemsToRemove, { interactionId: this.interactionId })
+			const sourceCurrencies = PileUtilities.getActorCurrencies(source, { getAll: true });
+			const attributeEntries = Object.entries(currencies.attributes ?? {})
+				.map(([path, quantity]) => {
+					const currency = sourceCurrencies.find(currency => currency.type === "attribute" && currency.path === path);
+					return currency && { abbreviation: currency.abbreviation, quantity };
+				})
+				.filter(Boolean);
+			const amounts = attributeEntries.concat(currencies.items)
+				.map(currency => `${currency.quantity}${currency.abbreviation.replace("{#}", "").trim()}`)
+				.join(" ");
+			if (amounts) {
+				await game.itempiles.API.updateCurrencies(source, amounts, { interactionId: this.interactionId })
 			}
 
 		} else {
 
-			if (!foundry.utils.isEmpty(currencies.attributes)) {
-				await game.itempiles.API.transferAttributes(source, target, currencies.attributes, { interactionId: this.interactionId })
+			for (const path of Object.keys(currencies.attributes ?? {})) {
+				if (PileUtilities.canReceiveCurrency(target, path, { allowCreate: game.user.isGM, user: game.user })) continue;
+				Helpers.custom_warning(PileUtilities.getNothingToHoldMessage(target, path), true);
+				return;
 			}
-			if (currencies.items.length) {
-				await game.itempiles.API.transferItems(source, target, currencies.items, { interactionId: this.interactionId })
+
+			const currencyString = PileUtilities.getStringFromCurrencyAmounts(source, currencies);
+			if (currencyString) {
+				await game.itempiles.API.transferCurrencies(source, target, currencyString, {
+					exact: true, interactionId: this.interactionId
+				});
 			}
 		}
 

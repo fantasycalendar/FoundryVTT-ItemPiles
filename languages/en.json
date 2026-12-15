@@ -35,17 +35,21 @@
       "CreatedJournal": "Created the Item Piles Vault Log journal."
     },
     "Errors": {
+      "ItemsRefused": "{actor} can't hold {items}",
       "DisallowedItemDrop": "You cannot drop \"{type}\" items",
       "DisallowedItemTrade": "You cannot trade \"{type}\" items",
       "DisallowedItemSell": "This merchant does not accept \"{type}\" items",
-      "NoSourceDrop": "You cannot drop items from the item bar unless you are a GM.",
+      "NoSourceDrop": "Only a GM can add items that aren't on an actor. Drag the item from your character.",
       "PileTooFar": "You're too far away to interact with this pile.",
       "NoTokenFound": "Could not find a token or character to represent you.",
       "PileLocked": "This container is locked and cannot be opened - you can't drop items in it.",
       "DropNoToken": "You don't have a token on this scene, so you can't drop any items here.",
       "NoVaultAccess": "You don't have permission to view this vault.",
       "NoVaultAccessActor": "{actor_name} doesn't have permission to view this vault.",
-      "ItemNoQuantity": "{item_name} has 0 quantity, so you can't transfer this item!"
+      "ItemNoQuantity": "{item_name} has 0 quantity, so you can't transfer this item!",
+      "NothingToHold": "{actor} has no {holder} to hold {currency}.",
+      "MerchantDoesntSell": "{merchant} doesn't sell {item}.",
+      "MerchantDoesntBuy": "{merchant} doesn't buy {item}."
     },
     "Warnings": {
       "NoGMsConnected": "WARNING - No GMs connected - Item Piles requires a GM to be connected for players to be able to utilize most of the module's features.",
@@ -85,7 +89,8 @@
       "SplitAll": "Split {num_players} ways",
       "SplitItems": "Split items {num_players} ways",
       "SplitCurrencies": "Split currency {num_players} ways",
-      "SplitNoPlayers": "No characters were found to split the contents with."
+      "SplitNoPlayers": "No characters were found to split the contents with.",
+      "SplitNothingToHold": "Nothing to hold {currency}: {names}"
     },
     "Trade": {
       "Title": "Item Piles: Trading",
@@ -139,6 +144,7 @@
         "Someone": "One of the users closed the trading window, so the trade was cancelled."
       },
       "Disconnected": "One of the users was disconnected, so the trade was cancelled.",
+      "OfferLowered": "Money offered lowered to what {actor_name} has outside {item_name}.",
       "UserCharacterWarning": "You picked the actor \"{actor_name}\" which is the assigned character of the player \"{player_name}\".<br><br>Are you sure you want to do this?",
       "UserActiveCharacterWarning": "You picked the actor \"{actor_name}\" which is the assigned character of the player \"{player_name}\", who is <strong>active</strong>.<br><br>Are you sure you want to do this?",
       "ActorOwnerWarning": "You do not own this actor, so you cannot trade with it."
@@ -279,6 +285,24 @@
       "ClearAllServices": {
         "Title": "Clear All Actor Services",
         "Content": "This will clear all of the merchant's services, are you sure you want to do this?"
+      },
+      "ItemHoldsMoney": {
+        "GiveTitle": "Give Item",
+        "DropTitle": "Drop Item",
+        "DepositTitle": "Deposit Item",
+        "TradeTitle": "Offer Item",
+        "GiveQuestion": "Give {item_name} to {target_name}?",
+        "DropQuestion": "Drop {item_name}?",
+        "DepositQuestion": "Deposit {item_name} in {target_name}?",
+        "TradeQuestion": "Offer {item_name} to {target_name}?",
+        "Holds": "It has {money}.",
+        "ItemHolds": "{item_name} has {money}.",
+        "RowHolds": "Has {money}.",
+        "Give": "Give",
+        "Drop": "Drop",
+        "Deposit": "Deposit",
+        "Trade": "Offer",
+        "Keep": "Keep"
       },
       "GiveItemUserNotActive": {
         "Title": "Giving Item",
@@ -434,7 +458,22 @@
         "Icon": "Icon",
         "AddNew": "Add new currency",
         "CreateNew": "Drop an item or click the plus button to get started!",
-        "Drop": "Drop to add"
+        "Drop": "Drop to add",
+        "Actor": "Actor",
+        "ItemPath": "Item path",
+        "ItemPathHint": "The property path on these items where this currency's amount is kept, such as system.currency.gp.",
+        "KeptOn": "Kept on",
+        "KeptOnExplanation": "\"Kept on\" lists where each currency is kept: on the actor, or on items set up as \"Currency Holders\". Money is spent in the order shown, and income goes to the first that can hold it.",
+        "ItemStacks": "Item stacks",
+        "AddStore": "Add where it's kept",
+        "Reorder": "Drag to reorder",
+        "RemoveStore": "Remove",
+        "ErrorStoreHolderMissing": "\"Currency Holders\" has no \"{holder}\" for {currency}. Remove it from \"Kept on\".",
+        "ErrorStorePath": "{currency} needs an item path on {holder}.",
+        "ErrorDataPath": "{currency} needs a data path.",
+        "ErrorCurrencyKey": "{currency} needs a key.",
+        "ErrorKeyRepeated": "{currency} and {other} both use \"{key}\". Change one of them.",
+        "ErrorStoresInvalid": "{currency} has an invalid \"Kept on\" setting. Set its \"Kept on\" again."
       },
       "SecondaryCurrenciesEditor": {
         "Title": "Item Piles Secondary Currencies Editor",
@@ -521,6 +560,31 @@
           "PriceModifierTitle": "Buy and Sell Price Modifiers",
           "PriceModifierExplanation": "This configures the modifiers for the cost this item when bought and sold. This multiplies the base price of the item before any other price modifiers. If the sell price modifier of the merchant is 50%, the sell price modifier of the item would have to be 200% in order to nullify the merchant modifier."
         }
+      },
+      "CurrencyHoldersEditor": {
+        "Title": "Item Piles Currency Holders Editor",
+        "Explanation": "Here you can define the kinds of items that hold money, such as containers. Choose which currencies each kind holds in the \"Kept on\" column of the \"Currencies\" editor. Amounts are edited on the items themselves.",
+        "Name": "Name",
+        "ExplanationSmallFilters": "An item is of a kind when, in every filter row, its value at the property path is one of the listed values. For example, the property path \"type\" with the filter \"container\" matches every container.",
+        "ItemToCreate": "Item to create",
+        "ItemToCreateHint": "When a character with none of these items receives money, a copy of this item is created for them. This happens on a GM's action, a deal with a GM, or a trade with a merchant no player owns, and on a player's own action when \"Players can create\" is enabled.",
+        "DropItem": "Drop an item here",
+        "OnlyItems": "Only items can be dropped here.",
+        "StoresCurrency": "{currency} is kept on these items. Remove it from \"Kept on\" in the \"Currencies\" editor before deleting.",
+        "DeleteWhenSpent": "Delete when empty",
+        "DeleteWhenSpentHint": "When enabled, the item is deleted once its money is spent and nothing is stored in it.",
+        "PlayersCreate": "Players can create",
+        "PlayersCreateHint": "When enabled, a player receiving money on their own character gets a new item of this kind if they have none.",
+        "NotSoldByMerchants": "Not sold by merchants",
+        "NotSoldByMerchantsHint": "When enabled, merchants do not sell these items. On a merchant, these items hold the merchant's own money.",
+        "NotBoughtByMerchants": "Not bought by merchants",
+        "NotBoughtByMerchantsHint": "When enabled, characters cannot sell these items to merchants, even inside a container.",
+        "IgnoresCurrencyItems": "Ignore currency items inside",
+        "IgnoresCurrencyItemsHint": "When enabled, currency items placed inside these items are not counted as money.",
+        "AddKind": "Add currency holder",
+        "NoKinds": "Click the plus button to add a currency holder.",
+        "ErrorNoFilter": "Add at least one filter row.",
+        "ErrorFilterIncomplete": "Every filter row needs a property path and at least one value."
       },
       "FilterEditor": {
         "Title": "Item Piles Filters Editor",
@@ -801,7 +865,9 @@
     },
     "Chat": {
       "Pickup": "{name} picked up the following items:",
-      "Split": "An item pile's content was split among {num_players} players, and each one has received:",
+      "Split": "An item pile's contents were split among {num_players} characters:",
+      "SplitNotSplit": "Not split: {currency}. Nothing to hold it: {names}.",
+      "CurrencyHoldersSetUp": "Money on {holders} now counts as their owner's money. Change this under \"Currency Holders\" in Item Piles' \"System Specific Settings\".",
       "TradeComplete": "{party_1} and {party_2} completed a trade.",
       "TradeStarted": "{party_1} and {party_2} started a trade.",
       "TradeStartedButton": "Click the button below to spectate:",
@@ -810,6 +876,7 @@
       "PrivateTrade": "Private Trade",
       "ExpandTrade": "View full trade details",
       "MerchantTraded": "{name} bought the following things from {merchant}:",
+      "MerchantSold": "{name} sold the following things to {merchant}:",
       "GaveItems": "{source} gave some items to {target}:"
     },
     "VaultLog": {
@@ -868,6 +935,12 @@
         "Title": "Secondary Currencies",
         "Label": "Configure Secondary Currencies",
         "Hint": "This setting define secondary currencies, similar to but separate from regular currencies. These cannot have exchange rates or be split into other custom currencies."
+      },
+      "CurrencyHolders": {
+        "Title": "Currency Holders",
+        "Label": "Configure Currency Holders",
+        "Hint": "Here you can define the kinds of items that hold money, such as containers. Their money counts as their owner's when buying, selling, trading, looting and depositing.",
+        "Containers": "Containers"
       },
       "CurrencyDecimalDigits": {
         "Title": "Currency Decimal Digits",

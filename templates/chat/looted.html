@@ -9,6 +9,16 @@
 		<p>{{message}}</p>
 	</div>
 
+	{{#if shares}}
+	<ul>
+		{{#each shares as |share id|}}
+		<li>
+			<img src="{{share.img}}" data-fast-tooltip="{{share.name}}" height="16"/>
+			<label>{{share.name}}: {{share.received}}</label>
+		</li>
+		{{/each}}
+	</ul>
+	{{/if}}
 	{{#if items}}
 	<ul>
 		{{#each items as |item id|}}

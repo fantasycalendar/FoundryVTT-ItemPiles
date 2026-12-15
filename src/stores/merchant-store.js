@@ -187,8 +187,9 @@ export default class MerchantStore extends ItemPileStore {
 	refreshItemPrices() {
 		const pileData = get(this.pileData);
 		const recipientPileData = get(this.recipientPileData);
+		const buyerCurrencyCache = new Map();
 		get(this.allItems).forEach(item => {
-			item.refreshPriceData(pileData, recipientPileData);
+			item.refreshPriceData(pileData, recipientPileData, buyerCurrencyCache);
 		});
 	}
 
@@ -200,7 +201,10 @@ export default class MerchantStore extends ItemPileStore {
 			&& (
 				actorIsMerchant
 					? !(pileData?.hideItemsWithZeroCost && itemIsFree)
-					: !(recipientPileData?.hideItemsWithZeroCost && itemIsFree) && PileUtilities.isItemValidBasedOnProperties(this.recipient, entry.item)
+						&& (this.actor.isOwner || !PileUtilities.isNotSoldByMerchants(entry.item))
+					: !(recipientPileData?.hideItemsWithZeroCost && itemIsFree)
+						&& PileUtilities.isItemValidBasedOnProperties(this.recipient, entry.item)
+						&& !PileUtilities.isNotBoughtByMerchants(entry.item)
 			);
 	}
 
@@ -215,6 +219,7 @@ export default class MerchantStore extends ItemPileStore {
 	}
 
 	createItem(item) {
+		this.refreshHeldCurrencies();
 		if (PileUtilities.isItemInvalid(this.actor, item)) return;
 		this.allItems.update(items => {
 			const itemClass = new this.ItemClass(this, item);
@@ -226,6 +231,7 @@ export default class MerchantStore extends ItemPileStore {
 	}
 
 	deleteItem(item) {
+		this.refreshHeldCurrencies();
 		if (PileUtilities.isItemInvalid(this.actor, item)) return;
 		let refresh = false;
 		this.allItems.update(items => {
@@ -483,10 +489,11 @@ class PileMerchantItem extends PileItem {
 
 	}
 
-	refreshPriceData(sellerFlagData, buyerFlagData) {
+	refreshPriceData(sellerFlagData, buyerFlagData, buyerCurrencyCache = null) {
 
 		const quantityToBuy = get(this.quantityToBuy);
 		const itemFlagData = get(this.itemFlagData);
+		const wholeItem = PileUtilities.isCurrencyHolder(this.item);
 		sellerFlagData = sellerFlagData ?? get(this.store.pileData);
 		buyerFlagData = buyerFlagData ?? get(this.store.recipientPileData);
 		const priceData = PileUtilities.getPriceData({
@@ -496,7 +503,8 @@ class PileMerchantItem extends PileItem {
 			sellerFlagData,
 			buyerFlagData,
 			itemFlagData,
-			quantity: quantityToBuy
+			quantity: wholeItem ? PileUtilities.getWholeItemPriceQuantity(this.item) : quantityToBuy,
+			buyerCurrencyCache
 		});
 
 		let selectedPriceGroup = get(this.selectedPriceGroup);
@@ -505,7 +513,15 @@ class PileMerchantItem extends PileItem {
 			this.selectedPriceGroup.set(selectedPriceGroup)
 		}
 
-		this.prices.set(priceData);
+		// A holder is bought whole, so its price label shows the cost of its full quantity.
+		this.prices.set(wholeItem ? priceData.map(group => {
+			const basePrices = group.prices.map(price => ({ ...price, string: price.priceString || price.string }));
+			return {
+				...group,
+				basePrices,
+				basePriceString: basePrices.filter(price => price.cost).map(price => price.string).join(" ")
+			};
+		}) : priceData);
 
 		this.quantityForPrice.set(game.itempiles.API.QUANTITY_FOR_PRICE_ATTRIBUTE ? foundry.utils.getProperty(this.item, game.itempiles.API.QUANTITY_FOR_PRICE_ATTRIBUTE) ?? 1 : 1);
 
@@ -546,7 +562,8 @@ class PileMerchantItem extends PileItem {
 		const roll = await new Roll(quantity).evaluate({ allowInteractive: false });
 		this.quantity.set(roll.total);
 		const baseData = {};
-		if (itemFlagData.isService || pileFlagData.keepZeroQuantity || itemFlagData.keepZeroQuantity) {
+		const setsNotForSale = itemFlagData.isService || pileFlagData.keepZeroQuantity || itemFlagData.keepZeroQuantity;
+		if (setsNotForSale && !PileUtilities.isMerchantHolder(this.item, this.store.actor)) {
 			baseData[CONSTANTS.FLAGS.ITEM + ".notForSale"] = roll.total <= 0;
 		}
 		if (pileFlagData.logMerchantActivity) {

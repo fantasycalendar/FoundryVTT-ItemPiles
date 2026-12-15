@@ -218,7 +218,9 @@
 						<FilePicker type="imagevideo" showImage={true} showInput={false} bind:value={price.img}/>
 					</div>
 					<div>
-						{#if price.type === "attribute"}
+						{#if price.type === "attribute" && price.data.key !== undefined && price.data.path === undefined}
+							<input type="text" value={price.data.key} disabled/>
+						{:else if price.type === "attribute"}
 							<input type="text" bind:value={price.data.path} placeholder="system.attributes.hp.value"/>
 						{:else}
 							<button type="button" on:click={() => editItem(index)}>
@@ -227,7 +229,7 @@
 						{/if}
 					</div>
 					<div>
-						<button type="button" on:click={() => removeEntry(index)}><i class="fas fa-times"></i></button>
+						<button class="item-piles-icon-button" type="button" on:click={() => removeEntry(index)}><i class="fas fa-times"></i></button>
 					</div>
 				</div>
 			{/each}
@@ -267,17 +269,17 @@
   }
 
   .item-piles-sortable-list-entry {
-    border: 1px solid rgba(0, 0, 0, 0.2);
+    border: 1px solid var(--item-piles-divider-faint);
     border-radius: 4px;
   }
 
   .item-piles-even-color {
     &:nth-child(even) {
-      background-color: #e5e5d6;
+      background-color: var(--item-piles-price-row-even);
     }
 
     &:nth-child(odd) {
-      background-color: #f8f8e7;
+      background-color: var(--item-piles-price-row-odd);
     }
   }
 
@@ -297,7 +299,7 @@
     left: 0;
     border-radius: 5px;
     box-shadow: inset 0 0 15px 5px rgb(0, 0, 0, 0.5);
-    background-color: rgba(255, 255, 255, 0.75);
+    background-color: var(--item-piles-drop-overlay);
     z-index: 100000;
     display: flex;
     justify-content: center;

@@ -152,11 +152,34 @@ export function isGMConnected() {
 
 export function roundToDecimals(num, decimals) {
 	if (decimals === undefined || decimals === null) decimals = 0;
-	return Number(Math.round(num + 'e' + decimals) + 'e-' + decimals);
+	// Shifting through the exponent avoids float error such as 1.005 * 100 = 100.49999...; numbers that already print
+	// with an exponent (1e-7, 1e21) have the shift added to it.
+	const shift = (value, places) => {
+		const [mantissa, exponent = "0"] = String(value).split("e");
+		return Number(`${mantissa}e${Number(exponent) + places}`);
+	};
+	return shift(Math.round(shift(num, decimals)), -decimals);
 }
 
 export function clamp(num, min, max) {
 	return Math.max(Math.min(num, max), min);
+}
+
+/**
+ * Header button for item pile interfaces opened from a placed token, giving GMs that token's configuration.
+ *
+ * @param {string|null} tokenUuid
+ * @returns {Array<Object>} The button, or nothing for non-GMs and interfaces opened from an actor
+ */
+export function getConfigureTokenHeaderButtons(tokenUuid) {
+	if (!game.user.isGM || !tokenUuid) return [];
+	// Same label and icon as Foundry's own actor sheet control for the placed token's configuration.
+	return [{
+		label: !getSetting(SETTINGS.HIDE_ACTOR_HEADER_TEXT) ? "DOCUMENT.Token" : "",
+		class: "item-piles-configure-token",
+		icon: "fa-regular fa-circle-user",
+		onclick: () => foundry.utils.fromUuidSync(tokenUuid)?.sheet?.render(true)
+	}];
 }
 
 export function getActiveApps(id, single = false) {
@@ -344,7 +367,7 @@ export function getApplicationPositions(application_1, application_2 = false) {
 
 }
 
-export async function openEditor(key, data = false) {
+export async function openEditor(key, data = false, options = {}) {
 
 	const setting = SETTINGS.DEFAULTS()[key];
 
@@ -357,8 +380,9 @@ export async function openEditor(key, data = false) {
 	const result = await editor.show(data, {
 		id: `item-piles-editor-${key}`,
 		...setting.applicationOptions,
-		customOnChange: setting.customOnChange
-	} ?? {});
+		customOnChange: setting.customOnChange,
+		...options
+	});
 
 	if (setting.customOnChange && result) setting.customOnChange(result);
 

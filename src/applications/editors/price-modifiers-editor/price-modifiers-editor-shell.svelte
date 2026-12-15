@@ -120,7 +120,7 @@
 								</div>
 							</td>
 							<td class="small">
-								<button type="button" on:click={remove(index)}><i class="fas fa-times"></i></button>
+								<button class="item-piles-icon-button" type="button" on:click={remove(index)}><i class="fas fa-times"></i></button>
 							</td>
 						</tr>
 					{/each}
@@ -151,7 +151,7 @@
     padding: 1rem;
     margin: 0.25rem;
     border-radius: 10px;
-    border: 2px dashed gray;
+    border: 2px dashed var(--item-piles-divider);
   }
 
   table {

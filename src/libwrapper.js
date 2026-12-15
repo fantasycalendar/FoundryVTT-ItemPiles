@@ -54,25 +54,26 @@ export function registerLibwrappers() {
 	const ApplicationV1 = foundry.appv1?.api?.Application ?? globalThis.Application;
 	const RENDER_STATE_NONE = ApplicationV1?.RENDER_STATES?.NONE ?? 0;
 
-	const sheetOverrideMethod = function (wrapped, forced, options, ...args) {
+	// ApplicationV1 sheets render with (force, options). ApplicationV2 sheets render with ({ force, ...options }), and
+	// also accept the (force, options) form.
+	const sheetOverrideMethod = function (wrapped, ...args) {
+		const optionsFirst = args[0] !== null && typeof args[0] === "object";
+		const options = optionsFirst ? args[0] : args[1];
+		const forced = optionsFirst ? !!options.force : !!args[0];
 		const renderItemPileInterface = Hooks.call(CONSTANTS.HOOKS.PRE_RENDER_SHEET, this.document, forced, options) === false;
 		if (this.state > RENDER_STATE_NONE) {
 			if (renderItemPileInterface) {
-				wrapped(forced, options, ...args)
+				wrapped(...args)
 			} else {
-				return wrapped(forced, options, ...args)
+				return wrapped(...args)
 			}
 		}
 		if (renderItemPileInterface) return;
-		return wrapped(forced, options, ...args);
+		return wrapped(...args);
 	};
 
 	for (const override of sheetOverrides) {
 		try {
-			const prototype = override.split('.').slice(0, -1).reduce((obj, key) => obj?.[key], globalThis);
-			const isAppV2 = prototype?.constructor?.RENDER_STATES === undefined
-				&& typeof prototype?._renderHTML === "function";
-			if (isAppV2) continue;
 			libWrapper.register(CONSTANTS.MODULE_NAME, override, sheetOverrideMethod, "MIXED");
 		} catch (err) {
 			Helpers.custom_warning(`Could not override "${override}" due to error:\n${err}`)

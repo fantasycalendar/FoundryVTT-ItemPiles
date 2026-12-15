@@ -5,7 +5,7 @@ export class CurrenciesEditor extends Editor {
 	static get defaultOptions() {
 		return foundry.utils.mergeObject(super.defaultOptions, {
 			title: game.i18n.localize("ITEM-PILES.Applications.CurrenciesEditor.Title"),
-			width: 630,
+			width: 780,
 			svelte: {
 				class: CurrenciesEditorShell,
 			}

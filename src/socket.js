@@ -16,6 +16,9 @@ export default class ItemPileSocket {
 		 */
 		CALL_HOOK: "callHook",
 		TOGGLE_HOOKS: "toggleHooks",
+		GM_REQUEST: "gmRequest",
+		ACKNOWLEDGE_REQUEST: "acknowledgeRequest",
+		WARN_USER: "warnUser",
 
 		/**
 		 * Chat messages
@@ -88,6 +91,7 @@ export default class ItemPileSocket {
 		PRIVATE_TRADE_UPDATE_CURRENCIES: "privateTradeUpdateCurrencies",
 		PRIVATE_TRADE_STATE: "privateTradeAcceptedState",
 		EXECUTE_TRADE: "executeTrade",
+		REFRESH_TRADE_OFFER: "refreshTradeOffer",
 		TRADE_COMPLETED: "tradeCompleted",
 
 		/**
@@ -98,6 +102,19 @@ export default class ItemPileSocket {
 
 	static BINDINGS = {
 		[this.HANDLERS.CALL_HOOK]: (hook, response, ...args) => callHook(hook, response, ...args),
+		[this.HANDLERS.WARN_USER]: (key, data) => Helpers.custom_warning(game.i18n.format(key, data), true),
+
+		// Runs a player's request on the GM, telling the player it has started so they can wait for the result.
+		[this.HANDLERS.GM_REQUEST]: function (requestId, handler, ...args) {
+			const senderId = this?.socketdata?.userId;
+			if (senderId && senderId !== game.user.id) {
+				ItemPileSocket.executeForUsers(ItemPileSocket.HANDLERS.ACKNOWLEDGE_REQUEST, [senderId], requestId);
+			}
+			return ItemPileSocket.BINDINGS[handler](...args);
+		},
+		[this.HANDLERS.ACKNOWLEDGE_REQUEST]: function (requestId) {
+			Requests.acknowledge(requestId, this?.socketdata?.userId);
+		},
 
 		[this.HANDLERS.TOGGLE_HOOKS]: (toggle) => {
 			Helpers.hooks.run = toggle;
@@ -137,6 +154,7 @@ export default class ItemPileSocket {
 		[this.HANDLERS.TRADE_REQUEST_PROMPT]: (...args) => TradeAPI._respondPrompt(...args),
 		[this.HANDLERS.TRADE_REQUEST_CANCELLED]: (...args) => TradeAPI._tradeCancelled(...args),
 		[this.HANDLERS.EXECUTE_TRADE]: (...args) => TradeAPI._executeTrade(...args),
+		[this.HANDLERS.REFRESH_TRADE_OFFER]: (...args) => TradeAPI._refreshTradeOffer(...args),
 		[this.HANDLERS.TRADE_COMPLETED]: (...args) => TradeAPI._tradeCompleted(...args),
 		[this.HANDLERS.REQUEST_TRADE_DATA]: (...args) => TradeAPI._respondActiveTradeData(...args),
 		[this.HANDLERS.TRADE_CLOSED]: (...args) => TradeAPI._tradeClosed(...args),
@@ -171,6 +189,7 @@ export default class ItemPileSocket {
 	static initialize() {
 		if (!socketlib.registerModule) return false;
 		InterfaceTracker.initialize();
+		Requests.initialize();
 		this.socket = socketlib.registerModule(CONSTANTS.MODULE_NAME);
 		for (let [key, callback] of Object.entries(this.BINDINGS)) {
 			this.socket.register(key, callback);
@@ -186,7 +205,7 @@ export default class ItemPileSocket {
 			Helpers.custom_warning(game.i18n.format("ITEM-PILES.Warnings.NoGMsConnectedAction", { action: handler }), true);
 			return false;
 		}
-		return Requests.timedSocketRequest(handler, async () => this.socket.executeAsGM(handler, ...args));
+		return Requests.timedSocketRequest((requestId) => this.socket.executeAsGM(this.HANDLERS.GM_REQUEST, requestId, handler, ...args));
 	}
 
 	static executeAsUser(handler, userId, ...args) {
@@ -228,12 +247,26 @@ export default class ItemPileSocket {
 const Requests = {
 	_unresponsiveGM: false,
 	_lastGmUnresponsiveTimestamp: false,
-	_timers: {},
 	_defaultTimeout: 2000,
 	_unresponsiveTimeout: 10000,
-	async timedSocketRequest(handler, method) {
+	_pending: new Map(),
+	_gmDisconnected: Symbol("gmDisconnected"),
+	initialize() {
+		Hooks.on("userConnected", (user, connected) => {
+			if (connected) return;
+			for (const request of Requests._pending.values()) {
+				if (request.gmId === user.id) request.end(Requests._gmDisconnected);
+			}
+		});
+	},
+	/**
+	 * Sends a request to the GM. The GM acknowledges it when it starts; without an acknowledgement within
+	 * _defaultTimeout the GM counts as unresponsive. Once acknowledged, the request may take as long as it needs.
+	 */
+	async timedSocketRequest(method) {
+		const requestId = foundry.utils.randomID();
 		const activeGM = Helpers.getResponsibleGM();
-		if (activeGM === game.user) return method();
+		if (activeGM === game.user) return method(requestId);
 		if (Requests._unresponsiveGM && Number(Date.now()) < Requests._lastGmUnresponsiveTimestamp) {
 			Helpers.custom_warning(game.i18n.format("ITEM-PILES.Warnings.NoResponseFromGMTimeout", {
 				user_name: Requests._unresponsiveGM,
@@ -241,34 +274,44 @@ const Requests = {
 			}), true);
 			return false;
 		}
-		Requests._addTimeout(handler);
+		const request = { gmId: game.users.activeGM?.id, timer: Requests._startTimeout() };
+		const ended = new Promise(resolve => request.end = resolve);
+		Requests._pending.set(requestId, request);
 		let result;
 		try {
-			result = await method();
+			result = await Promise.race([method(requestId), ended]);
 		} catch (err) {
-			Requests._clearPendingTimeout(handler);
 			console.error(err);
 			return false;
+		} finally {
+			clearTimeout(request.timer);
+			Requests._pending.delete(requestId);
 		}
-		Requests._clearPendingTimeout(handler);
+		if (result === Requests._gmDisconnected) {
+			Helpers.custom_warning(game.i18n.format("ITEM-PILES.Warnings.NoResponseFromGM", {
+				user_name: game.users.get(request.gmId)?.name ?? ""
+			}), true, true);
+			return false;
+		}
 		Requests._unresponsiveGM = false;
 		Requests._lastGmUnresponsiveTimestamp = false;
 		return result;
 	},
-	_addTimeout(handler) {
-		Requests._timers[handler] = setTimeout(() => {
+	acknowledge(requestId, gmId) {
+		const request = Requests._pending.get(requestId);
+		if (!request) return;
+		clearTimeout(request.timer);
+		if (gmId) request.gmId = gmId;
+	},
+	_startTimeout() {
+		return setTimeout(() => {
 			const activeGM = Helpers.getResponsibleGM();
 			Helpers.custom_warning(game.i18n.format("ITEM-PILES.Warnings.NoResponseFromGM", {
 				user_name: activeGM.name
 			}), true, true);
 			Requests._unresponsiveGM = activeGM.name;
 			Requests._lastGmUnresponsiveTimestamp = Number(Date.now()) + Requests._unresponsiveTimeout;
-			Requests._clearPendingTimeout(handler);
 		}, Requests._defaultTimeout);
-	},
-	_clearPendingTimeout(handler) {
-		clearTimeout(Requests._timers[handler]);
-		delete Requests._timers[handler];
 	}
 };
 
