@@ -3188,6 +3188,15 @@ export function getPaymentData({
 		const prices = getPriceArray(paymentData.totalCurrencyCost, recipientCurrencies)
 			.filter(currency => !currency.secondary);
 
+		// Currencies worth the same are priced in the primary currency alone; the buyer can still pay with the others.
+		for (const currency of recipientCurrencies) {
+			if (currency.secondary) continue;
+			const listed = prices.some(price => {
+				return price.id === currency.id || (price.name === currency.name && price.img === currency.img && price.type === currency.type);
+			});
+			if (!listed) prices.push({ ...currency, cost: 0, baseCost: 0, maxCurrencyCost: 0 });
+		}
+
 		// This is the target price amount we need to hit
 		let priceLeft = paymentData.totalCurrencyCost;
 
@@ -3246,35 +3255,33 @@ export function getPaymentData({
 		// we can start using the larger currencies, such as platinum in D&D 5e
 		if (currencies.length > 1) {
 
-			while (priceLeft > 0) {
+			// Each currency either covers the rest of the price or gives all the buyer has left of it, so one pass
+			// pays the price or uses up everything the buyer can pay with.
+			for (const buyerPrice of paymentData.finalPrices) {
 
-				// We then need to loop through each price, and check if we have any more left over
-				for (const buyerPrice of paymentData.finalPrices) {
+				if (priceLeft <= 0) break;
 
-					// If we don't, look for the next one
-					let buyerCurrencyQuantity = buyerPrice.buyerQuantity - buyerPrice.quantity;
-					if (!buyerCurrencyQuantity) continue;
+				// Skip currencies the buyer has none left of
+				const buyerCurrencyQuantity = buyerPrice.buyerQuantity - buyerPrice.quantity;
+				if (!(buyerCurrencyQuantity > 0)) continue;
 
-					// Otherwise, add enough to cover the remaining cost
-					const newQuantity = Math.ceil(Math.min(buyerCurrencyQuantity, priceLeft / buyerPrice.exchangeRate));
-					buyerPrice.quantity += newQuantity;
-					priceLeft = Helpers.roundToDecimals(priceLeft - (newQuantity * buyerPrice.exchangeRate), decimals);
+				// Otherwise, add enough to cover the remaining cost
+				const newQuantity = Math.ceil(Math.min(buyerCurrencyQuantity, priceLeft / buyerPrice.exchangeRate));
+				buyerPrice.quantity += newQuantity;
+				priceLeft = Helpers.roundToDecimals(priceLeft - (newQuantity * buyerPrice.exchangeRate), decimals);
 
-					if (priceLeft <= 0) break;
+			}
 
-				}
-
-				if (priceLeft > 0) {
-					paymentData.finalPrices = paymentData.finalPrices.sort((a, b) => b.exchangeRate - a.exchangeRate);
-				} else {
-					break;
-				}
+			if (priceLeft > 0) {
+				paymentData.canBuy = false;
+				const reason = (buyer === merchant ? "TheyCantAfford" : "YouCantAfford");
+				paymentData.reasons.push([`ITEM-PILES.Applications.TradeMerchantItem.${reason}`]);
 			}
 
 			paymentData.finalPrices = paymentData.finalPrices.sort((a, b) => b.exchangeRate - a.exchangeRate);
 
 			// Since the change will be negative, we'll need to flip it, since this is what we'll get back
-			let change = Math.abs(priceLeft);
+			let change = priceLeft < 0 ? Math.abs(priceLeft) : 0;
 
 			for (const currency of currencies) {
 
