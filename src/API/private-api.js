@@ -231,7 +231,9 @@ export default class PrivateAPI {
 		if (hookResult === false) return false; // Call pre-hook to allow user to interrupt it
 
 		if (holderMoves.length) await targetActor.updateEmbeddedDocuments("Item", holderMoves);
-		const { itemDeltas } = await transaction.commit(); // Actually add the items to the actor
+		const saved = await this._commitTransactions([transaction], userId);
+		if (!saved) return false;
+		const { itemDeltas } = saved[0];
 
 		await ItemPileSocket.callHook(CONSTANTS.HOOKS.ITEM.ADD, targetUuid, itemDeltas, userId, interactionId);
 
@@ -266,7 +268,9 @@ export default class PrivateAPI {
 		const hookResult = Helpers.hooks.call(CONSTANTS.HOOKS.ITEM.PRE_REMOVE, targetActor, itemsToUpdate, itemsToDelete, interactionId);
 		if (hookResult === false) return false;
 
-		const { itemDeltas } = await transaction.commit();
+		const saved = await this._commitTransactions([transaction], userId);
+		if (!saved) return false;
+		const { itemDeltas } = saved[0];
 
 		await ItemPileSocket.callHook(CONSTANTS.HOOKS.ITEM.REMOVE, targetUuid, itemDeltas, userId, interactionId);
 
@@ -331,8 +335,9 @@ export default class PrivateAPI {
 		const hookResult = Helpers.hooks.call(CONSTANTS.HOOKS.ITEM.PRE_TRANSFER, sourceActor, sourceUpdates, targetActor, targetUpdates, interactionId);
 		if (hookResult === false) return false;
 
-		await sourceTransaction.commit();
-		const { itemDeltas } = await targetTransaction.commit();
+		const saved = await this._commitTransactions([sourceTransaction, targetTransaction], userId);
+		if (!saved) return false;
+		const { itemDeltas } = saved[1];
 
 		await ItemPileSocket.callHook(CONSTANTS.HOOKS.ITEM.TRANSFER, sourceUuid, targetUuid, itemDeltas, userId, interactionId);
 
@@ -396,8 +401,9 @@ export default class PrivateAPI {
 		const hookResult = Helpers.hooks.call(CONSTANTS.HOOKS.ITEM.PRE_TRANSFER_ALL, sourceActor, sourceUpdates, targetActor, targetUpdates, userId);
 		if (hookResult === false) return false;
 
-		await sourceTransaction.commit();
-		const { itemDeltas } = await targetTransaction.commit();
+		const saved = await this._commitTransactions([sourceTransaction, targetTransaction], userId);
+		if (!saved) return false;
+		const { itemDeltas } = saved[1];
 
 		await ItemPileSocket.callHook(CONSTANTS.HOOKS.ITEM.TRANSFER_ALL, sourceUuid, targetUuid, itemDeltas, userId, interactionId);
 
@@ -448,7 +454,9 @@ export default class PrivateAPI {
 		const hookResult = Helpers.hooks.call(CONSTANTS.HOOKS.CURRENCY.PRE_UPDATE, targetActor, documentChanges, itemsToCreate, itemsToUpdate, interactionId);
 		if (hookResult === false) return false; // Call pre-hook to allow user to interrupt it
 
-		const { itemDeltas, attributeDeltas, currencyDeltas } = await transaction.commit(); // Actually update the items to the actor
+		const saved = await this._commitTransactions([transaction], userId);
+		if (!saved) return false;
+		const { itemDeltas, attributeDeltas, currencyDeltas } = saved[0];
 
 		await ItemPileSocket.callHook(CONSTANTS.HOOKS.CURRENCY.UPDATE, targetUuid, itemDeltas, attributeDeltas, userId, interactionId, currencyDeltas);
 
@@ -490,7 +498,9 @@ export default class PrivateAPI {
 		const hookResult = Helpers.hooks.call(CONSTANTS.HOOKS.CURRENCY.PRE_ADD, targetActor, documentChanges, itemsToCreate, itemsToUpdate, interactionId);
 		if (hookResult === false) return false; // Call pre-hook to allow user to interrupt it
 
-		const { itemDeltas, attributeDeltas, currencyDeltas } = await transaction.commit(); // Actually add the items to the actor
+		const saved = await this._commitTransactions([transaction], userId);
+		if (!saved) return false;
+		const { itemDeltas, attributeDeltas, currencyDeltas } = saved[0];
 
 		await ItemPileSocket.callHook(CONSTANTS.HOOKS.CURRENCY.ADD, targetUuid, itemDeltas, attributeDeltas, userId, interactionId, currencyDeltas);
 
@@ -540,7 +550,9 @@ export default class PrivateAPI {
 		const hookResult = Helpers.hooks.call(CONSTANTS.HOOKS.CURRENCY.PRE_REMOVE, targetActor, documentChanges, itemsToUpdate, interactionId, itemsToDelete);
 		if (hookResult === false) return false; // Call pre-hook to allow user to interrupt it
 
-		const { itemDeltas, attributeDeltas, currencyDeltas } = await transaction.commit(); // Actually add the items to the actor
+		const saved = await this._commitTransactions([transaction], userId);
+		if (!saved) return false;
+		const { itemDeltas, attributeDeltas, currencyDeltas } = saved[0];
 
 		await ItemPileSocket.callHook(CONSTANTS.HOOKS.CURRENCY.REMOVE, targetUuid, itemDeltas, attributeDeltas, userId, interactionId, currencyDeltas);
 
@@ -603,8 +615,9 @@ export default class PrivateAPI {
 		const hookResult = Helpers.hooks.call(CONSTANTS.HOOKS.CURRENCY.PRE_TRANSFER, sourceActor, sourceUpdates, targetActor, targetUpdates, interactionId);
 		if (hookResult === false) return false;
 
-		await sourceTransaction.commit();
-		const { itemDeltas, attributeDeltas, currencyDeltas } = await targetTransaction.commit();
+		const saved = await this._commitTransactions([sourceTransaction, targetTransaction], userId);
+		if (!saved) return false;
+		const { itemDeltas, attributeDeltas, currencyDeltas } = saved[1];
 
 		await ItemPileSocket.callHook(CONSTANTS.HOOKS.CURRENCY.TRANSFER, sourceUuid, targetUuid, itemDeltas, attributeDeltas, userId, interactionId, currencyDeltas);
 
@@ -672,8 +685,9 @@ export default class PrivateAPI {
 		const hookResult = Helpers.hooks.call(CONSTANTS.HOOKS.CURRENCY.PRE_TRANSFER_ALL, sourceActor, sourceUpdates, targetActor, targetUpdates, interactionId);
 		if (hookResult === false) return false;
 
-		await sourceTransaction.commit();
-		const { itemDeltas, attributeDeltas, currencyDeltas } = await targetTransaction.commit();
+		const saved = await this._commitTransactions([sourceTransaction, targetTransaction], userId);
+		if (!saved) return false;
+		const { itemDeltas, attributeDeltas, currencyDeltas } = saved[1];
 
 		await ItemPileSocket.callHook(CONSTANTS.HOOKS.CURRENCY.TRANSFER_ALL, sourceUuid, targetUuid, itemDeltas, attributeDeltas, userId, interactionId, currencyDeltas);
 
@@ -720,7 +734,9 @@ export default class PrivateAPI {
 		const hookResult = Helpers.hooks.call(CONSTANTS.HOOKS.ATTRIBUTE.PRE_SET, targetDocument, changes.documentChanges, interactionId, changes);
 		if (hookResult === false) return false;
 
-		const committed = await transaction.commit();
+		const saved = await this._commitTransactions([transaction], userId);
+		if (!saved) return false;
+		const committed = saved[0];
 		const attributeDeltas = { ...committed.attributeDeltas, ...committed.currencyDeltas };
 
 		await ItemPileSocket.callHook(CONSTANTS.HOOKS.ATTRIBUTE.SET, targetUuid, attributeDeltas, userId, interactionId);
@@ -755,7 +771,9 @@ export default class PrivateAPI {
 		const hookResult = Helpers.hooks.call(CONSTANTS.HOOKS.ATTRIBUTE.PRE_ADD, targetDocument, changes.documentChanges, interactionId, changes);
 		if (hookResult === false) return false;
 
-		const committed = await transaction.commit();
+		const saved = await this._commitTransactions([transaction], userId);
+		if (!saved) return false;
+		const committed = saved[0];
 		const attributeDeltas = { ...committed.attributeDeltas, ...committed.currencyDeltas };
 
 		await ItemPileSocket.callHook(CONSTANTS.HOOKS.ATTRIBUTE.ADD, targetUuid, attributeDeltas, userId, interactionId);
@@ -792,7 +810,9 @@ export default class PrivateAPI {
 		const hookResult = Helpers.hooks.call(CONSTANTS.HOOKS.ATTRIBUTE.PRE_REMOVE, targetDocument, changes.documentChanges, interactionId, changes);
 		if (hookResult === false) return false;
 
-		const committed = await transaction.commit();
+		const saved = await this._commitTransactions([transaction], userId);
+		if (!saved) return false;
+		const committed = saved[0];
 		const attributeDeltas = { ...committed.attributeDeltas, ...committed.currencyDeltas };
 
 		await ItemPileSocket.callHook(CONSTANTS.HOOKS.ATTRIBUTE.REMOVE, targetUuid, attributeDeltas, userId, interactionId);
@@ -839,8 +859,9 @@ export default class PrivateAPI {
 		const hookResult = Helpers.hooks.call(CONSTANTS.HOOKS.ATTRIBUTE.PRE_TRANSFER, sourceDocument, sourceUpdates.documentChanges, targetDocument, targetUpdates.documentChanges, interactionId, sourceUpdates, targetUpdates);
 		if (hookResult === false) return false;
 
-		await sourceTransaction.commit();
-		const committed = await targetTransaction.commit();
+		const saved = await this._commitTransactions([sourceTransaction, targetTransaction], userId);
+		if (!saved) return false;
+		const committed = saved[1];
 		const attributeDeltas = { ...committed.attributeDeltas, ...committed.currencyDeltas };
 
 		await ItemPileSocket.executeForEveryone(ItemPileSocket.HANDLERS.CALL_HOOK, CONSTANTS.HOOKS.ATTRIBUTE.TRANSFER, sourceUuid, targetUuid, attributeDeltas, userId, interactionId);
@@ -917,8 +938,9 @@ export default class PrivateAPI {
 		const hookResult = Helpers.hooks.call(CONSTANTS.HOOKS.ATTRIBUTE.PRE_TRANSFER_ALL, sourceDocument, sourceUpdates.documentChanges, targetDocument, targetUpdates.documentChanges, interactionId);
 		if (hookResult === false) return false;
 
-		await sourceTransaction.commit();
-		const { attributeDeltas } = await targetTransaction.commit();
+		const saved = await this._commitTransactions([sourceTransaction, targetTransaction], userId);
+		if (!saved) return false;
+		const { attributeDeltas } = saved[1];
 
 		await ItemPileSocket.callHook(CONSTANTS.HOOKS.ATTRIBUTE.TRANSFER_ALL, sourceUuid, targetUuid, attributeDeltas, userId, interactionId);
 
@@ -978,8 +1000,9 @@ export default class PrivateAPI {
 		const hookResult = Helpers.hooks.call(CONSTANTS.HOOKS.PRE_TRANSFER_EVERYTHING, sourceActor, sourceUpdates, targetActor, targetUpdates, interactionId);
 		if (hookResult === false) return false;
 
-		await sourceTransaction.commit();
-		const { itemDeltas, attributeDeltas, currencyDeltas } = await targetTransaction.commit();
+		const saved = await this._commitTransactions([sourceTransaction, targetTransaction], userId);
+		if (!saved) return false;
+		const { itemDeltas, attributeDeltas, currencyDeltas } = saved[1];
 
 		await ItemPileSocket.executeForEveryone(ItemPileSocket.HANDLERS.CALL_HOOK, CONSTANTS.HOOKS.TRANSFER_EVERYTHING, sourceUuid, targetUuid, itemDeltas, attributeDeltas, userId, interactionId, currencyDeltas);
 
@@ -1058,8 +1081,9 @@ export default class PrivateAPI {
 		const hookResult = Helpers.hooks.call(CONSTANTS.HOOKS.PRE_TRANSFER_EVERYTHING, sourceActors, sourceUpdates, targetActor, targetUpdates, interactionId);
 		if (hookResult === false) return false;
 
-		await Promise.allSettled(sourceTransactions.map(data => data.transaction.commit()));
-		const { itemDeltas, attributeDeltas, currencyDeltas } = await targetTransaction.commit();
+		const saved = await this._commitTransactions([...sourceTransactions.map(data => data.transaction), targetTransaction], userId);
+		if (!saved) return false;
+		const { itemDeltas, attributeDeltas, currencyDeltas } = saved.at(-1);
 
 		if (targetItemPileFlags) {
 			const flags = PileUtilities.cleanFlagData(foundry.utils.mergeObject(PileUtilities.getActorFlagData(targetActor), targetItemPileFlags));
@@ -1105,6 +1129,28 @@ export default class PrivateAPI {
 			itemsTransferred: itemDeltas, attributesTransferred: attributeDeltas, deletedTokens: tokensToDelete
 		};
 
+	}
+
+	/**
+	 * Saves the transactions together (Transaction.commitAll). When a document refuses one of its new items, nothing is
+	 * saved, and the user who asked is told which items were refused.
+	 *
+	 * @returns {Promise<Array<object>|false>}   Each transaction's deltas, in order
+	 */
+	static async _commitTransactions(transactions, userId) {
+		const results = await Transaction.commitAll(transactions);
+		if (results) return results;
+		const refusing = transactions.find(transaction => transaction.refused.length);
+		const data = {
+			actor: refusing.document.name,
+			items: [...new Set(refusing.refused.map(item => item.name))].join(", ")
+		};
+		if (!userId || userId === game.user.id) {
+			Helpers.custom_warning(game.i18n.format("ITEM-PILES.Errors.ItemsRefused", data), true);
+		} else {
+			ItemPileSocket.executeAsUser(ItemPileSocket.HANDLERS.WARN_USER, userId, "ITEM-PILES.Errors.ItemsRefused", data);
+		}
+		return false;
 	}
 
 	static async _commitDocumentChanges(documentUuid, {
@@ -2402,11 +2448,10 @@ export default class PrivateAPI {
 		const hookResult = Helpers.hooks.call(CONSTANTS.HOOKS.PILE.PRE_SPLIT_INVENTORY, itemPileActor, preparedData, actorPreparedData, userId, instigator);
 		if (hookResult === false) return false;
 
-		const pileDeltas = await tempPileTransaction.commit();
-		const actorDeltas = {};
-		for (const [uuid, transaction] of transactionMap) {
-			actorDeltas[uuid] = await transaction.commit();
-		}
+		const saved = await this._commitTransactions([tempPileTransaction, ...transactionMap.map(entry => entry[1])], userId);
+		if (!saved) return false;
+		const [pileDeltas, ...savedActorDeltas] = saved;
+		const actorDeltas = Object.fromEntries(transactionMap.map((entry, index) => [entry[0], savedActorDeltas[index]]));
 
 		await SharingUtilities.clearItemPileSharingData(itemPileActor);
 
@@ -2668,8 +2713,9 @@ export default class PrivateAPI {
 		const hookResult = Helpers.hooks.call(CONSTANTS.HOOKS.ITEM.PRE_TRADE, sellingActor, sellerUpdates, buyingActor, buyerUpdates, userId, interactionId);
 		if (hookResult === false) return false;
 
-		const sellerTransactionData = await sellerTransaction.commit();
-		const buyerTransactionData = await buyerTransaction.commit();
+		const saved = await this._commitTransactions([sellerTransaction, buyerTransaction], userId);
+		if (!saved) return false;
+		const [sellerTransactionData, buyerTransactionData] = saved;
 
 		const itemPileActorUuid = sellerIsMerchant ? sellerUuid : buyerUuid;
 

@@ -113,6 +113,8 @@ export default class Transaction {
 		this.currencyDeltas = new Map();
 		this.ownCurrencyDeltas = new Map();
 		this.payload = null;
+		this.created = [];
+		this.refused = [];
 	}
 
 	getAttributeValueRecord(path) {
@@ -693,23 +695,72 @@ export default class Transaction {
 		return update;
 	}
 
+	/**
+	 * Saves the changes. Resolves to false, with nothing saved, when the document refuses one of its new items.
+	 */
 	async commit() {
+		const [committed] = await Transaction.commitAll([this]) || [false];
+		return committed;
+	}
+
+	/**
+	 * Saves several transactions as one: every new item is created first, and when a document refuses one, the items
+	 * already created are deleted and nothing else is saved. Systems and modules refuse an item by preventing its
+	 * creation, which leaves it out of what Foundry created. Resolves to each transaction's deltas, or false; the
+	 * refusing transactions list their refused items in `refused`.
+	 */
+	static async commitAll(transactions) {
+		for (const transaction of transactions) {
+			await transaction.commitCreations();
+		}
+		if (transactions.some(transaction => transaction.refused.length)) {
+			for (const transaction of transactions) {
+				await transaction.undoCreations();
+			}
+			return false;
+		}
+		const results = [];
+		for (const transaction of transactions) {
+			results.push(await transaction.commitChanges());
+		}
+		return results;
+	}
+
+	async saveChanges(changes) {
+		const documentUuid = Utilities.getUuid(this.document);
+		return this.document.isOwner
+			? PrivateAPI._commitDocumentChanges(documentUuid, changes)
+			: ItemPileSocket.executeAsGM(ItemPileSocket.HANDLERS.COMMIT_DOCUMENT_CHANGES, documentUuid, changes);
+	}
+
+	async commitCreations() {
+		const { itemsToCreate } = this.prepare();
+		this.created = itemsToCreate.length ? await this.saveChanges({ itemsToCreate }) : [];
+		if (!Array.isArray(this.created)) {
+			this.created = [];
+			throw Helpers.custom_error(`Transaction | Could not create the new items on ${this.document.name}`, false);
+		}
+		const createdIds = new Set(this.created.map(item => item._id));
+		this.refused = itemsToCreate.filter(item => item._id && !createdIds.has(item._id));
+	}
+
+	async undoCreations() {
+		if (!this.created?.length) return;
+		await this.saveChanges({ itemsToDelete: this.created.map(item => item._id) });
+		this.created = [];
+	}
+
+	async commitChanges() {
 
 		const payload = this.prepare();
-		const changes = {
+		await this.saveChanges({
 			documentChanges: payload.documentChanges,
 			itemsToUpdate: payload.itemsToUpdate,
-			itemsToDelete: payload.itemsToDelete,
-			itemsToCreate: payload.itemsToCreate
-		};
-
-		const documentUuid = Utilities.getUuid(this.document);
-		const itemsCreated = this.document.isOwner
-			? await PrivateAPI._commitDocumentChanges(documentUuid, changes)
-			: await ItemPileSocket.executeAsGM(ItemPileSocket.HANDLERS.COMMIT_DOCUMENT_CHANGES, documentUuid, changes);
+			itemsToDelete: payload.itemsToDelete
+		});
 
 		const changedItemDeltas = payload.itemDeltas.map(delta => ({ ...delta, item: foundry.utils.deepClone(delta.item) }));
-		const createdItemDeltas = itemsCreated
+		const createdItemDeltas = this.created
 			.map(item => {
 				const wholeItem = PileUtilities.canItemStack(item, this.document) || PileUtilities.isCurrencyHolder(item);
 				const quantity = wholeItem ? Utilities.getItemQuantity(item) : 1;

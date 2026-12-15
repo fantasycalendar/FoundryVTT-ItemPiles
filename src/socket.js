@@ -18,6 +18,7 @@ export default class ItemPileSocket {
 		TOGGLE_HOOKS: "toggleHooks",
 		GM_REQUEST: "gmRequest",
 		ACKNOWLEDGE_REQUEST: "acknowledgeRequest",
+		WARN_USER: "warnUser",
 
 		/**
 		 * Chat messages
@@ -101,6 +102,7 @@ export default class ItemPileSocket {
 
 	static BINDINGS = {
 		[this.HANDLERS.CALL_HOOK]: (hook, response, ...args) => callHook(hook, response, ...args),
+		[this.HANDLERS.WARN_USER]: (key, data) => Helpers.custom_warning(game.i18n.format(key, data), true),
 
 		// Runs a player's request on the GM, telling the player it has started so they can wait for the result.
 		[this.HANDLERS.GM_REQUEST]: function (requestId, handler, ...args) {

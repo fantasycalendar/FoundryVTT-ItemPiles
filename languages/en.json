@@ -35,6 +35,7 @@
       "CreatedJournal": "Created the Item Piles Vault Log journal."
     },
     "Errors": {
+      "ItemsRefused": "{actor} can't hold {items}",
       "DisallowedItemDrop": "You cannot drop \"{type}\" items",
       "DisallowedItemTrade": "You cannot trade \"{type}\" items",
       "DisallowedItemSell": "This merchant does not accept \"{type}\" items",
