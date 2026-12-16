@@ -35,17 +35,21 @@
       "CreatedJournal": "Criado Diário de Registro de Cofre do Item Piles."
     },
     "Errors": {
+      "ItemsRefused": "{actor} não pode carregar {items}",
       "DisallowedItemDrop": "Você não pode descartar itens \"{type}\"",
       "DisallowedItemTrade": "Você não pode negociar itens \"{type}\"",
       "DisallowedItemSell": "Este comerciante não aceita itens \"{type}\"",
       "NoSourceDrop": "Você não pode descartar itens da barra de itens, a menos que seja um Mestre.",
       "PileTooFar": "Você está muito longe para interagir com esta pilha.",
       "NoTokenFound": "Não foi possível encontrar um token ou personagem que represente você.",
-      "PileLocked": "Este recipiente está trancado e não pode ser aberto. Você não pode soltar itens nele.",
-      "DropNoToken": "Você não tem um token nesta cena, então não pode soltar nenhum item aqui.",
+      "PileLocked": "Este recipiente está trancado e não pode ser aberto. Você não pode descartar itens nele.",
+      "DropNoToken": "Você não tem um token nesta cena, então não pode descartar nenhum item aqui.",
       "NoVaultAccess": "Você não tem permissão para visualizar este cofre.",
       "NoVaultAccessActor": "{actor_name} não tem permissão para visualizar este cofre.",
-      "ItemNoQuantity": "{item_name} tem quantidade 0, então você não pode transferir este item!"
+      "ItemNoQuantity": "{item_name} tem quantidade 0, então você não pode transferir este item!",
+      "NothingToHold": "{actor} não tem {holder} para guardar {currency}.",
+      "MerchantDoesntSell": "{merchant} não vende {item}.",
+      "MerchantDoesntBuy": "{merchant} não compra {item}."
     },
     "Warnings": {
       "NoGMsConnected": "AVISO - Nenhum Mestre conectado - O Item Piles requer um Mestre conectado para que os jogadores possam utilizar a maioria das funcionalidades do módulo.",
@@ -59,12 +63,12 @@
       "VaultFull": "Este item não cabe neste cofre!",
       "CantSortVault": "Falha ao organizar itens - ou há muitos itens, ou algo deu errado",
       "VaultItemNotExpander": "Este item não é um expansor de cofre",
-      "DroppedIsNotItem": "Você não pode soltar documentos do tipo \"{type}\" nesta pilha de itens!",
-      "DroppedFolderNotSupported": "Você não pode soltar pastas contendo o tipo \"{type}\" nesta pilha de itens!",
-      "ItemPileInvalidItemDropped": "Você não pode soltar este tipo de item nesta pilha de itens!",
-      "VaultSameItemOrigin": "Você não pode soltar itens no cofre que se originam do próprio cofre!",
-      "VaultNoGmItemSidebar": "Apenas Mestres podem soltar itens da barra lateral!",
-      "NoMerchantOwnership": "Você precisa ser proprietário do ator deste comerciante para soltar itens nele. Peça ao seu Mestre para conceder essa permissão.",
+      "DroppedIsNotItem": "Você não pode descartar documentos do tipo \"{type}\" nesta pilha de itens!",
+      "DroppedFolderNotSupported": "Você não pode descartar pastas contendo o tipo \"{type}\" nesta pilha de itens!",
+      "ItemPileInvalidItemDropped": "Você não pode descartar este tipo de item nesta pilha de itens!",
+      "VaultSameItemOrigin": "Você não pode descartar itens no cofre que se originam do próprio cofre!",
+      "VaultNoGmItemSidebar": "Apenas Mestres podem descartar itens da barra lateral!",
+      "NoMerchantOwnership": "Você precisa ser proprietário do ator deste comerciante para descartar itens nele. Peça ao seu Mestre para conceder essa permissão.",
       "LogEmpty": "O log para \"{actor_name}\" está vazio e não tem nada para exportar"
     },
     "Inspect": {
@@ -85,7 +89,8 @@
       "SplitAll": "Dividir em {num_players}",
       "SplitItems": "Dividir itens em {num_players}",
       "SplitCurrencies": "Dividir moedas em {num_players}",
-      "SplitNoPlayers": "Nenhum personagem foi encontrado para dividir o conteúdo."
+      "SplitNoPlayers": "Nenhum personagem foi encontrado para dividir o conteúdo.",
+      "SplitNothingToHold": "Nada para guardar {currency}: {names}"
     },
     "Trade": {
       "Title": "Item Piles: Negociação",
@@ -139,6 +144,7 @@
         "Someone": "Um dos usuários fechou a janela de negociação, então a negociação foi cancelada."
       },
       "Disconnected": "Um dos usuários foi desconectado, então a negociação foi cancelada.",
+      "OfferLowered": "O valor da oferta foi reduzido para a quantia que {actor_name} tem fora de {item_name}.",
       "UserCharacterWarning": "Você escolheu o ator \"{actor_name}\" que é o personagem atribuído ao jogador \"{player_name}\".<br><br>Tem certeza que deseja fazer isso?",
       "UserActiveCharacterWarning": "Você escolheu o ator \"{actor_name}\" que é o personagem atribuído ao jogador \"{player_name}\", que está <strong>ativo</strong>.<br><br>Tem certeza que deseja fazer isso?",
       "ActorOwnerWarning": "Você não possui este ator, então não pode negociar com ele."
@@ -280,6 +286,24 @@
         "Title": "Limpar Todos Serviços do Ator",
         "Content": "Isso limpará todos os serviços do comerciante. Tem certeza que deseja fazer isso?"
       },
+      "ItemHoldsMoney": {
+        "GiveTitle": "Entregar Item",
+        "DropTitle": "Descartar Item",
+        "DepositTitle": "Depositar Item",
+        "TradeTitle": "Oferecer Item",
+        "GiveQuestion": "Entregar {item_name} a {target_name}?",
+        "DropQuestion": "Descartar {item_name}?",
+        "DepositQuestion": "Depositar {item_name} em {target_name}?",
+        "TradeQuestion": "Oferecer {item_name} a {target_name}?",
+        "Holds": "Isso contém {money}.",
+        "ItemHolds": "{item_name} contém {money}.",
+        "RowHolds": "Contém {money}.",
+        "Give": "Entregar",
+        "Drop": "Descartar",
+        "Deposit": "Depositar",
+        "Trade": "Oferecer",
+        "Keep": "Manter"
+      },
       "GiveItemUserNotActive": {
         "Title": "Dando Item",
         "Content": "\"{actor_name}\" pertence ao jogador \"{user_name}\" mas ele não está ativo, então você não pode dar este item a ele."
@@ -328,11 +352,11 @@
     },
     "Applications": {
       "DropItem": {
-        "Title": "Soltando Item",
-        "Header": "Você está soltando: {item_name}",
+        "Title": "Descartando Item",
+        "Header": "Você está descartando: {item_name}",
         "Content": "Você está adicionando este item à pilha de itens \"{target_name}\".",
-        "ContentMultipleQuantity": "Você tem {quantity} deste item. Quantos você quer soltar?",
-        "ContentInfiniteQuantity": "Quantos você quer soltar?",
+        "ContentMultipleQuantity": "Você tem {quantity} deste item. Quantos você quer descartar?",
+        "ContentInfiniteQuantity": "Quantos você quer descartar?",
         "Submit": "Adicionar à pilha",
         "SubmitNoTarget": "Criar nova pilha"
       },
@@ -376,7 +400,7 @@
         "Submit": "Enviar"
       },
       "DropCurrencies": {
-        "Title": "Soltando Moedas",
+        "Title": "Descartando Moedas",
         "Content": "Você pode adicionar as seguintes moedas a esta pilha de itens:",
         "NoCurrency": "{actor_name} não tem moedas válidas.",
         "Submit": "Adicionar"
@@ -434,12 +458,27 @@
         "Icon": "Ícone",
         "AddNew": "Adicionar nova moeda",
         "CreateNew": "Solte um item ou clique no botão de adição para começar!",
-        "Drop": "Solte para adicionar"
+        "Drop": "Solte para adicionar",
+        "Actor": "Ator",
+        "ItemPath": "Caminho do Item",
+        "ItemPathHint": "Caminho da propriedade que armazena a quantidade desta moeda nesses itens, como system.currency.gp.",
+        "KeptOn": "Mantido Em",
+        "KeptOnExplanation": "\"Mantido Em\" lista onde cada moeda é guardada, seja no ator ou em itens configurados como \"Armazenadores de Moedas\". Ao gastar dinheiro, os valores são retirados dos locais na ordem exibida. O dinheiro recebido vai para o primeiro local que pode armazená-lo.",
+        "ItemStacks": "Pilhas de Itens",
+        "AddStore": "Adicionar Local de Armazenamento",
+        "Reorder": "Arrastar para Reordenar",
+        "RemoveStore": "Remover",
+        "ErrorStoreHolderMissing": "\"{holder}\" não está na lista de \"Armazenadores de Moedas\" para {currency}. Remova essa entrada de \"Mantido Em\".",
+        "ErrorStorePath": "{currency} precisa de um caminho de item em {holder}.",
+        "ErrorDataPath": "{currency} precisa de um caminho de dados.",
+        "ErrorCurrencyKey": "{currency} precisa de uma chave.",
+        "ErrorKeyRepeated": "{currency} e {other} usam \"{key}\". Altere uma delas.",
+        "ErrorStoresInvalid": "{currency} tem uma configuração inválida de \"Manter Em\". Configure novamente seu \"Manter Em\"."
       },
       "SecondaryCurrenciesEditor": {
         "Title": "Editor de Moedas Secundárias do Item Piles",
         "TitleActor": "Editor de Moedas Secundárias do Item Piles: {actor_name}",
-        "Explanation": "Aqui você pode definir quais moedas secundárias podem ser retiradas e soltas por personagens."
+        "Explanation": "Aqui você pode definir quais moedas secundárias podem ser retiradas e descartadas por personagens."
       },
       "ItemEditor": {
         "Title": "Editor de Itens do Item Piles: {item_name}",
@@ -521,6 +560,31 @@
           "PriceModifierTitle": "Modificadores Preço de Compra e Venda",
           "PriceModifierExplanation": "Isto configura os modificadores para o custo deste item quando comprado e vendido. Isso multiplica o preço base do item antes de qualquer outro modificador de preço. Se o modificador do preço de venda do comerciante for 50%, o modificador do preço de venda do item teria que ser 200% para anular o modificador do comerciante."
         }
+      },
+      "CurrencyHoldersEditor": {
+        "Title": "Editor de Armazenadores de Moedas do Item Piles",
+        "Explanation": "Defina os tipos de itens que podem guardar dinheiro, como os recipientes. Na coluna \"Mantido Em\" do editor de \"Moedas\", escolha quais moedas cada tipo pode guardar. As quantias são editadas nos próprios itens.",
+        "Name": "Nome",
+        "ExplanationSmallFilters": "Um item pertence a esse tipo quando, em cada linha de filtro, o valor da propriedade no caminho indicado corresponde a um dos valores listados. Por exemplo, o caminho de propriedade \"type\" com o filtro \"container\" corresponde a todos os recipientes.",
+        "ItemToCreate": "Item a Criar",
+        "ItemToCreateHint": "Quando um personagem recebe dinheiro e não tem nenhum item desse tipo, uma cópia deste item é criada para ele. Isso ocorre em uma ação de um Mestre, em uma negociação com um Mestre ou em uma transação com um comerciante que não pertence a nenhum jogador. Também ocorre em uma ação do próprio jogador quando a opção \"Jogadores Podem Criar\" estiver ativada.",
+        "DropItem": "Solte um Item Aqui",
+        "OnlyItems": "Apenas itens podem ser soltos aqui.",
+        "StoresCurrency": "Estes itens armazenam {currency}. Antes de excluí-lo, o remova de \"Mantido Em\" no editor de \"Moedas\".",
+        "DeleteWhenSpent": "Excluir Quando Vazio",
+        "DeleteWhenSpentHint": "Quando esta opção está ativada, o item é excluído assim que todo o seu dinheiro é gasto e não resta nada guardado nele.",
+        "PlayersCreate": "Jogadores Podem Criar",
+        "PlayersCreateHint": "Quando esta opção está ativada, o jogador que recebe dinheiro em seu próprio personagem recebe também um novo item desse tipo caso o personagem ainda não tenha nenhum.",
+        "NotSoldByMerchants": "Não Vendido por Comerciantes",
+        "NotSoldByMerchantsHint": "Quando esta opção está ativada, os comerciantes não vendem estes itens. No inventário de um comerciante, estes itens guardam o dinheiro do próprio comerciante.",
+        "NotBoughtByMerchants": "Não Comprado por Comerciantes",
+        "NotBoughtByMerchantsHint": "Quando esta opção está ativada, os personagens não podem vender estes itens a comerciantes, mesmo que estejam dentro de um recipiente.",
+        "IgnoresCurrencyItems": "Ignorar Itens de Moeda no Interior",
+        "IgnoresCurrencyItemsHint": "Quando esta opção está ativada, os itens de moeda colocados dentro destes recipientes não são contabilizados como dinheiro.",
+        "AddKind": "Adicionar Armazenador de Moedas",
+        "NoKinds": "Clique no botão de mais (+) para adicionar um armazenador de moedas.",
+        "ErrorNoFilter": "Adicione pelo menos uma linha de filtro.",
+        "ErrorFilterIncomplete": "Cada linha de filtro precisa de um caminho de propriedade e de pelo menos um valor."
       },
       "FilterEditor": {
         "Title": "Editor de Filtros do Item Piles",
@@ -802,6 +866,8 @@
     "Chat": {
       "Pickup": "{name} pegou os seguintes itens:",
       "Split": "O conteúdo de uma pilha de itens foi dividido entre {num_players} jogadores, e cada um recebeu:",
+      "SplitNotSplit": "Sem divisão: {currency}. Nada para guardar: {names}.",
+      "CurrencyHoldersSetUp": "O dinheiro em {holders} agora conta como dinheiro de seu proprietário. Para alterar isso, acesse \"Armazenadores de Moedas\" nas \"Configurações Específicas do Sistema\" do Item Piles.",
       "TradeComplete": "{party_1} e {party_2} concluíram uma negociação.",
       "TradeStarted": "{party_1} e {party_2} começaram uma negociação.",
       "TradeStartedButton": "Clique no botão abaixo para assistir:",
@@ -810,6 +876,7 @@
       "PrivateTrade": "Negociação Privada",
       "ExpandTrade": "Ver detalhes completos da negociação",
       "MerchantTraded": "{name} comprou os seguintes itens de {merchant}:",
+      "MerchantSold": "{name} vendeu as seguintes coisas para {merchant}:",
       "GaveItems": "{source} deu alguns itens para {target}:"
     },
     "VaultLog": {
@@ -869,6 +936,12 @@
         "Label": "Configurar Moedas Secundárias",
         "Hint": "Esta configuração define moedas secundárias, semelhantes, mas separadas das moedas normais. Estas não podem ter taxas de câmbio ou ser divididas em outras moedas personalizadas."
       },
+      "CurrencyHolders": {
+        "Title": "Armazenadores de Moedas",
+        "Label": "Configurar Armazenadores de Moedas",
+        "Hint": "Defina os tipos de itens que podem guardar dinheiro, como os recipientes. Em compras, vendas, trocas, saques e depósitos, o dinheiro guardado nesses itens conta como parte do saldo de seu proprietário.",
+        "Containers": "Recipientes"
+      },
       "CurrencyDecimalDigits": {
         "Title": "Dígitos Decimais de Moeda",
         "Hint": "Esta configuração define o dígito decimal mais baixo para o qual suas moedas são arredondadas. Por exemplo, num ambiente moderno com moedas modernas, '0,01' permite dois dígitos decimais. Isto não é usado se você tiver mais de uma moeda."
@@ -909,12 +982,12 @@
         "Hint": "Aqui você pode configurar as categorias de itens customizados, que são mostradas como sugestões no editor de itens."
       },
       "EnableDroppingItems": {
-        "Title": "Habilitar Soltar Itens",
-        "Hint": "Isto permite que os usuários possam soltar itens no chão para criar suas próprias pilhas de itens. Com esta opção desativada, os usuários não podem criar novas pilhas."
+        "Title": "Habilitar Descarte de Itens",
+        "Hint": "Isto permite que os usuários possam descartar itens no chão para criar suas próprias pilhas de itens. Com esta opção desativada, os usuários não podem criar novas pilhas."
       },
       "EnableGivingItems": {
         "Title": "Ativar Doação de Itens",
-        "Hint": "Isso permite que os usuários possam soltar itens em outros tokens para entregá-los. Com isso desativado, os usuários não podem dar itens a outros usuários."
+        "Hint": "Isso permite que os usuários possam descartar itens em outros tokens para entregá-los. Com isso desativado, os usuários não podem dar itens a outros usuários."
       },
       "EnableTrading": {
         "Title": "Habilitar Negociação",
