@@ -1,5 +1,5 @@
 import BasePlugin from "./base-plugin.js";
-import PrivateAPI from "../API/private-api.js";
+import ItemInteractions from "../applications/item-interactions.js";
 
 export default class Levels3dPreview extends BasePlugin {
 
@@ -8,7 +8,7 @@ export default class Levels3dPreview extends BasePlugin {
 		Hooks.on("3DCanvasConfig", (config) => {
 			config.INTERACTIONS.dropFunctions.Item = async function (event, data) {
 				canvas.tokens.activate();
-				return PrivateAPI._dropData(canvas, data);
+				return ItemInteractions._dropData(canvas, data);
 			}
 		});
 

@@ -4,6 +4,7 @@ import * as Utilities from "./helpers/utilities.js";
 import * as PileUtilities from "./helpers/pile-utilities.js";
 import ItemPileStore from "./stores/item-pile-store.js";
 import PrivateAPI from "./API/private-api.js";
+import ItemInteractions from "./applications/item-interactions.js";
 
 export default class FoundryHooks {
 
@@ -19,7 +20,7 @@ export default class FoundryHooks {
 		Helpers.hooks.on("preUpdateToken", this._onPreUpdateToken.bind(this));
 		Helpers.hooks.on("updateToken", this._onUpdateToken.bind(this));
 		Helpers.hooks.on("createToken", this._onCreateToken.bind(this))
-		Helpers.hooks.on("dropCanvasData", PrivateAPI._dropData.bind(PrivateAPI));
+		Helpers.hooks.on("dropCanvasData", ItemInteractions._dropData.bind(ItemInteractions));
 	}
 
 	/**

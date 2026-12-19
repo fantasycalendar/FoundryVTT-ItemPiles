@@ -6,6 +6,7 @@ import PrivateAPI from "./API/private-api.js";
 import TradeAPI from "./API/trade-api.js";
 import ChatAPI from "./API/chat-api.js";
 import InterfaceAPI from "./API/interface-api.js";
+import ItemInteractions from "./applications/item-interactions.js";
 
 const HANDLERS = ItemPileSocket.HANDLERS;
 
@@ -33,8 +34,8 @@ const BINDINGS = {
 	[HANDLERS.USER_CLOSED_INTERFACE]: (...args) => InterfaceTracker.userClosed(...args),
 
 	[HANDLERS.DROP_ITEMS]: (...args) => PrivateAPI._dropItems(...args),
-	[HANDLERS.GIVE_ITEMS]: (...args) => PrivateAPI._giveItems(...args),
-	[HANDLERS.GIVE_ITEMS_RESPONSE]: (...args) => PrivateAPI._giveItemsResponse(...args),
+	[HANDLERS.GIVE_ITEMS]: (...args) => ItemInteractions._giveItems(...args),
+	[HANDLERS.GIVE_ITEMS_RESPONSE]: (...args) => ItemInteractions._giveItemsResponse(...args),
 	[HANDLERS.ADD_ITEMS]: (...args) => PrivateAPI._addItems(...args),
 	[HANDLERS.REMOVE_ITEMS]: (...args) => PrivateAPI._removeItems(...args),
 	[HANDLERS.TRANSFER_ITEMS]: (...args) => PrivateAPI._transferItems(...args),

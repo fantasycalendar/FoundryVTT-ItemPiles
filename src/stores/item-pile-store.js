@@ -9,7 +9,7 @@ import { InterfaceTracker } from "../socket.js";
 import { PileAttribute, PileItem } from "./pile-item.js";
 import DropCurrencyDialog from "../applications/dialogs/drop-currency-dialog/drop-currency-dialog.js";
 import { SYSTEMS } from "../systems.js";
-import PrivateAPI from "../API/private-api.js";
+import ItemInteractions from "../applications/item-interactions.js";
 
 const __STORES__ = new Map();
 
@@ -230,7 +230,7 @@ export default class ItemPileStore {
 			Helpers.custom_warning(game.i18n.localize("ITEM-PILES.Warnings.NoMerchantOwnership"), true);
 			return;
 		}
-		return PrivateAPI._dropItem({
+		return ItemInteractions._dropItem({
 			source: source,
 			target: this.actor,
 			itemData: {
