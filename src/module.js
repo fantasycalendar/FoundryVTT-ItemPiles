@@ -10,6 +10,7 @@ import API from "./API/api.js";
 import TradeAPI from "./API/trade-api.js";
 import ChatAPI from "./API/chat-api.js";
 import PrivateAPI from "./API/private-api.js";
+import FoundryHooks from "./foundry-hooks.js";
 import * as Helpers from "./helpers/helpers.js";
 import runMigrations from "./migrations.js"
 
@@ -118,7 +119,7 @@ Hooks.once("ready", () => {
 
 		registerLibwrappers();
 
-		PrivateAPI.initialize();
+		FoundryHooks.initialize();
 		TradeAPI.initialize();
 		ChatAPI.initialize();
 
