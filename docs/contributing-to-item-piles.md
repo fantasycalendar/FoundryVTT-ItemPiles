@@ -26,11 +26,26 @@ Once that has finished running, you need to run
 
 You can now launch Foundry VTT and enable Item Piles in the module list of your world. However, every time you make a change, you will need to re-run
 `npm run build`, which can be annoying. Instead, after running build, you can run
-`npm run dev`, which will set up a hot-reload build process, which means that anytime you change any code, it will be recognized and Foundry will reload as the module rebuilds. You will need to connect to your Foundry VTT instance through a browser and through your normal IP or address, but with port
+`npm run dev`, which starts a hot-reload build process. You will need to connect to your Foundry VTT instance through a browser and through your normal IP or address, but with port
 `29999` instead of port `30000`.
 
 Once connected to (for example)
-`127.0.0.1:29999`, anytime you change any code in the module, it will refresh Foundry VTT and get you the latest Item Piles code running.
+`127.0.0.1:29999`, changes to Svelte components are applied in place, and changes to other files reload Foundry VTT with the latest Item Piles code.
+
+## Code structure
+
+The code in `src/` is split into four layers. A file imports only from its own layer or a layer below it.
+
+| Layer | Files |
+|---|---|
+| Foundation | `constants/`, `helpers/` (except `transaction.js`), `systems.js`, `socket.js`, `hotkeys.js`, `settings.js` |
+| Operations | `API/private-api.js`, `API/chat-api.js`, `helpers/transaction.js` |
+| UI | `applications/`, `stores/`, `plugins/` |
+| Wiring | `module.js`, `libwrapper.js`, `migrations.js`, `foundry-ui-overrides.js`, `foundry-hooks.js`, `socket-bindings.js`, `settings-registration.js`, `API/api.js`, `API/trade-api.js`, `API/interface-api.js` |
+
+UI code that opens another main window (inventory, merchant, vault, configuration or trading) calls `game.itempiles.API` or `game.itempiles.apps`. Small dialogs, such as the drop-item dialog, are imported directly.
+
+With this split, no Svelte component is part of an import loop, and `npm run dev` hot-reloads component changes without reloading Foundry.
 
 ## Adding system support
 
