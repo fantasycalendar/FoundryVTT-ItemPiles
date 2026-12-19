@@ -4,7 +4,7 @@ import CONSTANTS from "./constants/constants.js";
 import registerUIOverrides from "./foundry-ui-overrides.js";
 import { registerLibwrappers, registerSystemLibwrappers } from "./libwrapper.js";
 import { applySystemSpecificStyles, checkSystem, patchCurrencySettings, registerSettings, seedContainerHolders, seedVaultStyles } from "./settings.js";
-import { registerHotkeysPre } from "./hotkeys.js";
+import { registerHotkeys } from "./hotkeys.js";
 import registerSockets from "./socket-bindings.js";
 import API from "./API/api.js";
 import TradeAPI from "./API/trade-api.js";
@@ -29,7 +29,7 @@ Hooks.once("init", async () => {
 
 	//CONFIG.debug.hooks = true;
 	registerSettings();
-	registerHotkeysPre();
+	registerHotkeys();
 	registerUIOverrides();
 	setupCaches();
 	setupPlugins("init");

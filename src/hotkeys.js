@@ -40,7 +40,7 @@ export const hotkeyActionState = {
 	}
 }
 
-export function registerHotkeysPre() {
+export function registerHotkeys() {
 
 	game.keybindings.register(CONSTANTS.MODULE_NAME, HOTKEYS.FORCE_DEFAULT_SHEET, {
 		name: "Force open inventory modifier",
