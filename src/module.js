@@ -4,12 +4,11 @@ import CONSTANTS from "./constants/constants.js";
 import registerUIOverrides from "./foundry-ui-overrides.js";
 import { registerLibwrappers, registerSystemLibwrappers } from "./libwrapper.js";
 import { applySystemSpecificStyles, checkSystem, patchCurrencySettings, registerSettings, seedContainerHolders, seedVaultStyles } from "./settings.js";
-import { registerHotkeysPost, registerHotkeysPre } from "./hotkeys.js";
+import { registerHotkeysPre } from "./hotkeys.js";
 import registerSockets from "./socket-bindings.js";
 import API from "./API/api.js";
 import TradeAPI from "./API/trade-api.js";
 import ChatAPI from "./API/chat-api.js";
-import PrivateAPI from "./API/private-api.js";
 import FoundryHooks from "./foundry-hooks.js";
 import * as Helpers from "./helpers/helpers.js";
 import runMigrations from "./migrations.js"
@@ -123,7 +122,6 @@ Hooks.once("ready", () => {
 		TradeAPI.initialize();
 		ChatAPI.initialize();
 
-		registerHotkeysPost();
 		initializeCompendiumCache();
 		setupPlugins("ready");
 
