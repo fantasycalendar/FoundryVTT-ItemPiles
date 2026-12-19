@@ -126,7 +126,7 @@ Hooks.once("ready", () => {
 		initializeCompendiumCache();
 		setupPlugins("ready");
 
-		ChatAPI.disablePastTradingButtons();
+		TradeAPI.disablePastTradingButtons();
 
 		Hooks.callAll(CONSTANTS.HOOKS.READY);
 
