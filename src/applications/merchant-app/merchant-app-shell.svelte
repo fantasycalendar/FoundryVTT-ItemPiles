@@ -10,7 +10,6 @@
 	import MerchantTopBar from "./MerchantTopBar.svelte";
 	import Tabs from "../components/Tabs.svelte";
 	import { get, writable } from "svelte/store";
-	import PrivateAPI from "../../API/private-api.js";
 
 	const { application } = getContext('#external');
 
