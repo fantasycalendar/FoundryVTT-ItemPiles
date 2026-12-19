@@ -1,6 +1,6 @@
 import CONSTANTS from "./constants/constants.js";
 import * as Utilities from "./helpers/utilities.js";
-import PrivateAPI from "./API/private-api.js";
+import InterfaceAPI from "./API/interface-api.js";
 import * as Helpers from "./helpers/helpers.js";
 
 export const HOTKEYS = {
@@ -100,7 +100,7 @@ export function registerHotkeysPost() {
 
 			if (clicked === token) {
 				clicked = false;
-				return PrivateAPI._itemPileClicked(token);
+				return InterfaceAPI._itemPileClicked(token);
 			}
 
 			clicked = token;

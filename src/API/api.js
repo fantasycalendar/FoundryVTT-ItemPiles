@@ -8,6 +8,7 @@ import SETTINGS from "../constants/settings.js";
 import ItemPileSocket from "../socket.js";
 import TradeAPI from "./trade-api.js";
 import PrivateAPI from "./private-api.js";
+import InterfaceAPI from "./interface-api.js";
 import { SYSTEMS } from "../systems.js";
 import ItemPileConfig from "../applications/item-pile-config/item-pile-config.js";
 import GiveItems from "../applications/dialogs/give-items-dialog/give-items-dialog.js";
@@ -2600,7 +2601,7 @@ class API {
 		}
 
 		if (userIds.length === 1 && userIds[0] === game.user.id) {
-			return PrivateAPI._renderItemPileInterface(targetUuid, {
+			return InterfaceAPI._renderItemPileInterface(targetUuid, {
 				inspectingTargetUuid, useDefaultCharacter, remote: true
 			})
 		}
@@ -2662,7 +2663,7 @@ class API {
 		}
 
 		if (userIds.length === 1 && userIds[0] === game.user.id) {
-			return PrivateAPI._unrenderItemPileInterface(targetUuid, { remote: true });
+			return InterfaceAPI._unrenderItemPileInterface(targetUuid, { remote: true });
 		}
 
 		for (const userId of userIds) {

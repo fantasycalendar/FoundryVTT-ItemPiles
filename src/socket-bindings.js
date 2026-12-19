@@ -5,6 +5,7 @@ import ItemPileSocket, { InterfaceTracker, Requests } from "./socket.js";
 import PrivateAPI from "./API/private-api.js";
 import TradeAPI from "./API/trade-api.js";
 import ChatAPI from "./API/chat-api.js";
+import InterfaceAPI from "./API/interface-api.js";
 
 const HANDLERS = ItemPileSocket.HANDLERS;
 
@@ -85,8 +86,8 @@ const BINDINGS = {
 	[HANDLERS.MERCHANT_TRADE_CHAT_MESSAGE]: (...args) => ChatAPI._outputMerchantTradeToChat(...args),
 	[HANDLERS.DISABLE_CHAT_TRADE_BUTTON]: (...args) => ChatAPI._disableTradingButton(...args),
 
-	[HANDLERS.RENDER_INTERFACE]: (...args) => PrivateAPI._renderItemPileInterface(...args),
-	[HANDLERS.UNRENDER_INTERFACE]: (...args) => PrivateAPI._unrenderItemPileInterface(...args),
+	[HANDLERS.RENDER_INTERFACE]: (...args) => InterfaceAPI._renderItemPileInterface(...args),
+	[HANDLERS.UNRENDER_INTERFACE]: (...args) => InterfaceAPI._unrenderItemPileInterface(...args),
 	[HANDLERS.RERENDER_TOKEN_HUD]: (...args) => PrivateAPI._updateTokenHud(...args),
 
 	[HANDLERS.TRADE_ITEMS]: (...args) => PrivateAPI._tradeItems(...args),
