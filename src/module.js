@@ -5,7 +5,7 @@ import registerUIOverrides from "./foundry-ui-overrides.js";
 import { registerLibwrappers, registerSystemLibwrappers } from "./libwrapper.js";
 import { applySystemSpecificStyles, checkSystem, patchCurrencySettings, registerSettings, seedContainerHolders, seedVaultStyles } from "./settings.js";
 import { registerHotkeysPost, registerHotkeysPre } from "./hotkeys.js";
-import Socket from "./socket.js";
+import registerSockets from "./socket-bindings.js";
 import API from "./API/api.js";
 import TradeAPI from "./API/trade-api.js";
 import ChatAPI from "./API/chat-api.js";
@@ -111,7 +111,7 @@ Hooks.once("ready", () => {
 			}
 		}
 
-		const socketSuccessful = Socket.initialize();
+		const socketSuccessful = registerSockets();
 		if (!socketSuccessful) {
 			throw Helpers.custom_error(`Item Piles could not initialize the 'socketlib' module, which it depends on - please reinstall it to ensure you are on a functioning version.`)
 		}
