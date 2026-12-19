@@ -1,7 +1,6 @@
 import { SvelteApplication } from '#runtime/svelte/application';
 import VaultShell from "./vault-shell.svelte";
 import * as Utilities from "../../helpers/utilities.js";
-import ItemPileConfig from "../item-pile-config/item-pile-config.js";
 import * as Helpers from "../../helpers/helpers.js";
 import UserSelectDialog from "../dialogs/user-select-dialog/user-select-dialog.js";
 import SETTINGS from "../../constants/settings.js";
@@ -139,7 +138,7 @@ export default class VaultApp extends SvelteApplication {
 					class: "item-piles-configure-pile",
 					icon: "fas fa-box-open",
 					onclick: () => {
-						ItemPileConfig.show(this.actor);
+						game.itempiles.apps.ItemPileConfig.show(this.actor);
 					}
 				},
 				...Helpers.getConfigureTokenHeaderButtons(this.tokenUuid),

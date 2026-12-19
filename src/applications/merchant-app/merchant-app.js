@@ -1,5 +1,4 @@
 import { SvelteApplication } from '#runtime/svelte/application';
-import ItemPileConfig from "../item-pile-config/item-pile-config";
 import MerchantAppShell from "./merchant-app-shell.svelte";
 import * as Helpers from "../../helpers/helpers.js";
 import UserSelectDialog from "../dialogs/user-select-dialog/user-select-dialog.js";
@@ -108,7 +107,7 @@ export default class MerchantApp extends SvelteApplication {
 					class: "item-piles-configure-pile",
 					icon: "fas fa-box-open",
 					onclick: () => {
-						ItemPileConfig.show(this.merchant);
+						game.itempiles.apps.ItemPileConfig.show(this.merchant);
 					}
 				},
 				...Helpers.getConfigureTokenHeaderButtons(this.tokenUuid)
