@@ -2,7 +2,7 @@
 
 	import { writable } from "svelte/store";
 	import * as Helpers from "../../helpers/helpers.js";
-	import { openEditor } from "../../helpers/helpers.js";
+	import { openEditor } from "../editors/index.js";
 	import SETTINGS from "../../constants/settings.js";
 
 	export let value;
