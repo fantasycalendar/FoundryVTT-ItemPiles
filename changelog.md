@@ -1,5 +1,9 @@
 # Item Piles Changelog
 
+## Version 3.4.1
+
+- Refactored some of the module's structure
+
 ## Version 3.4.0
 
 - Added support for Foundry's light or dark color scheme
