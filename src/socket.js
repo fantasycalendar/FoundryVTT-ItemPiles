@@ -30,7 +30,6 @@ export default class ItemPileSocket {
 		DELETE_PILE: "deleteItemPile",
 		TURN_INTO_PILE: "turnIntoPiles",
 		REVERT_FROM_PILE: "revertFromPiles",
-		REFRESH_PILE: "refreshItemPile",
 		SPLIT_PILE: "splitItemPileContent",
 
 		/**
