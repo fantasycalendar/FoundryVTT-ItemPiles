@@ -1,4 +1,3 @@
-import CONSTANTS from "./constants/constants.js";
 import * as Helpers from "./helpers/helpers.js";
 import { stringIsUuid } from "./helpers/utilities.js";
 import ItemPileSocket, { InterfaceTracker, Requests } from "./socket.js";
@@ -10,20 +9,19 @@ import ItemInteractions from "./applications/item-interactions.js";
 
 const HANDLERS = ItemPileSocket.HANDLERS;
 
-const BINDINGS = {
+export const BINDINGS = {
 	[HANDLERS.CALL_HOOK]: (hook, response, ...args) => callHook(hook, response, ...args),
 	[HANDLERS.WARN_USER]: (key, data) => Helpers.custom_warning(game.i18n.format(key, data), true),
 
 	// Runs a player's request on the GM, telling the player it has started so they can wait for the result.
 	[HANDLERS.GM_REQUEST]: function (requestId, handler, ...args) {
-		const senderId = this?.socketdata?.userId;
-		if (senderId && senderId !== game.user.id) {
-			ItemPileSocket.executeForUsers(HANDLERS.ACKNOWLEDGE_REQUEST, [senderId], requestId);
+		if (!this.user.isSelf) {
+			ItemPileSocket.executeForUsers(HANDLERS.ACKNOWLEDGE_REQUEST, [this.user.id], requestId);
 		}
 		return BINDINGS[handler](...args);
 	},
 	[HANDLERS.ACKNOWLEDGE_REQUEST]: function (requestId) {
-		Requests.acknowledge(requestId, this?.socketdata?.userId);
+		Requests.acknowledge(requestId, this.user.id);
 	},
 
 	[HANDLERS.TOGGLE_HOOKS]: (toggle) => {
@@ -108,14 +106,14 @@ async function callHook(hook, ...args) {
 	return Hooks.callAll(hook, ...newArgs);
 }
 
-export default function registerSockets() {
-	if (!socketlib.registerModule) return false;
-	const socket = socketlib.registerModule(CONSTANTS.MODULE_NAME);
-	ItemPileSocket.connect(socket);
-	for (const [key, callback] of Object.entries(BINDINGS)) {
-		socket.register(key, callback);
-		Helpers.debug(`Registered itemPileSocket: ${key}`);
+export default function registerSocketHandlers() {
+	for (const [handler, callback] of Object.entries(BINDINGS)) {
+		CONFIG.queries[ItemPileSocket.queryName(handler)] = async (data, { user }) => {
+			if (!ItemPileSocket.connected) throw new Error("Item Piles is still loading on this client");
+			const result = await callback.call({ user }, ...data.args);
+			// A command's sender doesn't read the result, and some handlers return windows or the token HUD.
+			return data.command ? undefined : result;
+		};
+		Helpers.debug(`Registered Item Piles query: ${handler}`);
 	}
-	Helpers.debug("Registered all Item Piles sockets");
-	return true;
 }

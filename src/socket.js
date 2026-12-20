@@ -93,15 +93,19 @@ export default class ItemPileSocket {
 		TRADE_ITEMS: "tradeItems"
 	}
 
-	static socket;
+	static queryName(handler) {
+		return `${CONSTANTS.MODULE_NAME}.${handler}`;
+	}
+
+	static connected = false;
 
 	/**
-	 * Sends messages through the given socketlib socket, and starts tracking GM requests and open interfaces.
+	 * Starts tracking GM requests and open interfaces. Handlers answer queries from this point on.
 	 */
-	static connect(socket) {
+	static connect() {
 		InterfaceTracker.initialize();
 		Requests.initialize();
-		this.socket = socket;
+		this.connected = true;
 	}
 
 	static executeAsGM(handler, ...args) {
@@ -109,41 +113,90 @@ export default class ItemPileSocket {
 			Helpers.custom_warning(game.i18n.format("ITEM-PILES.Warnings.NoGMsConnectedAction", { action: handler }), true);
 			return false;
 		}
-		return Requests.timedSocketRequest((requestId) => this.socket.executeAsGM(this.HANDLERS.GM_REQUEST, requestId, handler, ...args));
+		return Requests.timedSocketRequest((requestId) => this._requestAsGM(this.HANDLERS.GM_REQUEST, requestId, handler, ...args));
 	}
 
-	static executeAsUser(handler, userId, ...args) {
-		return this.socket.executeAsUser(handler, userId, ...args);
+	static async executeAsUser(handler, userId, ...args) {
+		if (userId === game.userId) return this._runLocal(handler, args);
+		const user = game.users.get(userId);
+		if (!user) throw new Error(`No user with id '${userId}' exists`);
+		if (!user.active) throw new Error(`User '${user.name}' (${userId}) is not connected`);
+		return this._queryUntilDisconnected(user, handler, args);
 	}
 
-	static executeForAllGMs(handler, ...args) {
-		return this.socket.executeForAllGMs(handler, ...args);
+	static async executeForEveryone(handler, ...args) {
+		this._forEveryone(handler, args);
 	}
 
-	static executeForOtherGMs(handler, ...args) {
-		return this.socket.executeForOtherGMs(handler, ...args);
+	static async executeForOthers(handler, ...args) {
+		this._sendCommand(handler, this._otherActiveUsers(), args);
 	}
 
-	static executeForEveryone(handler, ...args) {
-		return this.socket.executeForEveryone(handler, ...args);
+	static async executeForUsers(handler, userIds, ...args) {
+		this._forUsers(handler, userIds, args);
 	}
 
-	static executeForOthers(handler, ...args) {
-		return this.socket.executeForOthers(handler, ...args);
-	}
-
-	static executeForUsers(handler, userIds, ...args) {
-		return this.socket.executeForUsers(handler, userIds, ...args);
-	}
-
-	static callHook(hook, ...args) {
+	static async callHook(hook, ...args) {
 		if (!Helpers.hooks.run) return;
-		return this.socket.executeForEveryone(this.HANDLERS.CALL_HOOK, hook, ...args);
+		this._forEveryone(this.HANDLERS.CALL_HOOK, [hook, ...args]);
 	}
 
-	static callHookForUsers(hook, users, ...args) {
+	static async callHookForUsers(hook, users, ...args) {
 		if (!Helpers.hooks.run) return;
-		return this.socket.executeForUsers(this.HANDLERS.CALL_HOOK, users, hook, ...args);
+		this._forUsers(this.HANDLERS.CALL_HOOK, users, [hook, ...args]);
+	}
+
+	static _requestAsGM(handler, ...args) {
+		if (game.user.isGM) return this._runLocal(handler, args);
+		return this.executeAsUser(handler, game.users.activeGM.id, ...args);
+	}
+
+	// Foundry only rejects a query when its sender disconnects; this also rejects when the recipient does.
+	static _queryUntilDisconnected(user, handler, args) {
+		let hookId;
+		const disconnected = new Promise((resolve, reject) => {
+			hookId = Hooks.on("userConnected", (other, connected) => {
+				if (other.id === user.id && !connected) reject(new Error(`User '${user.name}' (${user.id}) disconnected`));
+			});
+		});
+		return Promise.race([user.query(this.queryName(handler), { args }), disconnected])
+			.finally(() => Hooks.off("userConnected", hookId));
+	}
+
+	static _forEveryone(handler, args) {
+		this._sendCommand(handler, this._otherActiveUsers(), args);
+		this._runLocalCommand(handler, args);
+	}
+
+	static _forUsers(handler, userIds, args) {
+		const recipients = userIds
+			.filter(id => id !== game.userId)
+			.map(id => game.users.get(id))
+			.filter(user => user?.active);
+		this._sendCommand(handler, recipients, args);
+		if (userIds.includes(game.userId)) this._runLocalCommand(handler, args);
+	}
+
+	static _otherActiveUsers() {
+		return game.users.filter(user => user.active && !user.isSelf);
+	}
+
+	static _sendCommand(handler, users, args) {
+		for (const user of users) {
+			user.query(this.queryName(handler), { args, command: true }).catch(error => console.error(error));
+		}
+	}
+
+	static _runLocal(handler, args) {
+		return CONFIG.queries[this.queryName(handler)]({ args }, { user: game.user });
+	}
+
+	static _runLocalCommand(handler, args) {
+		try {
+			Promise.resolve(this._runLocal(handler, args)).catch(error => console.error(error));
+		} catch (error) {
+			console.error(error);
+		}
 	}
 
 }

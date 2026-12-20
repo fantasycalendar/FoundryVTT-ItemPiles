@@ -6,7 +6,8 @@ import { registerLibwrappers, registerSystemLibwrappers } from "./libwrapper.js"
 import { applySystemSpecificStyles, patchCurrencySettings, seedContainerHolders, seedVaultStyles } from "./settings.js";
 import { checkSystem, registerSettings } from "./settings-registration.js";
 import { registerHotkeys } from "./hotkeys.js";
-import registerSockets from "./socket-bindings.js";
+import ItemPileSocket from "./socket.js";
+import registerSocketHandlers from "./socket-bindings.js";
 import API from "./API/api.js";
 import TradeAPI from "./API/trade-api.js";
 import ChatAPI from "./API/chat-api.js";
@@ -31,6 +32,7 @@ Hooks.once("init", async () => {
 	//CONFIG.debug.hooks = true;
 	registerSettings();
 	registerHotkeys();
+	registerSocketHandlers();
 	registerUIOverrides();
 	setupCaches();
 	setupPlugins("init");
@@ -112,10 +114,7 @@ Hooks.once("ready", () => {
 			}
 		}
 
-		const socketSuccessful = registerSockets();
-		if (!socketSuccessful) {
-			throw Helpers.custom_error(`Item Piles could not initialize the 'socketlib' module, which it depends on - please reinstall it to ensure you are on a functioning version.`)
-		}
+		ItemPileSocket.connect();
 
 		registerLibwrappers();
 
