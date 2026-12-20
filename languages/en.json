@@ -60,6 +60,7 @@
       "GiveItemDeclined": "{user_name} declined your item offer.",
       "NoPlayersActive": "No players are active to do this action",
       "NoGMsConnectedAction": "WARNING - Could not execute \"{action}\" because no GMs are active.",
+      "NoQueryPermission": "Your role needs the Query Users permission. A GM can grant it under User Permissions in Game Settings.",
       "VaultFull": "This item can't fit into this vault!",
       "CantSortVault": "Failed to sort items - either there are simply too many items, or something went wrong",
       "VaultItemNotExpander": "That item is not a vault expander",

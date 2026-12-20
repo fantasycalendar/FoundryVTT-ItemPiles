@@ -100,12 +100,19 @@ export default class ItemPileSocket {
 	static connected = false;
 
 	/**
-	 * Starts tracking GM requests and open interfaces. Handlers answer queries from this point on.
+	 * Starts tracking GM requests and open interfaces, and warns a user who can't send user queries. Handlers
+	 * answer queries from this point on.
 	 */
 	static connect() {
 		InterfaceTracker.initialize();
 		Requests.initialize();
 		this.connected = true;
+		this.warnWithoutQueryPermission();
+	}
+
+	static warnWithoutQueryPermission() {
+		if (game.user.can("QUERY_USER")) return;
+		Helpers.custom_warning(game.i18n.localize("ITEM-PILES.Warnings.NoQueryPermission"), true, true);
 	}
 
 	static executeAsGM(handler, ...args) {
