@@ -3,6 +3,7 @@
 ## Version 3.4.1
 
 - Refactored some of the module's structure
+- Fixed warnings when actor type had a period in it (Thank you bhudnell on github!)
 
 ## Version 3.4.0
 
