@@ -106,12 +106,6 @@ Hooks.once("ready", () => {
 				if (game.modules.get('lib-wrapper')) word = "activate";
 				throw Helpers.custom_error(`Item Piles requires the 'libWrapper' module. Please ${word} it.`)
 			}
-
-			if (!game.modules.get('socketlib')?.active) {
-				let word = "install and activate";
-				if (game.modules.get('socketlib')) word = "activate";
-				throw Helpers.custom_error(`Item Piles requires the 'socketlib' module. Please ${word} it.`)
-			}
 		}
 
 		ItemPileSocket.connect();

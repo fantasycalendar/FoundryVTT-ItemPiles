@@ -4,6 +4,7 @@
 
 - Refactored some of the module's structure
 - Players need Foundry's "Query Users" permission, on by default, to use item piles, merchants, vaults and trading. Players without it get a warning when they join
+- Item Piles no longer requires socketlib
 
 ## Version 3.4.0
 
