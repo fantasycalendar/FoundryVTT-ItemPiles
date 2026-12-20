@@ -1,7 +1,4 @@
 import CONSTANTS from "./constants/constants.js";
-import * as Utilities from "./helpers/utilities.js";
-import PrivateAPI from "./API/private-api.js";
-import * as Helpers from "./helpers/helpers.js";
 
 export const HOTKEYS = {
 	FORCE_DEFAULT_SHEET: "force-open-item-pile-inventory",
@@ -43,7 +40,7 @@ export const hotkeyActionState = {
 	}
 }
 
-export function registerHotkeysPre() {
+export function registerHotkeys() {
 
 	game.keybindings.register(CONSTANTS.MODULE_NAME, HOTKEYS.FORCE_DEFAULT_SHEET, {
 		name: "Force open inventory modifier",
@@ -75,38 +72,3 @@ export function registerHotkeysPre() {
 
 }
 
-export function registerHotkeysPost() {
-
-	if (!game.user.isGM) {
-		let clicked = false;
-		window.addEventListener("mousedown", (event) => {
-			if (!canvas.ready) return;
-			if (!(canvas.activeLayer instanceof TokenLayer)) return;
-			if (game.activeTool !== "select") return;
-			const hover = document.elementFromPoint(event.clientX, event.clientY);
-			if (!hover || (hover.id !== "board")) return;
-			if (event.button !== 0) return;
-
-			const pos = Helpers.getCanvasMouse().getLocalPosition(canvas.app.stage);
-			const tokens = Utilities.getTokensAtLocation(pos)
-				.filter(token => {
-					const canView = token._canView(game.user);
-					const canSee = token.visible || game.user.isGM;
-					return !canView && canSee;
-				});
-			if (!tokens.length) return;
-			tokens.sort((a, b) => b.zIndex - a.zIndex);
-			const token = Utilities.getDocument(tokens[0]);
-
-			if (clicked === token) {
-				clicked = false;
-				return PrivateAPI._itemPileClicked(token);
-			}
-
-			clicked = token;
-			setTimeout(() => {
-				clicked = false;
-			}, 500);
-		});
-	}
-}

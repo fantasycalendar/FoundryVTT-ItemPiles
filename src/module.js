@@ -3,13 +3,14 @@ import "./styles/styles.scss";
 import CONSTANTS from "./constants/constants.js";
 import registerUIOverrides from "./foundry-ui-overrides.js";
 import { registerLibwrappers, registerSystemLibwrappers } from "./libwrapper.js";
-import { applySystemSpecificStyles, checkSystem, patchCurrencySettings, registerSettings, seedContainerHolders, seedVaultStyles } from "./settings.js";
-import { registerHotkeysPost, registerHotkeysPre } from "./hotkeys.js";
-import Socket from "./socket.js";
+import { applySystemSpecificStyles, patchCurrencySettings, seedContainerHolders, seedVaultStyles } from "./settings.js";
+import { checkSystem, registerSettings } from "./settings-registration.js";
+import { registerHotkeys } from "./hotkeys.js";
+import registerSockets from "./socket-bindings.js";
 import API from "./API/api.js";
 import TradeAPI from "./API/trade-api.js";
 import ChatAPI from "./API/chat-api.js";
-import PrivateAPI from "./API/private-api.js";
+import FoundryHooks from "./foundry-hooks.js";
 import * as Helpers from "./helpers/helpers.js";
 import runMigrations from "./migrations.js"
 
@@ -29,7 +30,7 @@ Hooks.once("init", async () => {
 
 	//CONFIG.debug.hooks = true;
 	registerSettings();
-	registerHotkeysPre();
+	registerHotkeys();
 	registerUIOverrides();
 	setupCaches();
 	setupPlugins("init");
@@ -111,22 +112,21 @@ Hooks.once("ready", () => {
 			}
 		}
 
-		const socketSuccessful = Socket.initialize();
+		const socketSuccessful = registerSockets();
 		if (!socketSuccessful) {
 			throw Helpers.custom_error(`Item Piles could not initialize the 'socketlib' module, which it depends on - please reinstall it to ensure you are on a functioning version.`)
 		}
 
 		registerLibwrappers();
 
-		PrivateAPI.initialize();
+		FoundryHooks.initialize();
 		TradeAPI.initialize();
 		ChatAPI.initialize();
 
-		registerHotkeysPost();
 		initializeCompendiumCache();
 		setupPlugins("ready");
 
-		ChatAPI.disablePastTradingButtons();
+		TradeAPI.disablePastTradingButtons();
 
 		Hooks.callAll(CONSTANTS.HOOKS.READY);
 

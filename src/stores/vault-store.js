@@ -4,6 +4,7 @@ import CONSTANTS from "../constants/constants.js";
 import { PileItem } from "./pile-item.js";
 import * as Utilities from "../helpers/utilities.js";
 import PrivateAPI from "../API/private-api.js";
+import ItemInteractions from "../applications/item-interactions.js";
 import ItemPileSocket from "../socket.js";
 import DropItemDialog from "../applications/dialogs/drop-item-dialog/drop-item-dialog.js";
 import { TJSDialog } from "#runtime/svelte/application";
@@ -403,7 +404,7 @@ export class VaultStore extends ItemPileStore {
 		foundry.utils.setProperty(itemData, CONSTANTS.FLAGS.ITEM + ".y", validPosition.y);
 		foundry.utils.setProperty(itemData, CONSTANTS.FLAGS.ITEM + ".flipped", validPosition.flipped);
 
-		return PrivateAPI._depositWithdrawItem({
+		return ItemInteractions._depositWithdrawItem({
 			source, target, itemData: {
 				item: itemData,
 			}, gridPosition: validPosition

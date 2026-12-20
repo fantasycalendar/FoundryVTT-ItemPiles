@@ -11,7 +11,7 @@
 	import TradeEntry from "./TradeEntry.svelte";
 	import DropCurrencyDialog from "../dialogs/drop-currency-dialog/drop-currency-dialog.js";
 	import * as Utilities from "../../helpers/utilities.js";
-	import PrivateAPI from "../../API/private-api.js";
+	import ItemInteractions from "../item-interactions.js";
 
 	export let elementRoot;
 	export let store;
@@ -68,7 +68,7 @@
 		});
 		if (!validItem) return;
 
-		if (!(await PrivateAPI._confirmMoneyInItem(store.leftTraderActor, item, "Trade", store.rightTraderActor))) return;
+		if (!(await ItemInteractions._confirmMoneyInItem(store.leftTraderActor, item, "Trade", store.rightTraderActor))) return;
 
 		const actorItemCurrencyList = PileUtilities.getCurrencyList(store.leftTraderActor).filter(entry => entry.type !== "attribute");
 		const isCurrency = !!Utilities.findSimilarItem(actorItemCurrencyList.map(item => item.data), validItem);

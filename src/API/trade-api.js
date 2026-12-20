@@ -10,6 +10,7 @@ import * as PileUtilities from "../helpers/pile-utilities.js";
 import TradeStore, { countOfferableItemCurrency } from "../applications/trading-app/trade-store.js";
 import TradingApp from "../applications/trading-app/trading-app.js";
 import Transaction from "../helpers/transaction.js";
+import ChatAPI from "./chat-api.js";
 
 const mutedUsers = new Set();
 const ongoingTrades = new Map();
@@ -18,6 +19,37 @@ export default class TradeAPI {
 
 	static initialize() {
 		Hooks.on("renderPlayerList", this._userDisconnected.bind(this));
+	}
+
+	static async disablePastTradingButtons() {
+		if (!game.user.isGM) return;
+
+		const messages = Array.from(game.messages).filter(message => {
+			return foundry.utils.getProperty(message, CONSTANTS.FLAGS.PUBLIC_TRADE_ID);
+		});
+
+		if (!messages.length) return;
+		const updates = [];
+		for (let message of messages) {
+			const update = ChatAPI._replaceChatContent(message);
+			const tradeId = foundry.utils.getProperty(message, CONSTANTS.FLAGS.PUBLIC_TRADE_ID);
+			const tradeUsers = foundry.utils.getProperty(message, CONSTANTS.FLAGS.TRADE_USERS);
+			const bothUsersActive = tradeUsers.filter(userId => game.users.get(userId)?.active).length === tradeUsers.length;
+			if (!bothUsersActive) {
+				updates.push(update);
+			} else {
+				const otherUsers = tradeUsers.filter(userId => userId !== game.user.id);
+				const tradeData = await this._requestTradeData({ tradeId, tradeUser: otherUsers[0] });
+				if (!tradeData) {
+					updates.push(update);
+				}
+			}
+		}
+
+		if (!updates.length) return;
+
+		return ChatMessage.updateDocuments(updates);
+
 	}
 
 	static async _requestTrade(user = false) {

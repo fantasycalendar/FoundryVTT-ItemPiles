@@ -1,8 +1,7 @@
 <script>
 	import { localize } from '#runtime/util/i18n';
 	import { getContext } from 'svelte';
-	import editors from "../editors/index.js";
-	import { openEditor } from "../../helpers/helpers.js";
+	import editors, { openEditor } from "../editors/index.js";
 	import { SETTINGS_STORE_CONTEXT } from "../../stores/settings-store.js";
 
 	const { application } = getContext('#external');
