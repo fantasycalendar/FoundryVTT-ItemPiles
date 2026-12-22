@@ -3,6 +3,10 @@
 ## Version 3.4.1
 
 - Refactored some of the module's structure
+- Merchant open times, closed days and inventory refreshes now run off Foundry's built-in world calendar instead of Simple Calendar
+  - Simple Calendar is no longer supported
+  - **Note:** Merchants set up with Simple Calendar should have their Closed Days, Closed Holidays, Refresh Items Days and Refresh Items Holidays checked again, as weekdays and holidays are now read from the world calendar and calendar modules
+  - Holidays are provided by calendar modules through the new `item-piles-getHolidays` and `item-piles-getActiveHolidays` hooks, see `docs/hooks.md`. The holiday settings are hidden when no calendar module provides holidays
 - Fixed warnings when actor type had a period in it (Thank you bhudnell on github!)
 
 ## Version 3.4.0

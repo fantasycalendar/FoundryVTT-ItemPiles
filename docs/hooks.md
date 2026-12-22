@@ -50,6 +50,10 @@
   - [item-piles-preRightClickItem](#item-piles-preRightClickItem)
   - [item-piles-preRefreshInventory](#item-piles-preRefreshInventory)
 
+- [Merchants](#Merchants)
+  - [item-piles-getHolidays](#item-piles-getHolidays)
+  - [item-piles-getActiveHolidays](#item-piles-getActiveHolidays)
+
 - [Items](#Items)
   - [item-piles-preDropItemDetermined](#item-piles-preDropItemDetermined)
   - [item-piles-preDropItem](#item-piles-preDropItem)
@@ -671,8 +675,53 @@ Called before a merchant has had their inventory refreshed by item piles
 |---------|---------------------|------------------------------------------------------------------------------------------|
 | actor   | <code>Actor</code>  | The merchant actor that is going to have its inventory refreshed                         |
 | changes | <code>Object</code> | The object containing all of the information that is going to be altered on the merchant |
+| holidays | <code>Array&lt;string&gt;</code> | The ids of the holidays that occurred in the world time that passed                      |
 
 If the hook returns `false`, the action is interrupted.
+
+---
+
+## Merchants
+
+Merchant open times, closed days and inventory refreshes run off the world calendar (`game.time.calendar`). Weekdays come from the calendar itself. Holidays are not part of the core calendar, so calendar modules provide them through these two hooks. If no module responds to `item-piles-getHolidays`, the holiday settings are hidden in the merchant configuration.
+
+### item-piles-getHolidays
+
+Called when the merchant configuration lists the holidays a merchant can be closed on or refresh its inventory on. Push holiday definitions into the array. Entries without an `id`, or with an `id` that is already in the array, are ignored.
+
+| Param    | Type                       | Description                                                                                              |
+|----------|----------------------------|----------------------------------------------------------------------------------------------------------|
+| holidays | <code>Array&lt;Object&gt;</code> | The array to push holiday definitions into, each in the shape `{ id: string, label: string }`. The `id` is stored on the merchant, so it must stay the same between sessions. The `label` is shown as is and should be localized |
+
+```js
+Hooks.on("item-piles-getHolidays", (holidays) => {
+	holidays.push({ id: "festival", label: game.i18n.localize("MYMODULE.Festival") });
+});
+```
+
+---
+
+### item-piles-getActiveHolidays
+
+Called when Item Piles needs to know which holidays occur within a span of world time. It is called for the current day when checking whether a merchant is closed, which happens on every client. It is also called on the responsible GM's client for the world time that passed whenever it advances, to decide which merchants refresh their inventory. Add the `id` of every holiday that occurs within the range to the set.
+
+| Param  | Type                       | Description                                                                |
+|--------|----------------------------|----------------------------------------------------------------------------|
+| query  | <code>Object</code>        | The range to check, in the shape `{ start, end, startDate, endDate }`      |
+| active | <code>Set&lt;string&gt;</code>  | The set to add the ids of the holidays that occur within the range to      |
+
+| Query property | Type                          | Description                                                     |
+|----------------|-------------------------------|-----------------------------------------------------------------|
+| start          | <code>number</code>           | The world time, in seconds, at the start of the range           |
+| end            | <code>number</code>           | The world time, in seconds, at the end of the range (inclusive) |
+| startDate      | <code>TimeComponents</code>   | `start` converted with `game.time.calendar.timeToComponents`    |
+| endDate        | <code>TimeComponents</code>   | `end` converted with `game.time.calendar.timeToComponents`      |
+
+```js
+Hooks.on("item-piles-getActiveHolidays", ({ startDate, endDate }, active) => {
+	for (const holiday of MyModule.getHolidaysBetween(startDate, endDate)) active.add(holiday.id);
+});
+```
 
 ---
 
