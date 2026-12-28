@@ -3,132 +3,140 @@
     "Currencies": "Waluty",
     "Currency": "Waluta",
     "ContextMenu": {
-      "ShowToPlayers": "Pokaż Graczom",
-      "RequestTrade": "Poproś o Wymianę",
+      "ShowToPlayers": "Pokaż graczom",
+      "RequestTrade": "Zaproponuj wymianę",
       "GiveToCharacter": "Przekaż postaci"
     },
     "Notifications": {
-      "UpdateItemPileSuccess": "Item Pile zaktualizowany pomyślnie.",
-      "UpdateMerchantSuccess": "Kupca zaktualizowany pomyślnie.",
-      "ShownToPlayers": "Pokazuję {actor_name} graczom",
-      "ItemTransferred": "{target_actor_name} dostał {item_name} od {source_actor_name}.",
-      "GiveItemAccepted": "{user_name} zaakceptował twoją ofertę.",
-      "SystemSupportFound": "Znaleziono wsparcie systemowe! Stosowanie domyślnych ustawień systemu do Item Piles",
-      "ItemAdded": "{item_name} został dodany do {target_actor_name}.",
+      "UpdateItemPileSuccess": "Zaktualizowano stos przedmiotów.",
+      "UpdateMerchantSuccess": "Zaktualizowano kupca.",
+      "ShownToPlayers": "Pokazywanie graczom: {actor_name}",
+      "ItemTransferred": "Przekazano „{item_name}” od {source_actor_name} do {target_actor_name}.",
+      "GiveItemAccepted": "{user_name} przyjmuje Twoją ofertę przekazania przedmiotu.",
+      "SystemSupportFound": "Znaleziono obsługę tego systemu! Wprowadzanie domyślnych ustawień systemu w Item Piles",
+      "ItemAdded": "Dodano „{item_name}” do ekwipunku {target_actor_name}.",
       "CreatedJournal": "Utworzono dziennik Item Piles Vault Log."
     },
     "Errors": {
-      "DisallowedItemDrop": "Nie możesz upuścić przedmioty typu \"{type}\"",
-      "DisallowedItemTrade": "Nie możesz wymieniać się przedmiotami typu \"{type}\"",
-      "DisallowedItemSell": "Ten kupca nie akceptuje przedmioty typu \"{type}\"",
-      "PileTooFar": "Jesteś za daleko aby otworzyć ten stos.",
-      "DropNoToken": "Nie masz token'a na tej scenie, więc nie możesz upuścić żadnych przedmiotów tutaj.",
-      "NoSourceDrop": "Nie możesz upuszczać przedmioty z katalogu przedmiotów jeżeli nie jesteś GM'em.",
-      "PileLocked": "Ten pojemnik jest zamknięty i nie można go otworzyć - nie możesz upuszczać przedmioty do niego.",
-      "NoTokenFound": "Nie udało się znaleźć tokenu ani postaci, która by cię reprezentowała.",
-      "NoVaultAccess": "Nie masz uprawnień do wyświetlania tego sejfu.",
-      "NoVaultAccessActor": "{actor_name} nie ma uprawnień do wyświetlania tego sejfu.",
-      "ItemNoQuantity": "{item_name} ma ilość 0, więc nie możesz przenieść tego przedmiotu!"
+      "DisallowedItemDrop": "Nie możesz upuszczać przedmiotów typu „{type}”",
+      "DisallowedItemTrade": "Nie możesz wymieniać przedmiotów typu „{type}”",
+      "DisallowedItemSell": "Ten kupiec nie przyjmuje przedmiotów typu „{type}”",
+      "PileTooFar": "Jesteś za daleko, aby skorzystać z tego stosu.",
+      "DropNoToken": "Nie masz tokenu na tej scenie, więc nie możesz tu upuszczać przedmiotów.",
+      "NoSourceDrop": "Tylko MG może dodawać przedmioty spoza ekwipunku aktora. Przeciągnij przedmiot z karty swojej postaci.",
+      "PileLocked": "Ten pojemnik jest zamknięty na klucz. Nie możesz go otworzyć ani włożyć do niego przedmiotów.",
+      "NoTokenFound": "Nie znaleziono tokenu ani postaci, która mogłaby Cię reprezentować.",
+      "NoVaultAccess": "Nie masz uprawnień do przeglądania tego skarbca.",
+      "NoVaultAccessActor": "{actor_name} nie ma uprawnień do przeglądania tego skarbca.",
+      "ItemNoQuantity": "Nie można przenieść przedmiotu „{item_name}”, ponieważ liczba dostępnych sztuk wynosi 0!",
+      "ItemsRefused": "{actor} nie może pomieścić: {items}",
+      "NothingToHold": "{actor} nie ma pojemnika „{holder}”, w którym można przechowywać walutę „{currency}”.",
+      "MerchantDoesntSell": "{merchant} nie sprzedaje przedmiotu „{item}”.",
+      "MerchantDoesntBuy": "{merchant} nie skupuje przedmiotu „{item}”."
     },
     "Warnings": {
-      "GiveItemDeclined": "{user_name} odrzucił twoją ofertę.",
-      "NoPlayersActive": "Nie ma żadnych aktywnych graczy aby dokonać tej akcji",
-      "GiveItemNoGM": "Nie ma żadnego aktywnego GM'a który mógłby dostać twój przedmiot.",
-      "NoGMsConnectedAction": "UWAGA - Nie można wykonać \"{action}\", ponieważ żaden GM nie jest aktywny.",
+      "GiveItemDeclined": "{user_name} odrzuca Twoją ofertę przekazania przedmiotu.",
+      "NoPlayersActive": "Brak aktywnych graczy, którzy mogliby wykonać tę czynność",
+      "GiveItemNoGM": "Brak aktywnego MG, który mógłby obsłużyć przekazanie przedmiotu.",
+      "NoGMsConnectedAction": "UWAGA – Nie można wykonać czynności „{action}”, ponieważ żaden MG nie jest aktywny.",
       "VaultFull": "Ten przedmiot nie mieści się w tym skarbcu!",
       "VaultItemNotExpander": "Ten przedmiot nie jest rozszerzeniem skarbca",
-      "NoGMsConnected": "UWAGA - Brak podłączonych GMów - Item Piles wymaga GMa, aby gracze mogli korzystać z większości funkcji modułu.",
-      "CantSortVault": "Nie udało się posortować elementów - albo jest ich po prostu za dużo, albo coś poszło nie tak",
-      "ItemPileInvalidItemDropped": "Nie można wrzucać tego typu przedmiotów do tego skarbca!",
-      "VaultNoGmItemSidebar": "Tylko GM może upuszczać przedmioty z paska bocznego!",
-      "TransactionNoGMConnected": "Żaden GM nie jest połączony - bieżąca transakcja została anulowana, nic nie zostało dodane, usunięte ani przeniesione",
-      "DroppedIsNotItem": "Nie można wrzucać dokumentów typu \"{type}\" do tego stosu przedmiotów!",
-      "VaultSameItemOrigin": "Nie można wrzucać do skarbca przedmiotów, które pochodzą ze skarbca!",
-      "NoResponseFromGMTimeout": "OSTRZEŻENIE - MG \"{user_name}\" nie odpowiedział na ostatnie żądanie - odczekaj {time} sekund przed wysłaniem kolejnego żądania Item Piles.",
-      "NoResponseFromGM": "OSTRZEŻENIE - MG \"{user_name}\" nie odpowiedział na żądanie - Item Piles wymagają połączenia i odpowiedzi MG, aby gracze mogli korzystać z większości funkcji modułu.",
-      "LogEmpty": "Dziennik dla \"{actor_name}\" jest pusty i nie ma nic do wyeksportowania"
+      "NoGMsConnected": "UWAGA – Żaden MG nie jest połączony. Większość funkcji Item Piles jest dostępna dla graczy tylko w obecności MG.",
+      "CantSortVault": "Nie udało się posortować przedmiotów. Jest ich za dużo lub wystąpił błąd",
+      "ItemPileInvalidItemDropped": "Nie możesz dodawać przedmiotów tego typu do tego stosu!",
+      "VaultNoGmItemSidebar": "Tylko MG może przeciągać przedmioty z paska bocznego!",
+      "TransactionNoGMConnected": "Żaden MG nie jest połączony. Anulowano transakcję. Niczego nie dodano, nie usunięto ani nie przeniesiono",
+      "DroppedIsNotItem": "Nie możesz dodawać do tego stosu dokumentów typu „{type}”!",
+      "VaultSameItemOrigin": "Nie możesz przenieść przedmiotu z powrotem do tego samego skarbca!",
+      "NoResponseFromGMTimeout": "UWAGA – MG „{user_name}” nie odpowiedział na ostatnie żądanie. Odczekaj {time} s przed wysłaniem kolejnego żądania Item Piles.",
+      "NoResponseFromGM": "UWAGA – MG „{user_name}” nie odpowiedział na żądanie. Większość funkcji Item Piles wymaga obecności i odpowiedzi MG.",
+      "LogEmpty": "Dziennik „{actor_name}” jest pusty. Nie ma czego eksportować",
+      "DroppedFolderNotSupported": "Nie możesz dodawać do tego stosu folderów zawierających dokumenty typu „{type}”!",
+      "NoMerchantOwnership": "Aby przekazywać przedmioty kupcowi, musisz mieć uprawnienia właściciela jego aktora. Poproś MG o ich przyznanie."
     },
     "Inspect": {
-      "Title": "Przeglądanie Zawartości Stosu",
+      "Title": "Przeglądanie zawartości stosu",
       "AsActor": "Przeglądasz ten stos jako {actorName}.",
       "Empty": "Ten stos jest pusty.",
-      "Destroyed": "Ten stos już nie istnieje i leży jałowo.",
-      "TakeAll": "Weź Wszystkie Przedmioty",
+      "Destroyed": "Ten stos już nie istnieje. Nic tu nie pozostało.",
+      "TakeAll": "Weź wszystkie przedmioty",
       "Take": "Weź",
-      "Close": "Zamknij Przykrywkę",
+      "Close": "Zamknij wieko",
       "Leave": "Wyjdź",
-      "NoShareLeft": "Nie ma już wolnych podziałów...",
+      "NoShareLeft": "Twój udział został już wyczerpany...",
       "NoneLeft": "Nic nie zostało...",
-      "OpenSheet": "Otwórz Kartę",
+      "OpenSheet": "Otwórz kartę",
       "AddCurrency": "Dodaj walutę",
-      "SplitCurrencies": "Podziel walutę na {num_players} graczy",
-      "SplitAll": "Podziel na {num_players} graczy",
-      "Owner": "Jako właściciel tego Stosu Przedmiotów, możesz modyfikować jego zawartość.",
-      "SplitItems": "Podziel przedmioty na {num_players} graczy",
-      "SplitNoPlayers": "Nie znaleziono żadnych postaci, którymi można by podzielić zawartość.",
-      "Change": "Zmiana"
+      "SplitCurrencies": "Podziel walutę po równo ({num_players} os.)",
+      "SplitAll": "Podziel po równo ({num_players} os.)",
+      "Owner": "Jako właściciel stosu przedmiotów możesz zmieniać jego zawartość.",
+      "SplitItems": "Podziel przedmioty po równo ({num_players} os.)",
+      "SplitNoPlayers": "Nie znaleziono postaci, między które można podzielić zawartość.",
+      "Change": "Zmień",
+      "SplitNothingToHold": "Brak pojemnika na walutę „{currency}” u następujących postaci: {names}"
     },
     "Trade": {
-      "Title": "Item Piles: Wymiany",
+      "Title": "Item Piles: Wymiana",
       "Accept": "Akceptuj",
       "Decline": "Odrzuć",
       "Mute": "Wycisz",
-      "Private": "Zrób tą wymianę prywatną",
-      "PrivateExplanation": "Żadne wiadomości zostaną wysłane, i nikt nie będzie mógł widzieć waszej wymiany",
+      "Private": "Ustaw wymianę jako prywatną",
+      "PrivateExplanation": "Na czacie nie pojawi się karta wymiany i nikt nie będzie mógł jej obserwować",
       "Over": "Ta wymiana nie jest już aktywna.",
-      "Between": "Wymień pomiędzy {actor_1} a {actor_2}",
+      "Between": "Wymiana między {actor_1} a {actor_2}",
       "Prompt": {
-        "Title": "Item Piles: Wyślij Ofertę Wymiany",
-        "User": "Wybierz z kim chcesz się wymienić:",
-        "PickActor": "Wybierz który aktor ciebie reprezentuję:",
-        "PickToken": "Wybierz zaznaczony token",
-        "DropActor": "Przeciągnij i upuść aktora tutaj",
+        "Title": "Item Piles: Wyślij ofertę wymiany",
+        "User": "Wybierz użytkownika, z którym chcesz się wymienić:",
+        "PickActor": "Wybierz aktora, którego będziesz reprezentować podczas wymiany:",
+        "PickToken": "Użyj zaznaczonego tokenu",
+        "DropActor": "Przeciągnij tutaj aktora",
         "Label": "Wyślij ofertę wymiany",
-        "PickedActor": "Twój reprezentujący aktor w wymianie to:"
+        "PickedActor": "Aktor, którego reprezentujesz podczas wymiany:"
       },
-      "Declined": "Twój odbiorca odrzucił ofertę wymiany.",
+      "Declined": "Druga strona odrzuciła ofertę wymiany.",
       "NoActiveUsers": {
-        "Title": "Item Piles: Brak Aktywnych Graczy",
-        "Content": "Żadni gracze są aktywni, więc nie możesz się z nikim wymienić."
+        "Title": "Item Piles: Brak aktywnych użytkowników",
+        "Content": "Nie ma aktywnych graczy, z którymi można się wymienić."
       },
       "Request": {
-        "Title": "Item Piles: Oferta Wymiany",
-        "Content": "{trading_actor_name} (gracz {trading_user_name}) chce się z tobą wymienić.",
-        "PrivateContent": "{trading_actor_name} (gracz {trading_user_name}) chce się z tobą <strong>prywatnie</strong> wymienić.",
+        "Title": "Item Piles: Oferta wymiany",
+        "Content": "{trading_actor_name} (użytkownik {trading_user_name}) chce się z Tobą wymienić.",
+        "PrivateContent": "{trading_actor_name} (użytkownik {trading_user_name}) proponuje Ci <strong>prywatną</strong> wymianę.",
         "AcceptQuery": "Czy akceptujesz?"
       },
       "OngoingRequest": {
-        "Content": "Czekaj na odpowiedź od {user_name}...",
+        "Content": "Oczekiwanie na odpowiedź od {user_name}...",
         "Label": "Anuluj ofertę wymiany"
       },
       "CancelledRequest": {
-        "Content": "Żądanie transakcji zostało anulowane przez {user_name}."
+        "Content": "{user_name} anuluje ofertę wymiany."
       },
       "AddCurrency": {
-        "Title": "Dodaj Waluty",
-        "Label": "Zaktualizuj Waluty",
+        "Title": "Dodaj waluty",
+        "Label": "Zaktualizuj waluty",
         "Content": "Dodaj waluty do aktywnej wymiany z {trader_actor_name}"
       },
-      "GMAddCurrency": "Dodaj Waluty (Tryb GM'a)",
+      "GMAddCurrency": "Dodaj walutę (tryb MG)",
       "Closed": {
-        "Title": "Wymiana Zamknięta",
-        "You": "Zamknąłeś/ełaś okno wymiany, więc wymiana została anulowana.",
-        "Someone": "Jeden z graczy zamknął/eła okno wymiany, więc wymiana była anulowana.",
-        "Them": "Gracz \"{user_name}\" zamknął okno wymiany, więc wymiana była anulowana."
+        "Title": "Okno wymiany zamknięte",
+        "You": "Zamknięcie okna spowodowało anulowanie wymiany.",
+        "Someone": "Jeden z użytkowników zamknął okno wymiany, więc wymiana została anulowana.",
+        "Them": "Użytkownik „{user_name}” zamknął okno wymiany, więc wymiana została anulowana."
       },
-      "Disconnected": "Jeden z graczy rozłączył się, więc wymiana była anulowana.",
-      "UserActiveCharacterWarning": "Wybrałeś/aś aktor \"{actor_name}\" który jest przypisany do gracza \"{player_name}\", który jest <strong>aktywny</strong>.<br><br>Czy jesteś pewny/a że chcesz to zrobić?",
-      "ActorOwnerWarning": "Nie posiadasz tego aktora, więc nie możesz wymieniać się nim.",
-      "AutoDecline": "Nie wystarczająco szybko odpowiedziałeś/aś na ofertę wymiany, więc została automatycznie odrzucona.",
-      "DragDrop": "Przeciągnij i upuść przedmioty aby zacząć wymianę",
-      "UserCharacterWarning": "Wybrałeś/aś aktor \"{actor_name}\" który jest przypisany do gracza \"{player_name}\".<br><br>Czy jesteś pewny/a że chcesz to zrobić?",
-      "SameActor": "Obaj użytkownicy nie mogą wybrać tej samej postaci - nie można handlować na ORAZ z tej samej postaci. Zatrzymaj to."
+      "Disconnected": "Jeden z użytkowników utracił połączenie, więc wymiana została anulowana.",
+      "UserActiveCharacterWarning": "Wybrany aktor „{actor_name}” jest postacią gracza „{player_name}”, który jest teraz <strong>aktywny</strong>.<br><br>Czy na pewno chcesz kontynuować?",
+      "ActorOwnerWarning": "Nie masz uprawnień właściciela tego aktora, więc nie możesz handlować w jego imieniu.",
+      "AutoDecline": "Czas na odpowiedź minął. Oferta wymiany została automatycznie odrzucona.",
+      "DragDrop": "Przeciągnij i upuść przedmioty, aby rozpocząć wymianę",
+      "UserCharacterWarning": "Wybrany aktor „{actor_name}” jest postacią przypisaną do gracza „{player_name}”.<br><br>Czy na pewno chcesz kontynuować?",
+      "SameActor": "Wybierzcie różne postacie. Postać nie może wymieniać się sama ze sobą. Dajcie już spokój.",
+      "OfferLowered": "Oferowaną kwotę obniżono do sumy, którą {actor_name} ma poza przedmiotem „{item_name}”."
     },
     "Merchant": {
       "Title": "Kupiec: {actor_name}",
-      "BuyItems": "Kup Przedmioty",
-      "SellItems": "Sprzedaj Przedmioty",
-      "PopulateItems": "Załaduj Przedmioty",
+      "BuyItems": "Kup przedmioty",
+      "SellItems": "Sprzedaj przedmioty",
+      "PopulateItems": "Uzupełnij asortyment",
       "AllTypes": "Wszystkie typy",
       "Buy": "Kup",
       "NoItemsForSale": "Kupiec nie ma nic na sprzedaż",
@@ -138,150 +146,168 @@
       "Open": "Otwarte",
       "Hours": "Godziny",
       "Minutes": "Minuty",
-      "MerchantClosed": "Kupiec jest zamknięty, sprawdź ponownie później.",
+      "MerchantClosed": "Sklep jest zamknięty. Wróć później.",
       "Sell": "Sprzedaj",
       "Description": "Opis",
       "Settings": "Ustawienia",
       "Override": "Nadpisz",
-      "EditTypePricesExplanation": "Przełącz widoczność przeliczników na-typ w zakładce Kup Przedmioty",
+      "EditTypePricesExplanation": "Pokaż lub ukryj suwaki dla poszczególnych typów przedmiotów w zakładce „Kup przedmioty”",
       "BuyNoItems": "Kupiec nie ma przedmiotów",
       "CurrentItems": "Bieżące przedmioty",
-      "NoRollTables": "Nie ma żadnych tablic, stwórz jedną aby zacząć",
-      "ClickRoll": "Kliknij wylosuj aby zacząć",
-      "KeepRolled": "Zostaw wylosowane",
-      "AddAll": "Dodaj Wszystkie Przedmioty",
-      "ClearAllItems": "Wyczyść Wszystkie Przedmioty Aktora",
+      "NoRollTables": "Nie ma jeszcze tabel rzutów. Utwórz pierwszą, aby zacząć",
+      "ClickRoll": "Kliknij przycisk losowania, aby zacząć",
+      "KeepRolled": "Zachowaj wylosowane przedmioty",
+      "AddAll": "Dodaj wszystkie przedmioty",
+      "ClearAllItems": "Usuń wszystkie przedmioty aktora",
       "AddItem": "Dodaj",
       "RemoveItem": "Usuń",
       "ItemFree": "Darmowe",
       "Closed": "Zamknięte",
-      "EditTypePrices": "Edytuj Przelicznik Kosztów Na-Typ",
-      "RolledTimes": "Wylosowano {rolls} razy",
+      "EditTypePrices": "Edytuj modyfikatory cen według typu przedmiotu",
+      "RolledTimes": "Liczba losowań: {rolls}",
       "ToolTipRemoveTable": "Usuń tabelę",
-      "TooltipConfigureTable": "Ustaw tabelę",
-      "TooltipRollTable": "Rzuć tabelę",
-      "ToolTipRemoveAllRolledItems": "Usuń wszystkie przedmioty",
+      "TooltipConfigureTable": "Skonfiguruj tabelę",
+      "TooltipRollTable": "Losuj z tabeli",
+      "ToolTipRemoveAllRolledItems": "Usuń wszystkie wylosowane przedmioty",
       "ShoppingAs": "Kupujesz jako {actorName}",
-      "NoMatchFound": "Nic nie pasuje do Twojego wyszukiwania",
+      "NoMatchFound": "Brak wyników wyszukiwania",
       "TableAddAllItems": "Dodaj wszystkie przedmioty:",
-      "TableTimesToRoll": "Ilość rzutów tabeli:",
-      "TableCustomCategory": "Dodaj przedmioty do niestandardowej kategorii:",
-      "RollableTables": "Tablice rzutów",
+      "TableTimesToRoll": "Liczba losowań z tabeli:",
+      "TableCustomCategory": "Dodaj przedmioty do własnej kategorii:",
+      "RollableTables": "Tabele rzutów",
       "AddTable": "Dodaj tabelę",
-      "RollAllTables": "Rzuć wszystkie tabele",
-      "Service": "Usługi",
-      "BuyServices": "Kupno usług",
+      "RollAllTables": "Losuj ze wszystkich tabel",
+      "Service": "Usługa",
+      "BuyServices": "Kup usługi",
       "CurrentServices": "Bieżące usługi",
-      "ClearAllServices": "Wyczyść wszystkie usługi aktora",
+      "ClearAllServices": "Usuń wszystkie usługi aktora",
       "Log": "Dziennik aktywności",
-      "LogSearch": "Dziennik wyszukiwania:",
+      "LogSearch": "Szukaj w dzienniku:",
       "LogUserActor": "{actor_name} ({user_name})",
-      "LogBought": "zakupiony",
-      "LogSold": "sprzedany",
+      "LogBought": "kupuje",
+      "LogSold": "sprzedaje",
       "LogQuantity": "{quantity} x ",
-      "LogSetQuantity": "{instigator} ustaw <strong>{item}</strong> <span>ilość</span> na {quantity}",
-      "LogSetForSale": "{instigator} ustaw <strong>{item}</strong> <span>na sprzedaż</span>",
-      "LogSetVisible": "{instigator} ustaw <strong>{item}</strong> jako <span>widoczny</span>",
-      "LogTransaction": "{instigator} {action} {quantity}{item} na {price}",
-      "LogSetNotForSale": "{instigator} ustaw <strong>{item}</strong> <span>nie na sprzedaż</span>",
-      "LogSetHidden": "{instigator} ustaw <strong>{item}</strong> jako <span>ukryty</span>",
+      "LogSetQuantity": "{instigator} – <strong>{item}</strong> – ustawiono <span>ilość</span> na {quantity}",
+      "LogSetForSale": "{instigator} – <strong>{item}</strong> – <span>na sprzedaż</span>",
+      "LogSetVisible": "{instigator} – <strong>{item}</strong> – <span>widoczny</span>",
+      "LogTransaction": "{instigator} {action} {quantity}{item} za {price}",
+      "LogSetNotForSale": "{instigator} – <strong>{item}</strong> – <span>nie na sprzedaż</span>",
+      "LogSetHidden": "{instigator} – <strong>{item}</strong> – <span>ukryty</span>",
       "SortBy": "Sortuj według:",
       "LogFreeTransaction": "{instigator} {action} {quantity}{item} za darmo",
-      "SetNotForSale": "Zestaw nie jest na sprzedaż",
-      "SetForSale": "Zestaw na sprzedaż",
+      "SetNotForSale": "Wycofaj ze sprzedaży",
+      "SetForSale": "Wystaw na sprzedaż",
       "SetVisible": "Pokaż",
       "SetHidden": "Ukryj"
     },
     "Dialogs": {
       "TypeWarning": {
-        "Title": "Uwaga Typu Przedmiotu",
-        "DropContent": "Upuszczasz przedmiot nie dozwolonego do upuszczenia typu (\"{type}\"). Czy jesteś pewny/a że chcesz to zrobić?",
-        "SellContent": "Chcesz sprzedać przedmiot nie dozwolonego do sprzedaży typu (\"{type}\"). Czy jesteś pewny/a że chcesz to zrobić?",
-        "TradeContent": "Chcesz wymienić przedmiot nie dozwolonego do wymiany typu (\"{type}\"). Czy jesteś pewny/a że chcesz to zrobić?"
+        "Title": "Ostrzeżenie o typie przedmiotu",
+        "DropContent": "Zwykle nie można upuszczać przedmiotów typu „{type}”. Czy na pewno chcesz upuścić ten przedmiot?",
+        "SellContent": "Ten kupiec zwykle nie przyjmuje przedmiotów typu „{type}”. Czy na pewno chcesz sprzedać mu ten przedmiot?",
+        "TradeContent": "Zwykle nie można wymieniać przedmiotów typu „{type}”. Czy na pewno chcesz wymienić ten przedmiot?"
       },
       "ResetSettings": {
-        "Title": "Resetuj ustawienia modułu",
-        "Content": "Czy na pewno chcesz zresetować wszystkie ustawienia modułu Item Piles do bieżących ustawień domyślnych systemu? <strong>NIE MOŻNA TEGO COFNĄĆ!</strong>",
-        "Confirm": "Zresetuj Ustawienia Modułu"
+        "Title": "Przywróć ustawienia domyślne modułu",
+        "Content": "Czy przywrócić domyślne ustawienia modułu Item Piles dla bieżącego systemu? <strong>TEJ OPERACJI NIE MOŻNA COFNĄĆ!</strong>",
+        "Confirm": "Przywróć ustawienia domyślne modułu"
       },
       "LinkedActorWarning": {
-        "Title": "Item Piles i Powiązany Aktor",
-        "Content": "Czy na pewno chcesz zmienić tego <strong>powiązanego aktora</strong> w stos przedmiotów? Żeton tego aktora jest połączony i wszystkie żetony tego aktora będą współdzielić jego ekwipunek i waluty."
+        "Title": "Item Piles i powiązany aktor",
+        "Content": "Czy na pewno chcesz zmienić <strong>powiązanego aktora</strong> w stos przedmiotów? Token jest powiązany z aktorem, więc wszystkie tokeny tego aktora będą współdzielić jego ekwipunek i waluty."
       },
       "UserSelect": {
-        "Title": "Zaznacz użytkowników",
-        "Content": "Pokazać jakim użytkownikom?"
+        "Title": "Wybierz użytkowników",
+        "Content": "Którym użytkownikom to pokazać?"
       },
       "NoSystemFound": {
         "Title": "Nie rozpoznano systemu",
-        "Content": "<p><strong>Ten system nie jest obsługiwany.</strong></p><p>Oznacza to, że moduł nie wie, jak najlepiej obsługiwać elementy tego systemu, ale nadal może działać w ograniczony sposób.</p><p>Możesz samodzielnie skonfigurować ustawienia modułu, ale wymaga to trochę wiedzy technicznej.</p><p>Jeśli masz jakieś pytania, zrób zrzut ekranu okna dialogowego, które otworzy się po zamknięciu tego i poproś o pomoc na kanale swojego systemu na Discordzie Foundry.</p>"
+        "Content": "<p><strong>Ten system nie jest obsługiwany.</strong></p><p>Moduł nie zna struktury przedmiotów tego systemu, dlatego działa w ograniczonym zakresie.</p><p>Możesz samodzielnie skonfigurować moduł, ale wymaga to pewnej wiedzy technicznej.</p><p>Jeśli potrzebujesz pomocy, zrób zrzut ekranu okna, które pojawi się po zamknięciu tego komunikatu, i poproś o pomoc na kanale swojego systemu na serwerze Discord Foundry.</p>"
       },
       "CantRemoveVaultExpander": {
-        "Content": "Nie możesz usunąć tego rozszerzenia, przedmioty w skarbcu nie zmieściłyby się bez niego. Usuń {num_items} przedmiotów przed próbą usunięcia tego rozszerzenia!",
+        "Content": "Bez tego rozszerzenia zawartość skarbca się nie zmieści. Przed kolejną próbą usuń ze skarbca odpowiednią liczbę przedmiotów ({num_items})!",
         "Title": "Nie można usunąć rozszerzenia"
       },
       "ReceiveItem": {
-        "Header": "Item Piles: Przedmiot otrzymywany",
-        "Ignore": "Zingoruj użytkownika",
+        "Header": "Item Piles: Odbieranie przedmiotu",
+        "Ignore": "Zignoruj użytkownika",
         "ContentOne": "{source_actor_name} chce przekazać przedmiot \"{item_name}\" do {target_actor_name}, czy akceptujesz?",
         "ContentMany": "{source_actor_name} chce przekazać przedmioty \"{item_name}\" ({ilość}) do {target_actor_name}, czy akceptujesz?",
-        "Title": "Przyjmowany przedmiot",
-        "Content": "{source_actor_name} chce przekazać przedmiot {target_actor_name}, akceptujesz?"
+        "Title": "Odbieranie przedmiotu",
+        "Content": "{source_actor_name} chce przekazać przedmiot postaci „{target_actor_name}”. Czy przyjmujesz?"
       },
       "NewSystemVersion": {
         "Title": "Nowa wersja systemu",
-        "Content": "Ustawienia domyślne systemu, którego używasz z Item Piles zostały zaktualizowane, czy chcesz zastąpić ustawienia specyficzne dla systemu zaktualizowanymi?",
-        "Content2": "Nie zrobienie tego może uszkodzić Item Piles - aby to naprawić, musisz zresetować ustawienia systemowe modułu.",
-        "Confirm": "Aktualizacja ustawień"
+        "Content": "Zaktualizowano domyślne ustawienia Item Piles dla Twojego systemu. Czy zastąpić nimi bieżące ustawienia tego systemu?",
+        "Content2": "Zachowanie starych ustawień może zakłócić działanie Item Piles. W razie problemów przywróć domyślne ustawienia modułu dla tego systemu.",
+        "Confirm": "Zaktualizuj ustawienia"
       },
       "ResetSharingData": {
-        "Title": "Zresetuj udostępnianie danych",
-        "Content": "To zresetuje całą historię graczy, którzy wzięli swoją część z tego stosu.<br><br>Czy na pewno chcesz to zrobić?",
-        "Confirm": "Zresetuj udostępnianie danych"
+        "Title": "Wyzeruj historię podziału",
+        "Content": "Spowoduje to usunięcie całej historii odbierania przez graczy ich części tego stosu.<br><br>Czy na pewno chcesz kontynuować?",
+        "Confirm": "Wyzeruj historię podziału"
       },
       "ClearAllItems": {
-        "Title": "Wyczyść wszystkie pozycje dotyczące aktora",
-        "Content": "Spowoduje to wyczyszczenie wszystkich przedmiotów sprzedawcy, czy na pewno chcesz to zrobić?"
+        "Title": "Usuń wszystkie przedmioty aktora",
+        "Content": "Spowoduje to usunięcie wszystkich przedmiotów kupca. Czy na pewno chcesz kontynuować?"
       },
       "RemoveMerchantTable": {
         "Title": "Usuń tabelę kupca",
-        "Content": "Czy na pewno chcesz usunąć tabelę \"{table_name}\" z tego kupca? Tego nie da się cofnąć."
+        "Content": "Czy na pewno chcesz usunąć tabelę „{table_name}” z ustawień tego kupca? Tej czynności nie można cofnąć."
       },
       "TextEditor": {
         "Title": "Edytor tekstu"
       },
       "ClearVaultLog": {
         "Title": "Wyczyścić dziennik skarbca?",
-        "Content": "Czy na pewno chcesz wyczyścić dziennik skarbca \"{actor_name}\"?"
+        "Content": "Czy na pewno chcesz wyczyścić dziennik skarbca „{actor_name}”?"
       },
       "GiveItemUserNotActive": {
-        "Content": "\"{actor_name}\" jest własnością gracza \"{user_name}\" ale nie są oni aktywni, więc nie możesz dać im tego przedmiotu.",
-        "Title": "Przedmiot przekazania"
+        "Content": "Postać „{actor_name}” należy do gracza „{user_name}”. Gracz jest teraz nieaktywny, więc nie możesz przekazać mu przedmiotu.",
+        "Title": "Przekazywanie przedmiotu"
       },
       "ClearAllServices": {
-        "Title": "Wyczyść wszystkie usługi aktora",
-        "Content": "Spowoduje to wyczyszczenie wszystkich usług sprzedawcy, czy na pewno chcesz to zrobić?"
+        "Title": "Usuń wszystkie usługi aktora",
+        "Content": "Spowoduje to usunięcie wszystkich usług kupca. Czy na pewno chcesz kontynuować?"
       },
       "ClearMerchantLog": {
         "Title": "Wyczyścić dziennik kupca?",
-        "Content": "Czy na pewno chcesz wyczyścić dziennik kupca \"{actor_name}\"?"
+        "Content": "Czy na pewno chcesz wyczyścić dziennik kupca „{actor_name}”?"
       },
       "GiveItems": {
         "Title": "Przekazywanie przedmiotów",
         "Header": "Przekazywany przedmiot: {item_name}",
-        "SelectPlaceholder": "Wybierz postać, do której chcesz przekazać przedmiot",
-        "ContentMultipleQuantity": "Masz {quantity} szt. tego przedmiotu, ile chcesz przekazać?",
-        "Submit": "Przekaż",
-        "Secret": "Dawanie bez informowania innych (z wyjątkiem MG)"
+        "SelectPlaceholder": "Wybierz postać, której chcesz przekazać przedmiot",
+        "ContentMultipleQuantity": "Masz {quantity} szt. tego przedmiotu. Ile chcesz przekazać?",
+        "Submit": "Wyślij",
+        "Secret": "Przekaż bez powiadamiania innych graczy (MG nadal zobaczą tę czynność)"
       },
       "SortMergeVaultItems": {
-        "Title": "Sortowanie i łączenie podobnych elementów?",
+        "Title": "Posortować przedmioty i scalić podobne?",
         "Content": "Czy na pewno chcesz scalić podobne przedmioty podczas ich sortowania? Scalenia nie można cofnąć."
+      },
+      "ItemHoldsMoney": {
+        "GiveTitle": "Przekaż przedmiot",
+        "DropTitle": "Upuść przedmiot",
+        "DepositTitle": "Zdeponuj przedmiot",
+        "TradeTitle": "Zaoferuj przedmiot",
+        "GiveQuestion": "Przekazać „{item_name}” postaci „{target_name}”?",
+        "DropQuestion": "Upuścić „{item_name}”?",
+        "DepositQuestion": "Zdeponować „{item_name}” w skarbcu „{target_name}”?",
+        "TradeQuestion": "Zaoferować „{item_name}” postaci „{target_name}”?",
+        "Holds": "W środku znajduje się {money}.",
+        "ItemHolds": "„{item_name}” zawiera {money}.",
+        "RowHolds": "Zawartość: {money}.",
+        "Give": "Przekaż",
+        "Drop": "Upuść",
+        "Deposit": "Zdeponuj",
+        "Trade": "Zaoferuj",
+        "Keep": "Zachowaj"
       }
     },
     "Items": "Przedmioty",
     "HeaderButtons": {
-      "ShowToPlayers": "Pokaż Graczom",
+      "ShowToPlayers": "Pokaż graczom",
       "Configure": "Konfiguracja"
     },
     "Types": {
@@ -291,185 +317,202 @@
       "vault": "Skarbiec"
     },
     "Vault": {
-      "ExpandsRows": "{rows} wierszy",
+      "ExpandsRows": "Wiersze: {rows}",
       "LogUserActor": "{actor_name} ({user_name})",
-      "Deposited": "zdeponowane",
-      "Deposit": "Depozyt",
-      "Withdrew": "wycofane",
+      "Deposited": "deponuje",
+      "Deposit": "Zdeponuj",
+      "Withdrew": "wyjmuje",
       "VaultTab": "Skarbiec",
       "ExpandersTab": "Rozszerzenia",
-      "LogTab": "Logi",
-      "ViewingAs": "Przeglądanie jako {actor_name}",
-      "ExpandsCols": "{cols} kolumn",
+      "LogTab": "Dzienniki",
+      "ViewingAs": "Przeglądasz jako {actor_name}",
+      "ExpandsCols": "Kolumny: {cols}",
       "LogEntry": "{instigator} {action} {quantity}{item_name}",
       "LogQuantity": "{quantity} x ",
-      "NeedsCapacity": "Ten skarbiec ma całkowitą pojemność {total_capacity}, ale żaden z nich nie jest dostępny, póki nie zostaną dodane rozszerzenia skarbca",
-      "CapacityLeft": "Ten skarbiec ma pojemność {capacity}, z maksymalną {total_capacity}, przeciągnij i upuść rozszerzenia skarbca, aby zwiększyć pojemność",
-      "CapacityFull": "Ten skarbiec osiągnął swoją maksymalną pojemność {total_capacity}",
-      "Withdraw": "Odwołanie",
-      "SortItemsTooltip": "Sortowanie przedmiotów - przytrzymaj klawisz Ctrl, aby scalić podobne przedmioty",
+      "NeedsCapacity": "Całkowita pojemność skarbca wynosi {total_capacity}. Aby z niej skorzystać, dodaj rozszerzenia skarbca",
+      "CapacityLeft": "Pojemność skarbca wynosi {capacity} z {total_capacity}. Aby ją zwiększyć, przeciągnij do skarbca rozszerzenia",
+      "CapacityFull": "Skarbiec osiągnął maksymalną pojemność: {total_capacity}",
+      "Withdraw": "Wyjmij",
+      "SortItemsTooltip": "Sortuj przedmioty. Przytrzymaj Ctrl, aby scalić podobne",
       "SortItems": "Sortuj przedmioty"
     },
     "Applications": {
       "WithdrawItem": {
-        "Submit": "Wycofaj",
-        "Content": "Czy chcesz wycofać tę pozycję z \"{target_name}\"?",
-        "ContentMultipleQuantity": "Jest {quantity} tej pozycji, ile chcesz wycofać?",
-        "Title": "Wycofaj przedmiot",
-        "Header": "Wycofujesz: {item_name}"
+        "Submit": "Wyjmij",
+        "Content": "Czy chcesz wyjąć ten przedmiot ze skarbca „{target_name}”?",
+        "ContentMultipleQuantity": "Dostępne sztuki: {quantity}. Ile chcesz wyjąć?",
+        "Title": "Wyjmij przedmiot",
+        "Header": "Wyjmujesz: {item_name}",
+        "ContentInfiniteQuantity": "Ile sztuk chcesz wyjąć?"
       },
       "SplitItem": {
-        "Title": "Podzielenie stosu pozycji",
-        "Content": "Chcesz rozdzielić ten stos?",
-        "Header": "Dzielisz stos {item_name}",
+        "Title": "Podziel stos przedmiotów",
+        "Content": "Czy chcesz podzielić ten stos przedmiotów?",
+        "Header": "Dzielisz stos przedmiotów „{item_name}”",
         "Submit": "Podziel stos",
-        "ContentMultipleQuantity": "Jest {quantity} tego przedmiotu, ile chcesz w nowym stosie?"
+        "ContentMultipleQuantity": "Dostępne sztuki: {quantity}. Ile przenieść do nowego stosu?",
+        "ContentInfiniteQuantity": "Ile sztuk przenieść do nowego stosu?"
       },
       "DropItem": {
-        "Title": "Upuszczenie przedmiotu",
+        "Title": "Upuszczanie przedmiotu",
         "ContentInfiniteQuantity": "Ile chcesz upuścić?",
         "SubmitNoTarget": "Utwórz nowy stos",
         "Header": "Upuszczasz: {item_name}",
-        "Content": "Dodajesz ten przedmiot do stosu przedmiotów \"{target_name}\".",
-        "ContentMultipleQuantity": "Masz {quantity} tego przedmiotu, ile chcesz upuścić?",
+        "Content": "Dodajesz ten przedmiot do stosu „{target_name}”.",
+        "ContentMultipleQuantity": "Masz {quantity} szt. tego przedmiotu. Ile chcesz upuścić?",
         "Submit": "Dodaj do stosu"
       },
       "GiveItem": {
         "Header": "Przekazujesz: {item_name}",
-        "Content": "Czy chcesz przekazać ten przedmiot \"{target_name}\"?",
-        "ContentMultipleQuantity": "Masz {quantity} tego przedmiotu, ile chcesz przekazać?",
-        "Title": "Otrzymany przedmiot",
+        "Content": "Czy chcesz przekazać ten przedmiot postaci „{target_name}”?",
+        "ContentMultipleQuantity": "Masz {quantity} szt. tego przedmiotu. Ile chcesz przekazać?",
+        "Title": "Przekazywanie przedmiotu",
         "Submit": "Przekaż",
-        "ContentInfiniteQuantity": "Ile chcesz przekazać \"{target_name}\"?"
+        "ContentInfiniteQuantity": "Ile sztuk chcesz przekazać postaci „{target_name}”?"
       },
       "DepositItem": {
         "Title": "Zdeponuj przedmiot",
         "Header": "Deponujesz: {item_name}",
-        "Content": "Czy chcesz zdeponować tę pozycję w \"{target_name}\"?",
+        "Content": "Czy chcesz zdeponować ten przedmiot w skarbcu „{target_name}”?",
         "ContentInfiniteQuantity": "Ile chcesz zdeponować?",
-        "Submit": "Depozyt",
-        "ContentMultipleQuantity": "Masz {quantity} tego przedmiotu, ile chcesz zdeponować?"
+        "Submit": "Zdeponuj",
+        "ContentMultipleQuantity": "Masz {quantity} szt. tego przedmiotu. Ile chcesz zdeponować?"
       },
       "EditCurrencies": {
         "Title": "Edycja walut",
-        "Content": "Jako GM możesz zaktualizować waluty na tym stosie przedmiotów:",
-        "Submit": "Wyślij",
-        "NoCurrency": "{actor_name} nie ma ważnych walut",
+        "Content": "Jako MG możesz zmienić stan walut na tym stosie przedmiotów:",
+        "Submit": "Zatwierdź",
+        "NoCurrency": "{actor_name} nie ma obsługiwanych walut",
         "Secondary": "Waluty dodatkowe:"
       },
       "TradeMerchantItem": {
-        "TheyReceive": "Oni otrzymują",
-        "YouCantAfford": "Nie stać cię",
-        "Title": "Przedmiot obrotu: {item_name}",
+        "TheyReceive": "Druga strona otrzymuje",
+        "YouCantAfford": "Nie masz wystarczających środków",
+        "Title": "Przedmiot transakcji: {item_name}",
         "BuyItem": "Kup przedmiot",
         "SellItem": "Sprzedaj przedmiot",
-        "YouPay": "Ty płacisz",
+        "YouPay": "Płacisz",
         "YouReceive": "Otrzymujesz",
         "Quantity": "Ilość",
-        "Change": "Zmiana",
-        "TheyCantAfford": "Nie stać ich",
+        "Change": "Reszta",
+        "TheyCantAfford": "Druga strona nie ma wystarczających środków",
         "MaxQuantity": "Maksimum {quantity}",
-        "YouLackQuantity": "Nie masz wystarczającej ilości tego przedmiotu do sprzedaży, masz {quantity}, ale potrzebujesz {requiredQuantity}",
-        "TheyLackQuantity": "Nie mają wystarczającej ilości tego przedmiotu, aby go sprzedać, mają {quantity}, ale wymagają {requiredQuantity}"
+        "YouLackQuantity": "Masz za mało sztuk tego przedmiotu na sprzedaż. Dostępne: {quantity}, wymagane: {requiredQuantity}",
+        "TheyLackQuantity": "Druga strona ma za mało sztuk tego przedmiotu na sprzedaż. Dostępne: {quantity}, wymagane: {requiredQuantity}"
       },
       "CurrenciesEditor": {
-        "Explanation": "Tutaj możesz zdefiniować, które waluty mogą być podnoszone ze stosów przedmiotów.",
+        "Explanation": "Określ, które waluty zapisane na kartach postaci można zbierać ze stosów przedmiotów.",
         "Icon": "Ikona",
-        "ExplanationSmallItems": "W innych systemach mogą to być rzeczywiste pozycje na aktorze - w tym przypadku można przeciągać i upuszczać pozycje na tę listę, aby dodać ją do walut.",
-        "DragDrop": "Przeciągnij i upuść element, aby dodać go do listy",
+        "ExplanationSmallItems": "W innych systemach waluty mogą być przedmiotami w ekwipunku aktora. Aby dodać taki przedmiot jako walutę, przeciągnij go na tę listę.",
+        "DragDrop": "Przeciągnij i upuść przedmiot, aby dodać go do listy",
         "Data": "Dane",
         "AddNew": "Dodaj nową walutę",
         "Name": "Nazwa waluty",
-        "TitleActor": "Item Piles Edytor Walut: {actor_name}",
-        "Title": "Item Piles Edytor walut",
-        "Exchange": "Wymiana",
-        "ExplanationSmallAttributes": "W D&D5e waluty aktorów znajdują się w ścieżce atrybutów \"actor.system.currency.gp\", więc możesz dodać swoją własną walutę z nazwą \"Gold Coins\" i ścieżką atrybutów \"system.currency.gp\". Dodaj jedną z nich klikając na plus w nagłówku.",
-        "CreateNew": "Upuść przedmiot lub kliknij przycisk plusa, aby rozpocząć!",
-        "Drop": "Upuść, aby dodać"
+        "TitleActor": "Edytor walut Item Piles: {actor_name}",
+        "Title": "Edytor walut Item Piles",
+        "Exchange": "Kurs wymiany",
+        "ExplanationSmallAttributes": "W D&D5e złote monety są zapisane pod ścieżką „actor.system.currency.gp”. Aby dodać je jako walutę, kliknij plus w nagłówku, wpisz nazwę „Złote monety” i podaj ścieżkę atrybutu „system.currency.gp”.",
+        "CreateNew": "Upuść przedmiot lub kliknij plus, aby rozpocząć!",
+        "Drop": "Upuść, aby dodać",
+        "Actor": "Aktor",
+        "ItemPath": "Ścieżka w danych przedmiotu",
+        "ItemPathHint": "Ścieżka właściwości przedmiotu, w której zapisana jest kwota tej waluty, np. system.currency.gp.",
+        "KeptOn": "Miejsce przechowywania",
+        "KeptOnExplanation": "Kolumna „Miejsce przechowywania” wskazuje, gdzie jest zapisana każda waluta – na karcie aktora lub w przedmiotach zdefiniowanych w sekcji „Pojemniki na pieniądze”. Środki są wydawane w kolejności z listy, a wpływy trafiają do pierwszego miejsca, które może je przyjąć.",
+        "ItemStacks": "Stosy przedmiotów",
+        "AddStore": "Dodaj miejsce przechowywania",
+        "Reorder": "Przeciągnij, aby zmienić kolejność",
+        "RemoveStore": "Usuń",
+        "ErrorStoreHolderMissing": "Na liście „Pojemniki na pieniądze” brakuje pozycji „{holder}” dla waluty „{currency}”. Usuń tę pozycję z kolumny „Miejsce przechowywania”.",
+        "ErrorStorePath": "Dla waluty „{currency}” podaj ścieżkę w danych przedmiotu „{holder}”.",
+        "ErrorDataPath": "Waluta „{currency}” wymaga ścieżki do danych.",
+        "ErrorCurrencyKey": "Waluta „{currency}” wymaga klucza.",
+        "ErrorKeyRepeated": "Waluty „{currency}” i „{other}” używają tego samego klucza „{key}”. Zmień jeden z nich.",
+        "ErrorStoresInvalid": "Waluta „{currency}” ma nieprawidłowe ustawienie w kolumnie „Miejsce przechowywania”. Wybierz miejsce ponownie."
       },
       "ItemEditor": {
-        "Title": "Item Piles Edytor przedmiotów: {item_name}",
-        "Update": "Aktualizacja przedmiotu",
+        "Title": "Edytor przedmiotów Item Piles: {item_name}",
+        "Update": "Zaktualizuj przedmiot",
         "General": "Ustawienia ogólne",
         "Price": "Ustawienia cen",
         "Vault": "Ustawienia skarbca",
         "GeneralTab": {
           "NotForSale": "Przedmiot nie jest na sprzedaż",
-          "NotForSaleExplanation": "Kiedy jest włączona, ten przedmiot nie jest na sprzedaż i nie można go kupić. Nadal jest widoczny na liście przedmiotów kupca, chyba że przedmiot jest również ukryty.",
-          "CustomCategory": "Kategoria pozycji niestandardowej",
-          "CustomCategoryExplanation": "Gdy nie jest pusta, ta pozycja będzie wymieniona pod innym typem niż to, czym jest.",
+          "NotForSaleExplanation": "Po włączeniu tej opcji przedmiotu nie można kupić. Pozostanie on na liście przedmiotów kupca, o ile nie zostanie również ukryty.",
+          "CustomCategory": "Własna kategoria przedmiotu",
+          "CustomCategoryExplanation": "Wpisz nazwę kategorii, aby wyświetlać w niej przedmiot niezależnie od jego rzeczywistego typu.",
           "Hidden": "Przedmiot jest ukryty",
-          "HiddenExplanation": "Gdy jest włączona, ten przedmiot nie pojawia się na listach przedmiotów sprzedawcy.",
-          "CanStack": "Możliwość układania w stos",
-          "CanStackExplanation": "Konfiguruje to, czy ten przedmiot będzie układany w stos z innymi przedmiotami, które są do niego podobne.",
-          "CanStackDefault": "Domyślne ustawienia elementów stosu",
-          "CanStackYes": "Tak, zawsze można układać w stos",
-          "CanStackNo": "Nie, nie można układać w stos",
-          "DisplayQuantity": "Widoczność ilości pozycji",
-          "DisplayQuantityExplanation": "Konfiguruje sposób wyświetlania ilości tego przedmiotu w sklepie, jeśli w ogóle.",
-          "DisplayQuantityDefault": "Domyślne ustawienie dla kupca",
+          "HiddenExplanation": "Ukrywa przedmiot na listach przedmiotów kupca.",
+          "CanStack": "Łączenie w stosy",
+          "CanStackExplanation": "Określa, czy ten przedmiot można łączyć w stos z podobnymi przedmiotami.",
+          "CanStackDefault": "Zgodnie z ustawieniem stosu przedmiotów",
+          "CanStackYes": "Tak, można łączyć w stosy",
+          "CanStackNo": "Nie, nie można łączyć w stosy",
+          "DisplayQuantity": "Widoczność liczby sztuk",
+          "DisplayQuantityExplanation": "Określa, czy i jak sklep wyświetla liczbę dostępnych sztuk tego przedmiotu.",
+          "DisplayQuantityDefault": "Zgodnie z ustawieniem kupca",
           "DisplayQuantityYes": "Tak, zawsze pokazuj ilość",
-          "DisplayQuantityNo": "Nie, zawsze ukryj ilość",
+          "DisplayQuantityNo": "Nie, zawsze ukrywaj ilość",
           "InfiniteQuantity": "Nieskończona ilość",
-          "InfiniteQuantityExplanation": "Gdy jest włączona, ten przedmiot nie może się wyczerpać, gdy jest sprzedawany przez kupca.",
-          "InfiniteQuantityDefault": "Domyślne ustawienie dla kupca",
+          "InfiniteQuantityExplanation": "Kupiec może sprzedawać ten przedmiot bez wyczerpania zapasów.",
+          "InfiniteQuantityDefault": "Zgodnie z ustawieniem kupca",
           "InfiniteQuantityYes": "Tak, nieskończona ilość",
           "InfiniteQuantityNo": "Nie, standardowa ilość",
-          "KeepZero": "Zachowaj zerową ilość",
-          "KeepZeroExplanation": "W przypadku całkowitego wyprzedania towaru, kupiec nie usuwa tego towaru, lecz ustawia go jako nie do sprzedaży.",
-          "KeepOnMerchant": "Zachowaj kupca",
-          "KeepOnMerchantExplanation": "Gdy przedmioty zostaną wyczyszczone w zakładce wypełnij przedmioty sprzedawców lub przez integrację Simple Calendar odświeżającą zapasy (patrz konfiguracja kupca na dole), ten przedmiot zawsze pozostanie.",
-          "PriceExplanation": "W tej zakładce możesz skonfigurować cenę tego przedmiotu, w tym barter."
+          "KeepZero": "Zachowaj po wyprzedaniu",
+          "KeepZeroExplanation": "Po wyprzedaniu wszystkich sztuk kupiec pozostawia przedmiot na liście i oznacza go jako niedostępny w sprzedaży.",
+          "KeepOnMerchant": "Zachowaj w ofercie kupca",
+          "KeepOnMerchantExplanation": "Ten przedmiot pozostanie u kupca po wyczyszczeniu asortymentu w zakładce „Uzupełnij asortyment” oraz po odświeżeniu zapasów przez integrację z Simple Calendar (patrz ustawienia kupca na dole).",
+          "PriceExplanation": "W tej zakładce możesz ustalić cenę przedmiotu i określić, czy zakup wymaga zapłaty innymi przedmiotami."
         },
         "PriceTab": {
           "BasePrice": "Cena bazowa",
-          "BasePriceExplanation": "Ustawia normalną cenę tej pozycji.",
-          "QuantityForPrice": "Ilość do ceny",
-          "QuantityForPriceExplanation": "To konfiguruje ile sztuk tego przedmiotu powinno się otrzymać przy zakupie.",
+          "BasePriceExplanation": "Określa standardową cenę przedmiotu.",
+          "QuantityForPrice": "Liczba sztuk w cenie",
+          "QuantityForPriceExplanation": "Określa, ile sztuk przedmiotu otrzymuje kupujący za podaną cenę.",
           "Service": "Przedmiot jest usługą",
-          "ServiceExplanation": "Powoduje to, że ten przedmiot nie dodaje się do inwentarza kupca. Usługa \"item\" może nadal mieć ilość, ale jeśli się skończy, nie zostanie usunięta z kupca, ale zamiast tego ustawiona na nie do sprzedaży.",
+          "ServiceExplanation": "Usługa nie trafia do ekwipunku kupującego. Możesz określić liczbę dostępnych usług. Po jej wyczerpaniu usługa pozostanie na liście kupca jako niedostępna w sprzedaży.",
           "PurchaseMacro": "Makro zakupu",
-          "PurchaseMacroExplanation": "Nazwa makra do wykonania przy zakupie przedmiotu.",
+          "PurchaseMacroExplanation": "Nazwa makra uruchamianego przy zakupie przedmiotu.",
           "Free": "Przedmiot jest darmowy",
-          "FreeExplanation": "Po włączeniu, ten przedmiot nie kosztuje nic, aby kupić od kupca.",
-          "DisableNormalCost": "Wyłączenie kosztu normalnego",
-          "DisableNormalCostExplanation": "Gdy ta opcja jest włączona, przedmiot nie może być zakupiony za walutę podstawową i musi być zakupiony za jedną z poniższych opcji zakupu.",
+          "FreeExplanation": "Kupiec oddaje ten przedmiot bezpłatnie.",
+          "DisableNormalCost": "Wyłącz standardową cenę",
+          "DisableNormalCostExplanation": "Przedmiotu nie można kupić za walutę podstawową. Trzeba skorzystać z jednej z poniższych opcji zakupu.",
           "PurchaseOptions": "Opcje zakupu",
-          "PurchaseOptionsExplanation": "Tutaj można skonfigurować alternatywne sposoby zakupu tego przedmiotu. Każda grupa reprezentuje inny sposób, w jaki postać może kupić ten przedmiot od kupców.",
+          "PurchaseOptionsExplanation": "Określ inne sposoby zakupu tego przedmiotu. Każda grupa to osobny sposób, w jaki postać może kupić przedmiot od kupca.",
           "CantBeSoldToMerchants": "Nie można sprzedać kupcom",
-          "CantBeSoldToMerchantsExplanation": "Gdy jest włączona, ten przedmiot nie może być odsprzedany kupcom, tylko kupiony.",
+          "CantBeSoldToMerchantsExplanation": "Przedmiot można kupić od kupca, ale nie można go kupcowi odsprzedać.",
           "AddPurchaseOption": "Dodaj opcję zakupu",
-          "DropMeClickMe": "Kliknij, aby dodać atrybut lub przeciągnij i upuść przedmiot, aby dodać",
-          "PricePreset": "Można też wybrać wstępne ustawienie ceny:",
-          "SelectPreset": "Wybór presetu cenowego",
-          "PurchaseOptionsAsSellOption": "Opcja zakupu jako opcja sprzedaży",
+          "DropMeClickMe": "Kliknij, aby dodać atrybut, lub przeciągnij i upuść przedmiot",
+          "PricePreset": "Możesz też wybrać gotowy cennik:",
+          "SelectPreset": "Wybierz cennik",
+          "PurchaseOptionsAsSellOption": "Stosuj opcje zakupu również przy sprzedaży",
           "SellOptions": "Opcje sprzedaży",
-          "SellOptionsExplanation": "Tutaj można skonfigurować alternatywne sposoby sprzedaży tego przedmiotu. Każda grupa reprezentuje inny sposób, w jaki postać może sprzedać ten przedmiot kupcom.",
+          "SellOptionsExplanation": "Określ inne sposoby sprzedaży tego przedmiotu. Każda grupa to osobny sposób, w jaki postać może sprzedać przedmiot kupcowi.",
           "AddSellOption": "Dodaj opcję sprzedaży",
-          "PurchaseOptionsAsSellOptionExplanation": "Gdy ta opcja jest włączona, poniższe opcje zakupu mogą być używane podczas odsprzedaży przedmiotu sprzedawcy. Domyślnie można użyć tylko poniższych opcji sprzedaży.",
-          "AddOverheadCostOption": "Dodaj ogólne koszty",
-          "OverheadCostOptionsExplanation": "W tym miejscu można skonfigurować koszt ogólny, który jest zawsze dodawany do ceny tego przedmiotu, gdy sprzedawca go sprzedaje. Mają na to wpływ modyfikatory ceny.",
-          "OverheadCostOptions": "Opcje kosztów ogólnych"
+          "PurchaseOptionsAsSellOptionExplanation": "Pozwala korzystać z poniższych opcji zakupu również przy odsprzedaży przedmiotu kupcowi. Domyślnie dostępne są wtedy tylko opcje sprzedaży.",
+          "AddOverheadCostOption": "Dodaj dopłatę",
+          "OverheadCostOptionsExplanation": "Ustal dopłatę, którą kupiec zawsze dolicza do ceny sprzedaży tego przedmiotu. Modyfikatory cen wpływają również na wysokość dopłaty.",
+          "OverheadCostOptions": "Opcje dopłaty"
         },
         "VaultTab": {
-          "GridSize": "Rozmiar Siatki",
-          "GridSizeExplanation": "Konfiguruje liczbę miejsc w siatce zajmowanych przez ten przedmiot.",
-          "VaultImage": "Wizerunek Skarbca",
-          "VaultImageExplanation": "To zastępuje domyślny obraz wyświetlany w skarbcu.",
-          "VaultImageRotated": "Obrócony obraz skarbca",
-          "VaultImageRotatedExplanation": "Zastępuje to obraz przedmiotu wyświetlany w skarbcu, gdy jest on obrócony.",
+          "GridSize": "Rozmiar na siatce",
+          "GridSizeExplanation": "Określa, ile pól siatki zajmuje przedmiot.",
+          "VaultImage": "Obraz przedmiotu w skarbcu",
+          "VaultImageExplanation": "Zastępuje domyślny obraz przedmiotu w widoku skarbca.",
+          "VaultImageRotated": "Obraz obróconego przedmiotu w skarbcu",
+          "VaultImageRotatedExplanation": "Zastępuje domyślny obraz przedmiotu po jego obróceniu w skarbcu.",
           "GridWidth": "Szerokość",
           "GridHeight": "Wysokość",
           "VaultExpander": "Rozszerzenie skarbca",
-          "VaultExpanderExplanation": "Kiedy to jest włączone, ten przedmiot nie działa jak normalny przedmiot w skarbcu, zamiast tego zwiększa liczbę dostępnych slotów, jak określono poniżej.",
-          "ExpandColumnsRows": "Rozszerzenie kolumn i wierszy",
-          "ExpandColumnsRowsExplanation": "Gdy powyższe ustawienie jest włączone, określa ono, ile kolumn i/lub wierszy staje się dostępnych w skarbcu. Nie może to wykraczać poza pojemność skarbca.",
+          "VaultExpanderExplanation": "Ten przedmiot służy do powiększania skarbca. Zamiast zajmować w nim miejsce, zwiększa liczbę dostępnych pól zgodnie z poniższymi ustawieniami.",
+          "ExpandColumnsRows": "Dodatkowe kolumny i wiersze",
+          "ExpandColumnsRowsExplanation": "Gdy powyższa opcja jest włączona, te wartości określają, ile kolumn lub wierszy przybywa w skarbcu. Nie można przekroczyć maksymalnej pojemności skarbca.",
           "PriceModifierTitle": "Modyfikatory cen kupna i sprzedaży",
-          "PriceModifierExplanation": "Pozwala skonfigurować modyfikatory kosztu zakupu i sprzedaży przedmiotu. Mnoży to cenę bazową przedmiotu przed wszelkimi innymi modyfikatorami ceny. Jeśli modyfikator ceny sprzedaży sprzedawcy wynosi 50%, modyfikator ceny sprzedaży przedmiotu musiałby wynosić 200%, aby zniwelować modyfikator sprzedawcy."
+          "PriceModifierExplanation": "Ustal modyfikatory ceny kupna i sprzedaży tego przedmiotu. Mnożą one cenę bazową przed zastosowaniem pozostałych modyfikatorów. Jeśli modyfikator ceny sprzedaży kupca wynosi 50%, ustaw modyfikator ceny sprzedaży przedmiotu na 200%, aby zrównoważyć wpływ modyfikatora kupca."
         }
       },
       "FilterEditor": {
-        "Explanation": "Tutaj możesz zdefiniować wiele typów filtrów, które wykluczą pewne typy przedmiotów. Na podstawie podanej ścieżki atrybutu, stos przedmiotów mógłby znaleźć \"typ\" przedmiotu i na podstawie filtrów, ukrywa te przedmioty w UI inwentarza stosu przedmiotów.",
+        "Explanation": "Określ, które przedmioty mają być ukryte w ekwipunku stosu. Filtr sprawdza wartość pod wskazaną ścieżką atrybutu, np. „type”, i ukrywa przedmioty spełniające podane kryteria.",
         "Path": "Ścieżka właściwości",
         "Title": "Edytor filtrów Item Piles",
         "Filters": "Filtry",
@@ -479,15 +522,15 @@
       "SimilaritiesEditor": {
         "Path": "Ścieżka atrybutu",
         "Title": "Edytor podobieństw Item Piles",
-        "Explanation": "Tutaj możesz zdefiniować wiele typów identyfikatorów, które pomagają Item Piles rozróżnić podobne elementy. W prawie każdym systemie, przedmioty można rozróżnić za pomocą ich \"nazwy\" i \"typu\". Jednak w niektórych przypadkach, jak np. w Pathfinder 2nd Edition, przedmioty tymczasowe mogą dzielić je z przedmiotami stałymi. Tak więc poprzez dodanie \"system.temporary.value\", twoje tymczasowe przedmioty są uważane za \"unikalne\" i oddzielone od stałych."
+        "Explanation": "Wskaż atrybuty, na podstawie których Item Piles ma rozróżniać podobne przedmioty. W większości systemów wystarczą „name” i „type”. Jednak np. w Pathfinder 2e przedmioty tymczasowe mogą mieć tę samą nazwę i typ co przedmioty stałe. Dodaj „system.temporary.value”, aby moduł traktował przedmioty tymczasowe i stałe jako odrębne."
       },
       "VaultStylesEditor": {
         "Path": "Ścieżka atrybutu",
         "AddNew": "Dodaj nową regułę stylu",
-        "Title": "Edytor stylów sklepienia Item Piles",
-        "Explanation": "Tutaj możesz zdefiniować wiele stylów dla przedmiotów w skarbcach. Na przykład, możesz sprawić, że styl będzie patrzył na \"system.rarity\" jako na \"rare\" i zastosować styl na przedmioty, który pasuje do tego ustawienia.",
+        "Title": "Edytor stylów skarbca Item Piles",
+        "Explanation": "Określ, jak mają wyglądać przedmioty w skarbcach. Możesz np. zastosować wybrany styl do wszystkich przedmiotów, dla których atrybut „system.rarity” ma wartość „rare”.",
         "Style": "Skonfiguruj styl",
-        "Value": "Dopasowana wartość"
+        "Value": "Szukana wartość"
       },
       "StylesEditor": {
         "Title": "Edytor stylów",
@@ -497,481 +540,519 @@
       },
       "ItemTypePriceModifiersEditor": {
         "Override": "Nadpisz",
-        "Title": "Item Type Edytor modyfikatorów cen",
-        "TitleActor": "Item Type Edytor modyfikatorów cen: {actor_name}",
-        "Explanation": "Tutaj możesz zdefiniować modyfikatory ceny i ceny sprzedaży dla tego handlowca w odniesieniu do określonych typów przedmiotów. Ustawienie \"Override\" oznacza, że zastępują one normalne modyfikatory cen sprzedawcy.",
+        "Title": "Edytor modyfikatorów cen według typu przedmiotu",
+        "TitleActor": "Edytor modyfikatorów cen według typu przedmiotu: {actor_name}",
+        "Explanation": "Ustal modyfikatory cen kupna i sprzedaży u tego kupca dla poszczególnych typów przedmiotów. Opcja „Nadpisz” zastępuje nimi standardowe modyfikatory cen kupca.",
         "ItemType": "Typ przedmiotu"
       },
       "PriceModifiersEditor": {
-        "Title": "Item Piles Edytor modyfikatorów cen",
+        "Title": "Edytor modyfikatorów cen Item Piles",
         "Actor": "Aktor",
         "Override": "Nadpisz",
-        "TitleActor": "Item Piles Edytor modyfikatorów cen: {actor_name}",
-        "Explanation": "Tutaj możesz zdefiniować modyfikatory ceny i ceny sprzedaży dla tego kupca odnoszące się do konkretnych aktorów. Ustawienie \"Nadpisz\" oznacza, że nadpisuje on normalne modyfikatory cenowe kupca, w tym modyfikatory cenowe specyficzne dla danego typu przedmiotu.",
+        "TitleActor": "Edytor modyfikatorów cen Item Piles: {actor_name}",
+        "Explanation": "Ustal modyfikatory cen kupna i sprzedaży u tego kupca dla poszczególnych aktorów. Opcja „Nadpisz” zastępuje nimi standardowe modyfikatory kupca, w tym modyfikatory dla poszczególnych typów przedmiotów.",
         "DragDrop": "Przeciągnij i upuść aktora, aby dodać go do listy"
       },
       "ItemPileConfig": {
         "Sharing": {
-          "TakeAllEnabled": "Włącz przycisk Weź wszystko",
-          "SplitAllEnabled": "Włącz przycisk dzielenia z graczami",
-          "Title": "Ustawienia udostępniania",
-          "ShareItemsEnabled": "Udostępnianie włączone: Przedmioty",
-          "ShareItemsEnabledExplanation": "Gdy jest to włączone, gracze mogą wziąć tylko swoją część ilości przedmiotów. Wyłączona oznacza, że mogą wziąć tyle ile chcą.",
-          "ShareCurrenciesEnabled": "Udostępnianie włączone: Waluty",
-          "ShareCurrenciesEnabledExplanation": "Gdy jest to włączone, gracze mogą wziąć tylko swoją część ilości walut. Wyłączona oznacza, że mogą wziąć tyle ile chcą.",
-          "SplitAllEnabledExplanation": "Włącza przycisk \"Podziel na [number] sposobów\" podczas plądrowania tego stosu przedmiotów. Naciśnięcie tego przycisku sprawia, że wszyscy gracze (lub tylko aktywni gracze, patrz poniżej) otrzymują swoją część stosu przedmiotów.",
-          "InactivePlayers": "Podziel się tylko z aktywnymi graczami",
-          "InactivePlayersExplanation": "Tylko gracze, którzy są aktywni podczas plądrowania tego stosu przedmiotów, otrzymają swoją część stosu.",
-          "ResetSharingData": "Zresetuj udostępnianie danych",
-          "ResetSharingDataExplanation": "Jeśli zawartość Item Pile's została ręcznie zmieniona podczas plądrowania, dane dotyczące podziału mogą nie być zsynchronizowane z rzeczywistymi udziałami graczy. Naciśnięcie tego przycisku zresetuje udziały wszystkich graczy w tym stosie.",
-          "TakeAllEnabledExplanation": "Włącza przycisk \"Weź wszystko\" podczas plądrowania tego stosu przedmiotów. Wymaga wyłączenia obu powyższych ustawień udostępniania."
+          "TakeAllEnabled": "Włącz przycisk „Weź wszystkie przedmioty”",
+          "SplitAllEnabled": "Włącz przycisk podziału łupów między graczy",
+          "Title": "Ustawienia podziału łupów",
+          "ShareItemsEnabled": "Włącz podział przedmiotów",
+          "ShareItemsEnabledExplanation": "Każdy gracz może wziąć tylko swoją część przedmiotów. Po wyłączeniu tej opcji gracze mogą brać dowolną liczbę przedmiotów.",
+          "ShareCurrenciesEnabled": "Włącz podział walut",
+          "ShareCurrenciesEnabledExplanation": "Każdy gracz może wziąć tylko swoją część pieniędzy. Po wyłączeniu tej opcji gracze mogą brać dowolne kwoty.",
+          "SplitAllEnabledExplanation": "Udostępnia przycisk „Podziel po równo ([liczba] os.)” podczas zbierania łupów z tego stosu. Po kliknięciu każdy gracz otrzymuje swoją część. Podział można ograniczyć do aktywnych graczy (patrz poniżej).",
+          "InactivePlayers": "Dziel tylko między aktywnych graczy",
+          "InactivePlayersExplanation": "Swoją część otrzymają tylko gracze aktywni w chwili zbierania łupów z tego stosu.",
+          "ResetSharingData": "Wyzeruj historię podziału",
+          "ResetSharingDataExplanation": "Jeśli podczas zbierania łupów ktoś ręcznie zmienił zawartość stosu, zapisane udziały graczy mogą odbiegać od rzeczywistych. Kliknięcie tego przycisku wyzeruje udziały wszystkich graczy w tym stosie.",
+          "TakeAllEnabledExplanation": "Udostępnia przycisk „Weź wszystkie przedmioty” podczas zbierania łupów z tego stosu. Wymaga wyłączenia obu powyższych opcji podziału."
         },
         "Merchant": {
-          "Enabled": "Czy kupiec",
+          "Enabled": "Jest kupcem",
           "OpenStatusOpen": "Otwarte",
-          "ClosedDaysExplanation": "W zaznaczonych dniach kupiec będzie zamknięty (jeśli status otwarcia kupca jest ustawiony na automatyczny).",
-          "ClosedHolidays": "Dni wolne od pracy (Simple Calendar)",
-          "PriceModifierTitle": "Modyfikatory cen zakupu i sprzedaży",
+          "ClosedDaysExplanation": "W trybie automatycznym sklep będzie zamknięty w zaznaczone dni.",
+          "ClosedHolidays": "Święta, w które sklep jest zamknięty (Simple Calendar)",
+          "PriceModifierTitle": "Modyfikatory cen kupna i sprzedaży",
           "SellPriceModifier": "Modyfikator ceny sprzedaży (%)",
           "Title": "Ustawienia kupca",
           "HideNewItems": "Ukryj nowe przedmioty",
-          "HideNewItemsExplanation": "Po włączeniu tej opcji, wszystkie przedmioty sprzedane temu kupcowi będą ukryte.",
-          "OnlyAcceptBasePrice": "Przyjmij tylko cenę podstawową",
-          "MerchantImageExplanation": "To jest obraz, który będzie wyświetlany w interfejsie kupca",
+          "HideNewItemsExplanation": "Wszystkie przedmioty sprzedane temu kupcowi będą ukryte.",
+          "OnlyAcceptBasePrice": "Akceptuj tylko cenę bazową",
+          "MerchantImageExplanation": "Obraz wyświetlany w oknie kupca",
           "InfiniteQuantity": "Nieskończona ilość",
-          "InfiniteQuantityExplanation": "Gdy jest włączona, temu kupcowi nie może zabraknąć przedmiotów.",
-          "InfiniteCurrency": "Nieskończona waluta",
-          "InfiniteCurrencyExplanation": "Kiedy jest włączona, sprzedaż przedmiotów temu kupcowi nie będzie odejmować od jego walut.",
-          "KeepZero": "Zachowaj zerową ilość",
-          "KeepZeroExplanation": "Kiedy przedmioty są całkowicie wyprzedane, ten kupiec nie usunie ich, ale zamiast tego ustawi je jako nie do sprzedaży.",
-          "DisplayQuantity": "Widoczność ilości przedmiotów",
-          "DisplayQuantityExplanation": "Konfiguruje sposób wyświetlania ilości przedmiotów w sklepie, jeśli w ogóle.",
-          "DisplayQuantityYes": "Tak, pokaż ilość (chyba że przedmiot mówi inaczej)",
-          "DisplayQuantityNo": "Nie, ukryj ilość (chyba że przedmiot mówi inaczej)",
+          "InfiniteQuantityExplanation": "Zapasy przedmiotów u tego kupca nigdy się nie wyczerpują.",
+          "InfiniteCurrency": "Nieskończone środki",
+          "InfiniteCurrencyExplanation": "Zakup przedmiotów przez kupca nie zmniejsza jego zasobów pieniężnych.",
+          "KeepZero": "Zachowaj po wyprzedaniu",
+          "KeepZeroExplanation": "Po wyprzedaniu wszystkich sztuk kupiec pozostawia przedmioty na liście i oznacza je jako niedostępne w sprzedaży.",
+          "DisplayQuantity": "Widoczność liczby sztuk",
+          "DisplayQuantityExplanation": "Określa, czy i jak sklep wyświetla liczbę dostępnych sztuk poszczególnych przedmiotów.",
+          "DisplayQuantityYes": "Tak, pokazuj ilość (chyba że ustawienia przedmiotu stanowią inaczej)",
+          "DisplayQuantityNo": "Nie, ukrywaj ilość (chyba że ustawienia przedmiotu stanowią inaczej)",
           "DisplayQuantityYesAlways": "Tak, zawsze pokazuj ilość",
-          "DisplayQuantityNoAlways": "Nie, zawsze chowaj ilość",
-          "PurchaseOnly": "Tylko zakup",
-          "PurchaseOnlyExplanation": "Gdy włączone, postacie nie mogą sprzedawać przedmiotów temu kupcowi.",
-          "HideItemsWithZeroCost": "Ukryj przedmioty z zerowym kosztem",
-          "HideItemsWithZeroCostExplanation": "Po włączeniu tej funkcji sprawia, że postaci nie mogą kupować ani sprzedawać przedmiotów, których koszt wynosi zero (darmowych).",
+          "DisplayQuantityNoAlways": "Nie, zawsze ukrywaj ilość",
+          "PurchaseOnly": "Tylko zakupy",
+          "PurchaseOnlyExplanation": "Postacie nie mogą sprzedawać przedmiotów temu kupcowi.",
+          "HideItemsWithZeroCost": "Ukryj przedmioty o zerowej cenie",
+          "HideItemsWithZeroCostExplanation": "Klienci nie mogą kupować ani sprzedawać przedmiotów, których cena wynosi zero.",
           "OpenTimes": "Godziny otwarcia",
-          "OpenTimesExplanation": "Po włączeniu tej funkcji, kupiec może wchodzić w interakcje z graczami tylko w określonych porach dnia.",
-          "OpenStatus": "Status otwarcia",
-          "ClosedHolidaysExplanation": "W dniach, w których występują noty z daną kategorią, kupiec zostanie zamknięty (jeśli status otwarty kupiec jest ustawiony na automatyczny).",
-          "PriceModifierExplanation": "To konfiguruje modyfikatory dla kosztu każdego przedmiotu w sklepie. Możesz również skonfigurować modyfikatory dla poszczególnych typów przedmiotów, a nawet dla konkretnych postaci (np. bardów o srebrnym języku). Nie jesteś ograniczony do 200%, wpisz w pole dowolną wartość.",
-          "BuyPriceModifier": "Modyfikator ceny zakupu (%)",
-          "ItemTypeModifier": "Modyfikatory cen typu",
-          "ItemTypeModifiersExplanation": "W tym oknie dialogowym możesz skonfigurować modyfikatory cen dla poszczególnych typów artykułów.",
-          "ConfigureItemTypePriceModifiers": "Konfiguracja modyfikatorów cen typu",
-          "ActorPriceModifiers": "Modyfikatory ceny dla każdego uczestnika",
-          "ActorPriceModifiersExplanation": "Tutaj możesz skonfigurować, czy pewne konkretne podmioty powinny mieć inne modyfikatory ceny niż modyfikatory ceny powyżej.",
-          "ConfigureActorPriceModifiers": "Konfiguracja modyfikatorów ceny aktora",
+          "OpenTimesExplanation": "Gracze mogą handlować z kupcem tylko w określonych godzinach.",
+          "OpenStatus": "Stan sklepu",
+          "ClosedHolidaysExplanation": "W trybie automatycznym sklep będzie zamknięty w dniach, do których w kalendarzu przypisano notatki z wybranej kategorii.",
+          "PriceModifierExplanation": "Ustal modyfikatory cen dla wszystkich przedmiotów w sklepie. Możesz też ustawić osobne modyfikatory dla poszczególnych typów przedmiotów, a nawet konkretnych postaci (np. złotoustych bardów). Aby przekroczyć 200%, wpisz większą wartość bezpośrednio w polu.",
+          "BuyPriceModifier": "Modyfikator ceny kupna (%)",
+          "ItemTypeModifier": "Modyfikatory cen według typu przedmiotu",
+          "ItemTypeModifiersExplanation": "W tym oknie możesz ustawić modyfikatory cen dla poszczególnych typów przedmiotów.",
+          "ConfigureItemTypePriceModifiers": "Skonfiguruj modyfikatory cen według typu przedmiotu",
+          "ActorPriceModifiers": "Indywidualne modyfikatory cen dla aktorów",
+          "ActorPriceModifiersExplanation": "Wskaż aktorów, dla których mają obowiązywać inne modyfikatory cen niż podane powyżej.",
+          "ConfigureActorPriceModifiers": "Skonfiguruj modyfikatory cen dla aktorów",
           "MerchantColumns": "Kolumny kupca",
-          "MerchantColumnsExplanation": "Tutaj możesz skonfigurować systemowe kolumny wyświetlane w UI kupca, takie jak rzadkość przedmiotów.",
-          "ConfigureMerchantColumns": "Konfiguracja kolumn kupca",
-          "EnabledExplanation": "Gracze nie mogą zbierać przedmiotów od handlarzy, ale muszą je kupować",
+          "MerchantColumnsExplanation": "Wybierz dodatkowe kolumny wyświetlane w oknie tego kupca w zależności od systemu gry, np. rzadkość przedmiotu.",
+          "ConfigureMerchantColumns": "Skonfiguruj kolumny kupca",
+          "EnabledExplanation": "Gracze muszą kupować przedmioty od kupców. Nie mogą ich po prostu zabrać",
           "MerchantImage": "Obraz kupca",
-          "OnlyAcceptBasePriceExplanation": "Kiedy włączone, wszystkie przedmioty sprzedawane temu kupcowi muszą używać ceny podstawowej, a nie jakichkolwiek cen niestandardowych.",
-          "OpenStatusExplanation": "To konfiguruje aktualny stan otwarcia kupca. Jeśli włączone są czasy otwarcia (poniżej) i moduł Simple Calendar jest włączony, możesz skonfigurować to jako automatyczne.",
+          "OnlyAcceptBasePriceExplanation": "Kupiec skupuje przedmioty wyłącznie po cenie bazowej. Pomija wszystkie ceny niestandardowe.",
+          "OpenStatusExplanation": "Określa, czy sklep jest obecnie otwarty. Jeśli włączysz opcję „Godziny otwarcia” (poniżej) i moduł Simple Calendar, możesz wybrać tryb automatyczny.",
           "OpenStatusClosed": "Zamknięte",
           "OpenStatusAuto": "Automatycznie (Simple Calendar)",
-          "ClosedDays": "Dni zamknięte (Simple Calendar)",
-          "RefreshItemsWarning": "W przypadku każdej z poniższych opcji istniejące pozycje zostaną USUNIĘTE i nie będzie można ich odzyskać. Poszczególne pozycje można skonfigurować tak, aby zostały zachowane; pozycje ustawione na usługi, zachowaj zerową ilość i zachowaj u sprzedawcy pozostaną.",
-          "RefreshItemsOnOpen": "Odświeżanie elementów w czasie otwarcia (\"Simple Calendar\")",
-          "RefreshItemsOnOpenExplanation": "Gdy czas kalendarza przekroczy czas otwarcia sprzedawcy, zapasy sprzedawcy zostaną odświeżone.",
-          "RefreshItemsDays": "Odśwież elementy w dni powszednie (\"Simple Calendar\")",
-          "RefreshItemsDaysExplanation": "Gdy kalendarz przekroczy zaznaczone dni, zapasy kupca zostaną odświeżone. Dzieje się to o godzinie otwarcia kupca lub o północy, jeśli nie ma godziny otwarcia/zamknięcia.",
-          "RefreshItemsHolidays": "Odśwież przedmioty w Święta (Simple Calendar)",
-          "RefreshItemsHolidaysExplanation": "Gdy kalendarz przekroczy powiadomienia z daną kategorią powiadomień, zapasy kupca zostaną odświeżone. Dzieje się to w czasie powiadomienia lub o północy, jeśli jest to powiadomienie ustawiono na cały dzień.",
-          "LogMerchantActivity": "Dziennik aktywności kupca",
+          "ClosedDays": "Dni zamknięcia sklepu (Simple Calendar)",
+          "RefreshItemsWarning": "Każda z poniższych opcji spowoduje nieodwracalne USUNIĘCIE dotychczasowych przedmiotów. Możesz określić wyjątki dla poszczególnych przedmiotów. W ofercie pozostaną usługi oraz przedmioty z włączoną opcją „Zachowaj po wyprzedaniu” lub „Zachowaj w ofercie kupca”.",
+          "RefreshItemsOnOpen": "Odświeżaj asortyment przy otwarciu sklepu (Simple Calendar)",
+          "RefreshItemsOnOpenExplanation": "Asortyment kupca zostanie odświeżony, gdy w kalendarzu wybije godzina otwarcia sklepu.",
+          "RefreshItemsDays": "Odświeżaj asortyment w wybrane dni tygodnia (Simple Calendar)",
+          "RefreshItemsDaysExplanation": "W zaznaczone dni asortyment kupca zostanie odświeżony o godzinie otwarcia sklepu. Jeśli nie ustalono godzin otwarcia, nastąpi to o północy.",
+          "RefreshItemsHolidays": "Odświeżaj asortyment w święta (Simple Calendar)",
+          "RefreshItemsHolidaysExplanation": "Asortyment kupca zostanie odświeżony o godzinie wskazanej w notatce kalendarza z wybranej kategorii. W przypadku notatek całodniowych nastąpi to o północy.",
+          "LogMerchantActivity": "Rejestruj aktywność kupca",
           "ClearMerchantLog": "Wyczyść dziennik kupca",
-          "ClearMerchantLogExplanation": "Spowoduje to wyczyszczenie dzienników kupca, usuwając wszystkie wpisy. Nie można tego cofnąć.",
-          "LogMerchantActivityExplanation": "Po włączeniu tej funkcji kupiec rejestruje zdarzenia, takie jak kupno i sprzedaż przedmiotów, a GM aktualizuje status (ilość, widoczność i sprzedaż) przedmiotów.",
-          "HideTokenWhenClosed": "Ukryj Token po Zamknięciu",
-          "HideTokenWhenClosedExplanation": "Gdy ta opcja jest włączona, token(y) tego sprzedawcy są ukrywane po zamknięciu.",
+          "ClearMerchantLogExplanation": "Usuwa wszystkie wpisy z dziennika kupca. Tej czynności nie można cofnąć.",
+          "LogMerchantActivityExplanation": "W dzienniku kupca będą zapisywane transakcje kupna i sprzedaży oraz zmiany ilości, widoczności i dostępności przedmiotów w sprzedaży wprowadzone przez MG.",
+          "HideTokenWhenClosed": "Ukryj token po zamknięciu sklepu",
+          "HideTokenWhenClosedExplanation": "Gdy sklep jest zamknięty, wszystkie tokeny tego kupca są ukryte.",
           "OnlyAcceptCustomPrices": "Akceptuj tylko ceny niestandardowe",
-          "OnlyAcceptCustomPricesExplanation": "Po włączeniu tej opcji wszystkie przedmioty sprzedawane temu sprzedawcy muszą używać niestandardowych cen dla tego przedmiotu (jeśli takie istnieją), a nie zwykłych walut. Jeśli przedmiot nie ma ceny niestandardowej, nie można go sprzedać.",
-          "ExportMerchantLogExplanation": "Spowoduje to wyeksportowanie i pobranie pliku tekstowego dzienników, posortowanego od najstarszych do najnowszych informacji.",
-          "AddOverheadCostOption": "Dodaj koszty ogólne",
-          "OverheadCostOptions": "Opcje kosztów ogólnych",
-          "OverheadCostOptionsExplanation": "Tutaj można skonfigurować koszt ogólny, który jest zawsze dodawany do ceny przedmiotów, gdy sprzedawca je sprzedaje. Mają na to wpływ modyfikatory ceny.",
-          "ExportMerchantLog": "Eksport dzienników sprzedawców"
+          "OnlyAcceptCustomPricesExplanation": "Kupiec skupuje przedmioty wyłącznie po ustalonych dla nich cenach niestandardowych. Nie rozlicza transakcji w zwykłych walutach. Przedmiotu bez ceny niestandardowej nie można sprzedać.",
+          "ExportMerchantLogExplanation": "Eksportuje i pobiera dziennik jako plik tekstowy z wpisami od najstarszego do najnowszego.",
+          "AddOverheadCostOption": "Dodaj dopłatę",
+          "OverheadCostOptions": "Opcje dopłaty",
+          "OverheadCostOptionsExplanation": "Ustal dopłatę, którą kupiec zawsze dolicza do ceny sprzedawanych przedmiotów. Modyfikatory cen wpływają również na wysokość dopłaty.",
+          "ExportMerchantLog": "Eksportuj dziennik kupca"
         },
         "Main": {
-          "DeleteWhenEmpty": "Usuń, gdy jest pusty",
-          "DeleteWhenEmptyExplanation": "Powoduje, że ten stos przedmiotów jest automatycznie usuwany, gdy jest pusty.",
-          "DisplayItemTypes": "Podziel elementy według typów przedmiotu",
-          "DisplayItemTypesExplanation": "Wyświetlaj każdy typ przedmiotu osobno w stosie przedmiotów, posortowany według jego typu.",
+          "DeleteWhenEmpty": "Usuń po opróżnieniu",
+          "DeleteWhenEmptyExplanation": "Automatycznie usuwa stos, gdy nic już na nim nie ma.",
+          "DisplayItemTypes": "Grupuj przedmioty według typu",
+          "DisplayItemTypesExplanation": "Wyświetla zawartość stosu w osobnych grupach uporządkowanych według typu przedmiotu.",
           "Macro": "Makro interakcji",
-          "MacroExplanation": "Nazwa makra, które ma zostać wykonane podczas interakcji z tym stosem.",
-          "OverrideCurrenciesExplanation": "Skonfiguruj, czy ten stos ma mieć możliwość przekazywania innych walut niż domyślne.",
-          "OverrideCurrencies": "Zastąpić waluty",
+          "MacroExplanation": "Nazwa makra uruchamianego przy interakcji z tym stosem.",
+          "OverrideCurrenciesExplanation": "Określ, czy ten stos ma obsługiwać inne waluty niż domyślne.",
+          "OverrideCurrencies": "Zastąp waluty domyślne",
           "Title": "Ustawienia główne",
           "EnabledPile": "Włączone",
-          "InspectItems": "Włącz kontrolę pozycji",
-          "InspectItemsExplanation": "Kliknięcie nazw przedmiotu spowoduje otwarcie arkusza danego przedmiotu.",
-          "GridUnits": "Jednostki siatki (pozostawić puste dla nieskończonych)",
-          "EditDescription": "Edytuj Opis",
-          "DeleteWhenEmptyYes": "Tak, usuń, gdy jest pusty",
-          "DeleteWhenEmptyNo": "Nie, nie usuwaj, gdy jest pusty",
-          "ConfigureOverrideCurrencies": "Konfiguracja nadpisywania walut",
-          "OverrideItemFilters": "Zastąp filtry pozycji",
-          "OverrideItemFiltersExplanation": "Skonfiguruj, czy ten stos ma mieć możliwość przekazywania innych typów elementów niż domyślne.",
-          "ConfigureOverrideItemFilters": "Konfiguracja nadpisywania filtrów pozycji",
-          "EnabledPileExplanation": "Czy ma to działać jako stos przedmiotów.",
-          "Distance": "Odległość interakcji",
-          "MacroPlaceholder": "Wstaw nazwę makra",
-          "EditDescriptionExplanation": "Opis ten jest wyświetlany w odpowiednich interfejsach podczas przeglądania stosu przedmiotów",
+          "InspectItems": "Włącz podgląd przedmiotów",
+          "InspectItemsExplanation": "Kliknięcie nazwy przedmiotu otwiera jego kartę.",
+          "GridUnits": "Jednostki siatki (pozostaw puste, aby wyłączyć limit)",
+          "EditDescription": "Edytuj opis",
+          "DeleteWhenEmptyYes": "Tak, usuń po opróżnieniu",
+          "DeleteWhenEmptyNo": "Nie, zachowaj po opróżnieniu",
+          "ConfigureOverrideCurrencies": "Skonfiguruj waluty dla tego stosu",
+          "OverrideItemFilters": "Zastąp filtry przedmiotów",
+          "OverrideItemFiltersExplanation": "Określ, czy ten stos ma obsługiwać inne typy przedmiotów niż domyślne.",
+          "ConfigureOverrideItemFilters": "Skonfiguruj filtry przedmiotów dla tego stosu",
+          "EnabledPileExplanation": "Określa, czy ten aktor ma pełnić funkcję stosu przedmiotów.",
+          "Distance": "Zasięg interakcji",
+          "MacroPlaceholder": "Wpisz nazwę makra",
+          "EditDescriptionExplanation": "Ten opis pojawia się w oknach, w których przeglądasz zawartość stosu",
           "DeleteWhenEmptyDefault": "Domyślne ustawienie modułu",
           "OverrideSecondaryCurrencies": "Zastąp waluty dodatkowe",
-          "OverrideSecondaryCurrenciesExplanation": "Skonfiguruj nadpisania waluty dodatkowej dla tego stosu pozycji.",
-          "ConfigureOverrideSecondaryCurrencies": "Konfiguracja zastępowania walut dodatkowych",
-          "CanStackItemsNo": "Nie układaj przedmiotów (chyba że przedmiot mówi inaczej)",
-          "CanStackItems": "Może Łączyć Przedmioty w Stosy",
-          "CanStackItemsExplanation": "Z tym ustawieniem, przedmioty dodane do stosu przedmiotów będą układane w stos z podobnymi przedmiotami. Można to również kontrolować dla poszczególnych przedmiotów w ich konfiguracji. Uwaga: Zależy to również od systemu, ponieważ niektóre przedmioty nie mają ilości, więc nigdy nie mogą być układane w stosy.",
-          "CanStackItemsYes": "Tak, układaj przedmioty (chyba że przedmiot mówi inaczej)",
-          "CanStackItemsNoAlways": "Nie, nigdy nie układaj w stos przedmiotów",
-          "CanStackItemsYesAlways": "Tak, zawsze układaj przedmioty w stosy",
-          "ConfigureRequiredItemProperties": "Skonfiguruj wymagane właściwości przedmiotu",
-          "RequiredItemProperties": "Wymagane właściwości przedmiotu",
-          "RequiredItemPropertiesExplanation": "Skonfiguruj, czy ten stos przedmiotów powinien wymagać, aby przenoszone do niego przedmioty miały określone właściwości."
+          "OverrideSecondaryCurrenciesExplanation": "Określ, które waluty dodatkowe mają obowiązywać na tym stosie.",
+          "ConfigureOverrideSecondaryCurrencies": "Skonfiguruj waluty dodatkowe dla tego stosu",
+          "CanStackItemsNo": "Nie, nie łącz w stosy (chyba że ustawienia przedmiotu stanowią inaczej)",
+          "CanStackItems": "Łączenie przedmiotów w stosy",
+          "CanStackItemsExplanation": "Dodawane przedmioty łączą się w stosy z podobnymi przedmiotami. Możesz też ustawić tę opcję osobno dla każdego przedmiotu. Możliwość łączenia zależy od systemu gry. Przedmiotów bez atrybutu ilości nigdy nie można łączyć w stosy.",
+          "CanStackItemsYes": "Tak, łącz w stosy (chyba że ustawienia przedmiotu stanowią inaczej)",
+          "CanStackItemsNoAlways": "Nie, nigdy nie łącz w stosy",
+          "CanStackItemsYesAlways": "Tak, zawsze łącz w stosy",
+          "ConfigureRequiredItemProperties": "Skonfiguruj wymagane właściwości przedmiotów",
+          "RequiredItemProperties": "Wymagane właściwości przedmiotów",
+          "RequiredItemPropertiesExplanation": "Określ, czy na ten stos można przenosić wyłącznie przedmioty o wskazanych właściwościach."
         },
         "Container": {
-          "Title": "Ustawienia kontenera",
-          "IsContainer": "Jest kontenerem",
-          "Locked": "Jest zablokowany",
-          "Closed": "Jest zamknięty",
-          "ClosedImagePath": "Obrazek zamknięcia",
-          "EmptyImagePath": "Ścieżka pustego obrazka",
-          "OpenedImagePath": "Ścieżka otwartego obrazka",
-          "LockedImagePath": "Ścieżka zablokowanego obrazka",
-          "CloseSoundPath": "Ścieżka zamknietego dźwięku",
-          "OpenSoundPath": "Ścieżka dźwięku otwarcia",
-          "LockedSoundPath": "Ścieżka dźwięku zablokowania"
+          "Title": "Ustawienia pojemnika",
+          "IsContainer": "Jest pojemnikiem",
+          "Locked": "Zamknięty na klucz",
+          "Closed": "Zamknięty",
+          "ClosedImagePath": "Ścieżka do obrazu zamkniętego pojemnika",
+          "EmptyImagePath": "Ścieżka do obrazu pustego pojemnika",
+          "OpenedImagePath": "Ścieżka do obrazu otwartego pojemnika",
+          "LockedImagePath": "Ścieżka do obrazu pojemnika zamkniętego na klucz",
+          "CloseSoundPath": "Ścieżka do dźwięku zamykania",
+          "OpenSoundPath": "Ścieżka do dźwięku otwierania",
+          "LockedSoundPath": "Ścieżka do dźwięku zamka"
         },
         "Vault": {
           "Title": "Ustawienia skarbca",
-          "ClearVaultLog": "Czyść logi skarbca",
-          "LayoutExplanation": "Jest to ilość kolumn i wierszy, które powinny być widoczne w skarbcu.",
-          "EnableExpansionExplanation": "Po włączeniu tej opcji przedmioty, które są skonfigurowane jako rozszerzenia skarbca, będą rozszerzać dostępne miejsce w skarbcu.",
-          "BaseExpansion": "Bazowe rozszerzenie",
-          "BaseExpansionExplanation": "Tyle kolumn i wierszy jest domyślnie włączonych bez żadnych elementów rozszerzających.",
+          "ClearVaultLog": "Wyczyść dziennik skarbca",
+          "LayoutExplanation": "Określa liczbę kolumn i wierszy widocznych w skarbcu.",
+          "EnableExpansionExplanation": "Przedmioty oznaczone jako rozszerzenia skarbca zwiększają ilość dostępnego w nim miejsca.",
+          "BaseExpansion": "Początkowa wielkość skarbca",
+          "BaseExpansionExplanation": "Liczba kolumn i wierszy dostępnych domyślnie bez rozszerzeń skarbca.",
           "Access": "Dostęp dla postaci i graczy",
-          "AccessExplanation": "To konfiguruje, które postacie i gracze mogą mieć dostęp i modyfikować ekwipunek i waluty skarbca. Jeśli gracz jest właścicielem postaci w skarbcu, ma zawsze pełny dostęp.",
+          "AccessExplanation": "Określ, które postacie i którzy gracze mogą przeglądać i zmieniać zawartość skarbca, w tym zgromadzone waluty. Gracz, który jest właścicielem aktora reprezentującego skarbiec, zawsze ma pełny dostęp.",
           "ManageAccess": "Zarządzaj dostępem",
-          "LogVaultAccess": "Dziennik dostępu do skarbca",
-          "LogVaultAccessExplanation": "Gdy jest włączona, skarbiec ten będzie tworzył wpis do dziennika i tworzył dzienniki ze stemplem czasowym za każdym razem, gdy będzie z nim współdziałać.",
+          "LogVaultAccess": "Rejestruj dostęp do skarbca",
+          "LogVaultAccessExplanation": "Tworzy wpis w dzienniku i zapisuje w nim każdą interakcję ze skarbcem wraz z datą i godziną.",
           "LoggingFormatUser": "Wyświetl tylko nazwę użytkownika",
           "Layout": "Układ",
           "Rows": "Wiersze",
           "Columns": "Kolumny",
-          "EnableExpansion": "Włączenie elementów rozszerzenia",
+          "EnableExpansion": "Włącz rozszerzenia skarbca",
           "CanStackItems": "Możliwość układania przedmiotów w stos",
           "LoggingFormat": "Format dziennika",
-          "ClearVaultLogExplanation": "Spowoduje to wyczyszczenie dzienników skarbca, usuwając wszystkie wpisy. Nie można tego cofnąć.",
-          "LoggingFormatExplanation": "Konfiguruje sposób wyświetlania nazwy użytkownika i nazwy postaci w dzienniku.",
-          "LoggingFormatUserActor": "Wyświetlanie nazwy użytkownika i nazwy postaci",
+          "ClearVaultLogExplanation": "Usuwa wszystkie wpisy z dziennika skarbca. Tej czynności nie można cofnąć.",
+          "LoggingFormatExplanation": "Wybierz, jak w dzienniku mają się wyświetlać nazwa użytkownika i imię postaci.",
+          "LoggingFormatUserActor": "Wyświetl nazwę użytkownika i imię postaci",
           "CanStackItemsExplanation": "Po włączeniu tej opcji przedmioty dodane do skarbca będą się układać w stos z podobnymi przedmiotami. Można to również kontrolować dla każdego przedmiotu w ich konfiguracji.",
-          "LoggingFormatActor": "Wyświetl tylko nazwę",
-          "RestrictAccess": "Ograniczenie dostępu do skarbca",
-          "RestrictAccessExplanation": "Domyślnie każdy może uzyskać dostęp do skarbców, jeśli widzi je na pasku bocznym lub może przejść obok nich na scenie. Gdy to ustawienie jest włączone, skarbiec będzie widoczny tylko dla właściciela postaci skarbca lub użytkowników/postaci skonfigurowanych w Edytorze dostępu (patrz poniżej)."
+          "LoggingFormatActor": "Wyświetl tylko imię postaci",
+          "RestrictAccess": "Ogranicz dostęp do skarbca",
+          "RestrictAccessExplanation": "Domyślnie każdy, kto widzi skarbiec na pasku bocznym lub może do niego podejść na scenie, ma do niego dostęp. Po włączeniu tej opcji skarbiec mogą przeglądać tylko właściciel aktora reprezentującego skarbiec oraz użytkownicy i postacie wskazane w edytorze dostępu (patrz poniżej)."
         },
         "Update": "Aktualizuj konfigurację",
         "SingleItem": {
-          "Title": "Ustawienia pojedynczej pozycji",
-          "DisplayOne": "Wyświetlanie obrazu pojedynczego przedmiotu",
-          "DisplayOneContainerWarning": "Ostrzeżenie! Masz włączone zarówno \"Wyświetl obrazek pojedynczego elementu\" jak i \"Jest kontenerem\". W tym przypadku obrazy kontenerów mają pierwszeństwo.",
-          "DisplayOneExplanation": "Jeśli stos składa się z jednego przedmiotu, to ustawia obrazek żetonu stosu na obrazek tego przedmiotu.",
-          "Scale": "Jednopozycyjna skala tokenów",
+          "Title": "Ustawienia pojedynczego przedmiotu",
+          "DisplayOne": "Pokaż obraz pojedynczego przedmiotu",
+          "DisplayOneContainerWarning": "Uwaga! Włączono jednocześnie opcje „Pokaż obraz pojedynczego przedmiotu” i „Jest pojemnikiem”. W takim przypadku pierwszeństwo mają obrazy pojemnika.",
+          "DisplayOneExplanation": "Jeśli na stosie jest tylko jeden przedmiot, jego obraz staje się obrazem tokenu stosu.",
+          "Scale": "Skala tokenu pojedynczego przedmiotu",
           "ItemName": "Użyj nazwy przedmiotu",
-          "ItemNameExplanation": "Powoduje, że stos elementów zostanie nazwany po pojedynczym przedmiocie.",
-          "OverrideScale": "Nadpisanie skali tokena pojedynczego elementu"
+          "ItemNameExplanation": "Jeśli na stosie jest tylko jeden przedmiot, stos przyjmuje jego nazwę.",
+          "OverrideScale": "Zastąp skalę tokenu pojedynczego przedmiotu"
         },
         "Other": {
-          "TypeExplanation": "Konfiguruje sposób, w jaki będzie wyświetlany ten stos elementów.",
+          "TypeExplanation": "Określa sposób wyświetlania tego stosu przedmiotów.",
           "Title": "Inne ustawienia",
-          "Type": "Item Pile Typ"
+          "Type": "Typ stosu przedmiotów"
         },
         "Configure": "Item Pile",
-        "Title": "Item Pile Konfiguracja: {actor_name}"
+        "Title": "Konfiguracja stosu przedmiotów: {actor_name}"
       },
       "DropCurrencies": {
-        "Title": "Porzuć waluty",
-        "Content": "Do tych pozycji możesz dodać następujące waluty:",
-        "NoCurrency": "{actor_name} nie ma ważnych walut...",
+        "Title": "Upuszczanie walut",
+        "Content": "Do tego stosu możesz dodać następujące waluty:",
+        "NoCurrency": "{actor_name} nie ma obsługiwanych walut...",
         "Submit": "Dodaj"
       },
       "Settings": {
         "MoreToCome": "A w przyszłości pojawi się więcej opcji konfiguracyjnych...",
-        "System": "Ustawienia specyficzne dla systemu",
+        "System": "Ustawienia dla systemu gry",
         "Styles": "Ustawienia stylu",
-        "Title": "Item Piles Konfiguracja Modułu",
+        "Title": "Konfiguracja modułu Item Piles",
         "Local": "Ustawienia lokalne",
         "Donate": "Jeśli podoba Ci się ten moduł, rozważ przekazanie darowizny!",
         "Module": "Ustawienia modułu",
-        "Request": "Poproś o nowe funkcje tutaj.",
-        "Submit": "Prześlij ustawienia",
-        "Export": "Ustawienia eksportu",
-        "Import": "Ustawienia importu"
+        "Request": "Tutaj możesz zaproponować nowe funkcje.",
+        "Submit": "Zapisz ustawienia",
+        "Export": "Eksportuj ustawienia",
+        "Import": "Importuj ustawienia"
       },
       "DepositCurrencies": {
-        "Title": "Waluty depozytu",
+        "Title": "Wpłać waluty",
         "Content": "Do tego skarbca możesz wpłacić następujące waluty:",
-        "NoCurrency": "{actor_name} nie ma żadnych walut do zdeponowania.",
-        "Submit": "Depozyt"
+        "NoCurrency": "{actor_name} nie ma walut do wpłacenia.",
+        "Submit": "Wpłać"
       },
       "WithdrawCurrencies": {
-        "Title": "Wycofanie przedmiotu",
-        "Content": "Z tego skarbca można wypłacić następujące waluty:",
+        "Title": "Wypłać waluty",
+        "Content": "Z tego skarbca możesz wypłacić następujące waluty:",
         "NoCurrency": "Nie ma żadnych walut do wypłaty.",
-        "Submit": "Wycofaj"
+        "Submit": "Wypłać"
       },
       "CustomItemCategoriesEditor": {
-        "Title": "Edytor kategorii niestandardowych",
-        "Explanation": "Tutaj możesz skonfigurować, które niestandardowe kategorie przedmiotów są dostępne w twoim świecie. Są one dynamicznie dodawane, gdy dodajesz nową dla przedmiotu.",
+        "Title": "Edytor własnych kategorii przedmiotów",
+        "Explanation": "Określ, jakie własne kategorie przedmiotów są dostępne w tym świecie. Gdy przypiszesz przedmiotowi nową kategorię, pojawi się ona automatycznie na tej liście.",
         "Category": "Kategoria"
       },
       "MerchantColumnsEditor": {
         "Label": "Etykieta",
         "PropertyPath": "Ścieżka właściwości",
         "Formatting": "Formatowanie",
-        "ConfigureMapping": "Konfiguracja mapowania",
+        "ConfigureMapping": "Skonfiguruj mapowanie",
         "MappingTitle": "Mapowanie kolumn kupca: {label}",
         "TitleActor": "Kolumny kupca: {actor_name}",
         "Title": "Kolumny kupca",
-        "Explanation": "Konfiguruje kolumny widoczne w UI kupca, poza nazwą towaru, ilością i ceną.",
-        "MappingContent": "Konfiguruje mapowanie pomiędzy wartością właściwości a etykietą. Ta etykieta może być łańcuchem znaków.",
+        "Explanation": "Wybierz kolumny, które poza nazwą, ilością i ceną przedmiotu mają się pojawiać w oknie kupca.",
+        "MappingContent": "Określ, jaka etykieta odpowiada danej wartości właściwości. Etykieta może być tekstem tłumaczonym na język użytkownika.",
         "Selling": "Sprzedaż",
-        "Buying": "Kupowanie"
+        "Buying": "Kupno"
       },
       "UnstackableItemTypesEditor": {
-        "Explanation": "Tutaj można zdefiniować typy elementów, które nie mogą być układane w stos.",
+        "Explanation": "Wybierz typy przedmiotów, których nie można łączyć w stosy.",
         "Type": "Typ przedmiotu",
-        "Title": "Edytor typów przedmiotów, których nie można układać w stosy"
+        "Title": "Edytor typów przedmiotów, których nie można łączyć w stosy"
       },
       "VaultAccessEditor": {
         "Title": "Edytor dostępu do skarbca",
         "TitleActor": "Edytor dostępu do skarbca: {actor_name}",
-        "Explanation": "To konfiguruje, które postacie i gracze mogą mieć dostęp i modyfikować ekwipunek i waluty skarbca. Jeśli gracz jest właścicielem postaci w skarbcu, ma zawsze pełny dostęp.",
-        "Character": "Gracz/Postać",
-        "View": "Widok",
-        "Organize": "Organizacja",
-        "Withdraw": "Wycofaj",
-        "Deposit": "Depozyt"
+        "Explanation": "Określ, które postacie i którzy gracze mogą przeglądać i zmieniać zawartość skarbca, w tym zgromadzone waluty. Gracz, który jest właścicielem aktora reprezentującego skarbiec, zawsze ma pełny dostęp.",
+        "Character": "Gracz lub postać",
+        "View": "Przeglądanie",
+        "Organize": "Porządkowanie",
+        "Withdraw": "Wyjmowanie",
+        "Deposit": "Deponowanie"
       },
       "PricePresetEditor": {
-        "Update": "Aktualizacja ustawień wstępnych",
-        "Explanation": "Tutaj można utworzyć wiele wstępnie ustawionych cen, które następnie można łatwo wykorzystać w niestandardowych cenach przedmiotów.",
-        "Title": "Edytor ustawień cenowych"
+        "Update": "Zaktualizuj cenniki",
+        "Explanation": "Przygotuj cenniki, które ułatwią Ci ustalanie niestandardowych cen przedmiotów.",
+        "Title": "Edytor cenników"
       },
       "SecondaryCurrenciesEditor": {
-        "Explanation": "W tym miejscu można określić, które waluty dodatkowe mogą być podnoszone i upuszczane przez postacie.",
-        "Title": "Edytor walut drugorzędnych",
-        "TitleActor": "Edytor walut drugorzędnych: {actor_name}"
+        "Explanation": "Określ, które waluty dodatkowe postacie mogą podnosić i upuszczać.",
+        "Title": "Edytor walut dodatkowych Item Piles",
+        "TitleActor": "Edytor walut dodatkowych Item Piles: {actor_name}"
       },
       "RequiredItemPropertiesEditor": {
-        "Title": "Item Piles - Edytor wymaganych właściwości przedmiotów",
-        "TitleActor": "Item Piles - Wymagany edytor właściwości przedmiotów: {actor_name}",
+        "Title": "Item Piles – Edytor wymaganych właściwości przedmiotów",
+        "TitleActor": "Item Piles – Edytor wymaganych właściwości przedmiotów: {actor_name}",
         "Filters": "Wymagane właściwości",
         "Path": "Ścieżka właściwości",
         "AddNew": "Dodaj nowy filtr",
-        "Explanation": "W tym miejscu można zdefiniować wiele typów wymaganych właściwości przedmiotów, które muszą mieć przedmioty przeniesione do tego stosu przedmiotów. W oparciu o podaną ścieżkę atrybutów, stos przedmiotów może znaleźć \"typ\" przedmiotu i w oparciu o wymagania, uniemożliwi przeniesienie przedmiotów, które nie pasują do tych właściwości do tego stosu przedmiotów."
+        "Explanation": "Określ, jakie właściwości muszą mieć przedmioty przenoszone na ten stos. Moduł sprawdza wartość pod wskazaną ścieżką atrybutu, np. „type”, i blokuje przenoszenie przedmiotów niespełniających wymagań."
+      },
+      "CurrencyHoldersEditor": {
+        "Title": "Edytor pojemników na pieniądze Item Piles",
+        "Explanation": "Określ, w jakich rodzajach przedmiotów można przechowywać pieniądze. W edytorze „Waluty” w kolumnie „Miejsce przechowywania” wybierz waluty dla poszczególnych rodzajów pojemników. Kwoty zmieniaj bezpośrednio na kartach przedmiotów.",
+        "Name": "Nazwa",
+        "ExplanationSmallFilters": "Przedmiot należy do danego rodzaju, jeśli w każdym wierszu filtra wartość pod wskazaną ścieżką właściwości jest jedną z podanych na liście. Na przykład ścieżka „type” z filtrem „container” pasuje do wszystkich pojemników.",
+        "ItemToCreate": "Przedmiot do utworzenia",
+        "ItemToCreateHint": "Gdy postać otrzyma pieniądze, a nie ma żadnego przedmiotu tego rodzaju, dostanie kopię tego przedmiotu. Dzieje się tak w wyniku działania MG, transakcji z MG lub handlu z kupcem, którego właścicielem nie jest żaden gracz. Dotyczy to też działań samego gracza, jeśli włączono opcję „Gracze mogą tworzyć pojemniki”.",
+        "DropItem": "Upuść przedmiot tutaj",
+        "OnlyItems": "Tutaj można upuszczać tylko przedmioty.",
+        "StoresCurrency": "W tych przedmiotach przechowuje się walutę „{currency}”. Przed usunięciem tego rodzaju pojemnika usuń go z kolumny „Miejsce przechowywania” dla tej waluty w edytorze „Waluty”.",
+        "DeleteWhenSpent": "Usuń po opróżnieniu",
+        "DeleteWhenSpentHint": "Przedmiot zostanie usunięty, gdy wszystkie pieniądze zostaną wydane i w środku nic nie pozostanie.",
+        "PlayersCreate": "Gracze mogą tworzyć pojemniki",
+        "PlayersCreateHint": "Jeśli postać gracza otrzymuje pieniądze w wyniku jego działania i nie ma jeszcze przedmiotu tego rodzaju, dostaje nowy.",
+        "NotSoldByMerchants": "Kupcy nie sprzedają",
+        "NotSoldByMerchantsHint": "Kupcy nie sprzedają tych przedmiotów. Przechowują w nich własne pieniądze.",
+        "NotBoughtByMerchants": "Kupcy nie skupują",
+        "NotBoughtByMerchantsHint": "Postacie nie mogą sprzedawać tych przedmiotów kupcom, nawet w innym pojemniku.",
+        "IgnoresCurrencyItems": "Pomijaj przedmioty walutowe w pojemniku",
+        "IgnoresCurrencyItemsHint": "Do sumy pieniędzy nie wlicza się przedmiotów, które służą jako waluta i znajdują się w tych pojemnikach.",
+        "AddKind": "Dodaj pojemnik na pieniądze",
+        "NoKinds": "Kliknij plus, aby dodać pojemnik na pieniądze.",
+        "ErrorNoFilter": "Dodaj co najmniej jeden wiersz filtra.",
+        "ErrorFilterIncomplete": "W każdym wierszu filtra podaj ścieżkę właściwości i co najmniej jedną wartość."
       }
     },
     "Settings": {
       "HideTokenBorder": {
-        "Hint": "To kontroluje, czy obramowanie tokena jest ukryte podczas najechania na tokeny stosu elementów. Wybranie tokenu zawsze pokazuje obramowanie.",
-        "Title": "Ukryj granice tokenów w stosie przedmiotów",
-        "HideEveryone": "Ukryty przed wszystkimi",
-        "HidePlayers": "Ukryty przed graczami",
-        "Show": "Pokaż obwódkę (podstawowe zachowanie)"
+        "Hint": "Określa, czy po najechaniu kursorem na token stosu przedmiotów ma się pojawić obramowanie. Po zaznaczeniu tokenu obramowanie jest zawsze widoczne.",
+        "Title": "Ukryj obramowania tokenów stosów przedmiotów",
+        "HideEveryone": "Ukryte przed wszystkimi",
+        "HidePlayers": "Ukryte przed graczami",
+        "Show": "Pokaż obramowania (domyślne działanie Foundry)"
       },
       "DeleteEmptyPiles": {
-        "Hint": "To powoduje, że stosy przedmiotów usuwają się same, gdy skończą się im przedmioty. Można to nadpisać na poszczególnych stosach przedmiotów.",
-        "Title": "Automatyczne usuwanie pustych stosów"
+        "Hint": "Usuwa stosy po zabraniu ostatniego przedmiotu. Możesz zmienić to ustawienie osobno dla każdego stosu.",
+        "Title": "Automatycznie usuwaj puste stosy"
       },
       "DebugHooks": {
-        "Title": "Włącz debugowanie haków",
-        "Hint": "Wypisuje na konsolę haki stosu elementów i ich zawartość"
+        "Title": "Włącz debugowanie wywołań Hooks",
+        "Hint": "Wyświetla w konsoli wywołania Hooks modułu Item Piles wraz z przekazanymi danymi"
       },
       "OutputToChat": {
-        "Title": "Wyjście na czat",
-        "SelfGM": "Prywatne - tylko GM i gracz mogą zobaczyć wiadomości",
-        "Off": "Wyłącz - wyłączenie wiadomości",
-        "Public": "Publiczny - każdy może zobaczyć wiadomości",
-        "Blind": "Ukryty - tylko GM może zobaczyć wiadomości",
-        "Hint": "Za każdym razem, gdy któryś z graczy podniesie przedmioty ze stosu przedmiotów, zostanie wysłana wiadomość pokazująca, co zostało podniesione."
+        "Title": "Wiadomości na czacie",
+        "SelfGM": "Prywatne – widoczne tylko dla MG i danego użytkownika",
+        "Off": "Wyłączone – bez wiadomości",
+        "Public": "Publiczne – widoczne dla wszystkich",
+        "Blind": "Ukryte – widoczne tylko dla MG",
+        "Hint": "Gdy gracz zabierze przedmioty ze stosu, na czacie pojawi się wiadomość z ich listą."
       },
       "Currencies": {
         "Label": "Skonfiguruj waluty",
         "Title": "Waluty",
-        "Hint": "To ustawienie definiuje waluty, które kwalifikują się do odbioru, które mogą nie być rzeczywistymi przedmiotami, ale liczbowymi wpisami na arkuszu postaci."
+        "Hint": "Wybierz waluty, które można podnosić. Mogą to być zarówno przedmioty, jak i wartości liczbowe na karcie postaci."
       },
       "UnstackableItemTypes": {
-        "Label": "Konfiguracja typów nie dających się układać w stosy",
-        "Hint": "Tutaj możesz skonfigurować, które typy przedmiotów są uważane za unikalne, bez względu na wszystko. Skonfigurowane tutaj typy nie mogą być układane w stos i mogą mieć zawsze tylko ilość 1.",
-        "Title": "Typy przedmiotów, których nie można układać w stosy"
+        "Label": "Wybierz typy wykluczone z łączenia w stosy",
+        "Hint": "Wybierz typy przedmiotów, których każda sztuka ma być zawsze traktowana jako osobny przedmiot. Nie można ich łączyć w stosy, a ich ilość zawsze wynosi 1.",
+        "Title": "Typy przedmiotów, których nie można łączyć w stosy"
       },
       "CssVariables": {
-        "Hint": "Pozwala to skonfigurować różne zmienne CSS, które sterują kolorami i innymi stylami w interfejsach stosów elementów.",
-        "Title": "Style zmiennych CSS",
+        "Hint": "Dostosuj zmienne CSS określające kolory i inne cechy wyglądu interfejsu Item Piles.",
+        "Title": "Style definiowane przez zmienne CSS",
         "Label": "Skonfiguruj zmienne CSS"
       },
       "VaultStyles": {
         "Title": "Style skarbca",
         "Label": "Skonfiguruj style skarbca",
-        "Hint": "Pozwala to na dodanie reguł, które będą stylizować elementy na podstawie ścieżek właściwości i wartości na samych elementach."
+        "Hint": "Dodaj reguły określające wygląd przedmiotów na podstawie ścieżek i wartości ich właściwości."
       },
       "PricePresets": {
-        "Label": "Skonfiguruj ustawienia wstępne cen",
-        "Hint": "Tutaj możesz skonfigurować niestandardowe, wstępnie ustawione cen, które następnie możesz łatwo zaimportować do przedmiotów.",
-        "Title": "Wstępne ustawienia cen"
+        "Label": "Skonfiguruj cenniki",
+        "Hint": "Przygotuj własne cenniki, z których możesz później szybko importować ceny do przedmiotów.",
+        "Title": "Cenniki"
       },
       "CustomItemCategories": {
-        "Title": "Kategorie przedmiotów niestandardowych",
-        "Label": "Konfiguracja kategorii przedmiotów",
-        "Hint": "W tym można skonfigurować niestandardowe kategorie przedmiotów, które są wyświetlane jako sugestie w edytorze przedmiotów."
+        "Title": "Własne kategorie przedmiotów",
+        "Label": "Skonfiguruj kategorie przedmiotów",
+        "Hint": "Określ własne kategorie przedmiotów, które mają się pojawiać jako podpowiedzi w edytorze przedmiotów."
       },
       "HideHeaderButtonText": {
-        "Title": "Ukryj tekst przycisku nagłówka",
-        "Hint": "Ukrywa tekst \"Item Piles\" w nagłówkach aktora i przedmiotu - przydatne, jeśli masz zbyt wiele modułów, a nagłówek staje się zaśmieciony."
+        "Title": "Ukryj tekst przycisku w nagłówku",
+        "Hint": "Ukrywa napis „Item Piles” w nagłówkach kart aktorów i przedmiotów. Przydaje się, gdy przyciski wielu modułów zajmują zbyt dużo miejsca."
       },
       "ShowTradeButton": {
-        "Title": "Pokaż przycisk handlu",
-        "Hint": "Włączenie tej opcji spowoduje wyświetlenie przycisku handlu tuż pod listą graczy w prawym dolnym rogu."
+        "Title": "Pokaż przycisk wymiany",
+        "Hint": "Wyświetla przycisk wymiany tuż pod listą graczy w prawym dolnym rogu."
       },
       "Configure": {
         "Title": "Konfiguracja modułu",
-        "Hint": "W tym oknie dialogowym można skonfigurować Item Piles.",
+        "Hint": "W tym oknie możesz skonfigurować moduł Item Piles.",
         "Label": "Skonfiguruj moduł"
       },
       "Reset": {
-        "Title": "Resetowanie ustawień systemowych do wartości domyślnych",
-        "Label": "Resetuj ustawienia",
-        "Hint": "Spowoduje to przywrócenie wszystkich ustawień Item Piles do domyślnych dla aktywnego systemu gry."
+        "Title": "Przywróć ustawienia domyślne dla systemu gry",
+        "Label": "Przywróć ustawienia domyślne",
+        "Hint": "Przywraca wszystkie domyślne ustawienia modułu Item Piles dla aktywnego systemu gry."
       },
       "Price": {
         "Title": "Atrybut ceny przedmiotu",
-        "Hint": "Tutaj możesz skonfigurować, jaka jest ścieżka atrybutu dla ceny każdego przedmiotu. Na przykład, w systemie D&D5e, ilość każdego przedmiotu jest przechowywana w atrybucie \"item.system.price\", więc w tym ustawieniu wpisujesz \"system.price\"."
+        "Hint": "Podaj ścieżkę atrybutu określającego cenę przedmiotu. Na przykład w D&D5e cena jest zapisana w „item.system.price”, więc wpisz „system.price”."
       },
       "ItemFilters": {
-        "Hint": "Tutaj można skonfigurować, jakie elementy są ignorowane i nie są wymieniane w oknach dialogowych stosu elementów.",
+        "Hint": "Wybierz przedmioty, które moduł ma pomijać i ukrywać w oknach stosów.",
         "Label": "Skonfiguruj filtry przedmiotów",
         "Title": "Filtry przedmiotów"
       },
       "ItemSimilarities": {
-        "Title": "Podobieństwa pozycji",
-        "Label": "Skonfiguruj podobieństwa pozycji",
-        "Hint": "Tutaj można skonfigurować sposób, w jaki elementy są wykrywane jako takie same w tym systemie. Niektóre systemy mogą mieć dane, które wyróżniają elementy inaczej niż inne, np. elementy tymczasowe."
+        "Title": "Podobieństwo przedmiotów",
+        "Label": "Skonfiguruj kryteria podobieństwa przedmiotów",
+        "Hint": "Określ, po czym moduł ma rozpoznawać identyczne przedmioty w tym systemie gry. Niektóre systemy mają dodatkowe atrybuty, które pozwalają wyróżnić np. przedmioty tymczasowe."
       },
       "EnableGivingItems": {
         "Title": "Włącz przekazywanie przedmiotów",
-        "Hint": "Umożliwia to użytkownikom upuszczanie przedmiotów na inne tokeny, aby im je dać - z wyłączoną tą funkcją użytkownicy nie mogą dawać innym użytkownikom przedmiotów."
+        "Hint": "Pozwala użytkownikom przekazywać przedmioty przez upuszczanie ich na inne tokeny. Wyłączenie tej opcji blokuje przekazywanie przedmiotów innym użytkownikom."
       },
       "EnableTrading": {
-        "Hint": "Umożliwia handel - z wyłączoną opcją nikt nie może zainicjować żadnego handlu.",
-        "Title": "Włącz handel"
+        "Hint": "Pozwala użytkownikom wymieniać się przedmiotami. Po wyłączeniu tej opcji nikt nie może rozpocząć wymiany.",
+        "Title": "Włącz wymianę"
       },
       "InspectItemsTrade": {
-        "Hint": "Włączenie tego powoduje, że użytkownicy mogą kliknąć przedmioty, które są przedmiotem handlu i otworzyć arkusz przedmiotu, aby uzyskać jego podgląd.",
-        "Title": "Włącz sprawdzanie przedmiotów podczas transakcji"
+        "Hint": "Użytkownicy mogą kliknąć przedmiot oferowany w ramach wymiany, aby otworzyć jego kartę.",
+        "Title": "Włącz podgląd przedmiotów podczas wymiany"
       },
       "HideHeaderButton": {
-        "Hint": "Ukrywa przycisk \"Item Piles\" w nagłówkach aktorów i przedmiotów. Utrudni to konfigurację nowych stosów przedmiotów i przedmiotów.",
-        "Title": "Ukryj przycisk nagłówka"
+        "Hint": "Ukrywa przycisk „Item Piles” w nagłówkach kart aktorów i przedmiotów. Utrudnia to konfigurowanie nowych stosów i przedmiotów.",
+        "Title": "Ukryj przycisk w nagłówku"
       },
       "PopulationTablesFolder": {
-        "Title": "Folder RollTables dla \"Wypełnij pozycje\"",
-        "Hint": "Tytuł folderu dla filtrowania tabel w zakładce \"Wypełnij pozycje\".",
+        "Title": "Folder tabel rzutów dla zakładki „Uzupełnij asortyment”",
+        "Hint": "Nazwa folderu, według której będą filtrowane tabele rzutów w zakładce „Uzupełnij asortyment” kupca.",
         "AllTables": "Wszystkie tabele"
       },
       "InvertSheetOpen": {
-        "Title": "Odwróć Ctrl + podwójne kliknięcie Otwórz",
-        "Hint": "Normalnie musisz przytrzymać sterowanie, gdy chcesz otworzyć arkusz aktora stosu przedmiotów. Włączenie tej opcji sprawia, że arkusz aktora stosu przedmiotów jest domyślnie otwarty, a przytrzymanie sterowania otwiera interfejs użytkownika zasobów stosu przedmiotów."
+        "Title": "Odwróć działanie dwukrotnego kliknięcia z klawiszem Ctrl",
+        "Hint": "Domyślnie otwarcie karty aktora stosu wymaga przytrzymania klawisza Ctrl. Po włączeniu tej opcji dwukrotne kliknięcie otwiera kartę aktora, a dwukrotne kliknięcie z wciśniętym klawiszem Ctrl otwiera ekwipunek stosu."
       },
       "Debug": {
         "Title": "Włącz debugowanie",
-        "Hint": "Drukuje komunikaty debugowe na konsolę"
+        "Hint": "Wyświetla komunikaty diagnostyczne w konsoli"
       },
       "CurrencyDecimalDigits": {
-        "Title": "Cyfry dziesiętne walut",
-        "Hint": "To ustawienie określa najniższą cyfrę dziesiętną, do której zaokrąglane są Twoje waluty. Na przykład w nowoczesnym ustawieniu z nowoczesnymi walutami, \"0.01\" pozwala na dwie cyfry dziesiętne. Nie jest to używane, jeśli masz więcej niż jedną walutę."
+        "Title": "Dokładność zaokrąglania kwot",
+        "Hint": "Określ, z jaką dokładnością zaokrąglać kwoty. Na przykład w grze we współczesnych realiach wpisz „0.01”, aby używać dwóch miejsc po przecinku. To ustawienie działa tylko wtedy, gdy masz jedną walutę."
       },
       "ActorClass": {
-        "Title": "Typ klasy aktora",
-        "Hint": "To ustawienie definiuje typ aktora, który zostanie użyty dla domyślnego aktora stosu przedmiotów, który jest tworzony przy pierwszym zrzucie przedmiotów. W przypadku D&D5e jest to \"postać\", ponieważ nie posiada ona dedykowanego typu aktora loot."
+        "Title": "Typ aktora stosu",
+        "Hint": "Wybierz typ domyślnego aktora stosu przedmiotów. Moduł tworzy go przy pierwszym upuszczeniu przedmiotu. W D&D5e używa się typu „character”, ponieważ ten system nie ma odrębnego typu aktora dla łupów."
       },
       "QuantityForPrice": {
-        "Title": "Ilość pozycji dla atrybutu ceny",
-        "Hint": "Tutaj możesz skonfigurować, jaka jest ścieżka atrybutu dla ilości przedmiotów, które otrzymujesz za cenę. Na przykład, w systemie PF2e, istnieje właściwość \"per\" na przedmiotach, która określa, jaką ilość przedmiotów otrzymasz za cenę przedmiotu, która jest przechowywana w atrybucie \"item.system.price.per\", więc w tym ustawieniu umieściłbyś \"system.price.per\"."
+        "Title": "Atrybut liczby sztuk w cenie",
+        "Hint": "Podaj ścieżkę atrybutu określającego, ile sztuk przedmiotu otrzymuje się za podaną cenę. Na przykład w PF2e odpowiada za to właściwość „per” zapisana w „item.system.price.per”, więc wpisz „system.price.per”."
       },
       "EnableDroppingItems": {
-        "Hint": "Umożliwia to użytkownikom upuszczanie przedmiotów na ziemię w celu tworzenia własnych stosów przedmiotów - po wyłączeniu tej funkcji użytkownicy nie mogą tworzyć nowych stosów.",
+        "Hint": "Pozwala użytkownikom tworzyć własne stosy przez upuszczanie przedmiotów na ziemię. Po wyłączeniu tej opcji użytkownicy nie mogą tworzyć nowych stosów.",
         "Title": "Włącz upuszczanie przedmiotów"
       },
       "PreloadFiles": {
-        "Title": "Wstępne ładowanie plików",
-        "Hint": "Powoduje, że pliki (obrazy i audio) stosów są wstępnie załadowane, dzięki czemu gra jest płynniejsza."
+        "Title": "Wczytaj pliki z wyprzedzeniem",
+        "Hint": "Wczytuje obrazy i dźwięki stosów z wyprzedzeniem, aby uniknąć opóźnień w grze."
       },
       "Quantity": {
-        "Title": "Atrybut ilości przedmiotów",
-        "Hint": "Tutaj możesz skonfigurować ścieżkę atrybutu dla ilości każdego przedmiotu. Na przykład w systemie D&D5e ilość każdego przedmiotu jest przechowywana w atrybucie \"item.system.quantity\", więc w tym ustawieniu wpisujesz \"system.quantity\"."
+        "Title": "Atrybut ilości przedmiotu",
+        "Hint": "Podaj ścieżkę atrybutu określającego liczbę sztuk przedmiotu. Na przykład w D&D5e ta wartość jest zapisana w „item.system.quantity”, więc wpisz „system.quantity”."
       },
       "SecondaryCurrencies": {
-        "Title": "Waluty drugorzędne",
-        "Label": "Konfiguracja walut dodatkowych",
-        "Hint": "To ustawienie definiuje waluty dodatkowe, podobne do zwykłych walut, ale od nich niezależne. Nie mogą one mieć kursów wymiany ani być podzielone na inne waluty niestandardowe."
+        "Title": "Waluty dodatkowe",
+        "Label": "Skonfiguruj waluty dodatkowe",
+        "Hint": "Określ waluty dodatkowe. Działają podobnie do zwykłych walut, ale są od nich niezależne. Nie można ustalać dla nich kursów wymiany ani rozmieniać ich na inne waluty niestandardowe."
       },
       "ItemWeaponClass": {
-        "Title": "Typ klasy broni przedmiotu",
-        "Hint": "Typ klasy przedmiotu to typ przedmiotu, który będzie używany dla domyślnego przedmiotu broni."
+        "Title": "Typ przedmiotu dla broni",
+        "Hint": "Określa domyślny typ przedmiotu używany do tworzenia broni."
       },
       "ItemEquipmentClass": {
-        "Title": "Typ klasy wyposażenia",
-        "Hint": "Typ klasy przedmiotu to typ przedmiotu, który będzie używany dla domyślnego elementu wyposażenia."
+        "Title": "Typ przedmiotu dla wyposażenia",
+        "Hint": "Określa domyślny typ przedmiotu używany do tworzenia elementów wyposażenia."
       },
       "ItemLootClass": {
-        "Title": "Typ klasy łupu przedmiotu",
-        "Hint": "Typ klasy przedmiotu to typ przedmiotu, który będzie używany jako domyślny przedmiot łupu."
+        "Title": "Typ przedmiotu dla łupów",
+        "Hint": "Określa domyślny typ przedmiotu używany do tworzenia łupów."
+      },
+      "PreviewLevel": {
+        "Title": "Poziom uprawnień do podglądu przedmiotu",
+        "Hint": "Określa poziom uprawnień w oknie podglądu, które otwiera się po kliknięciu przedmiotu na stosie. W większości systemów wystarczy poziom „Ograniczony”, ale w niektórych do wyświetlenia opisu potrzebny jest poziom „Obserwator”."
+      },
+      "CurrencyHolders": {
+        "Title": "Pojemniki na pieniądze",
+        "Label": "Skonfiguruj pojemniki na pieniądze",
+        "Hint": "Wybierz rodzaje przedmiotów, w których można przechowywać pieniądze, np. pojemniki. Przy kupnie, sprzedaży, wymianie, zbieraniu łupów i wpłatach ich zawartość wlicza się do środków właściciela.",
+        "Containers": "Pojemniki"
       }
     },
     "HUD": {
-      "ToggleLocked": "Przełącznik zablokowany",
-      "ToggleClosed": "Przełącznik Zamknięty",
-      "Configure": "Konfiguracja stosu"
+      "ToggleLocked": "Zamknij na klucz lub odblokuj",
+      "ToggleClosed": "Otwórz lub zamknij",
+      "Configure": "Skonfiguruj stos"
     },
     "Chat": {
-      "SpectateDisabled": "Transakcja zakończona",
-      "TradeSpectate": "Obserwuj transakcję",
-      "PrivateTrade": "Handel prywatny",
-      "Pickup": "{name} odebrał następujące przedmioty:",
-      "TradeStartedButton": "Kliknij przycisk poniżej, aby zobaczyć:",
-      "GaveItems": "{source} przekazało kilka przedmiotów do {target}:",
-      "TradeStarted": "{party_1} i {party_2} rozpoczęli handel.",
-      "MerchantTraded": "{name} kupił następujące rzeczy od {merchant}:",
-      "ExpandTrade": "Zobacz pełne dane transakcji",
-      "Split": "Zawartość stosu przedmiotów została podzielona pomiędzy {num_players} graczy, a każdy z nich otrzymał:",
-      "TradeComplete": "{party_1} i {party_2} dokonali transakcji."
+      "SpectateDisabled": "Wymiana zakończona",
+      "TradeSpectate": "Obserwuj wymianę",
+      "PrivateTrade": "Wymiana prywatna",
+      "Pickup": "{name} podnosi następujące przedmioty:",
+      "TradeStartedButton": "Kliknij poniższy przycisk, aby obserwować wymianę:",
+      "GaveItems": "{source} przekazuje postaci „{target}” następujące przedmioty:",
+      "TradeStarted": "{party_1} i {party_2} rozpoczynają wymianę.",
+      "MerchantTraded": "{name} kupuje od kupca „{merchant}”:",
+      "ExpandTrade": "Zobacz szczegóły wymiany",
+      "Split": "Podział zawartości stosu (liczba postaci: {num_players}):",
+      "TradeComplete": "{party_1} i {party_2} kończą wymianę.",
+      "SplitNotSplit": "Nie podzielono waluty „{currency}”. Następujące postacie nie mają gdzie jej przechowywać: {names}.",
+      "CurrencyHoldersSetUp": "Pieniądze przechowywane w przedmiotach typu „{holders}” wliczają się teraz do majątku ich właściciela. Możesz to zmienić w sekcji „Pojemniki na pieniądze” w zakładce „Ustawienia dla systemu gry” modułu Item Piles.",
+      "MerchantSold": "{name} sprzedaje kupcowi „{merchant}”:"
     },
     "VaultLog": {
-      "Deposit": "{actor_name} ({user_name}) *zdeponował* {item_name} x {quantity} ({date})",
-      "Withdraw": "{actor_name} ({user_name}) **wycofał** {item_name} x {quantity} ({date})"
+      "Deposit": "{actor_name} ({user_name}) *deponuje* {item_name} × {quantity} ({date})",
+      "Withdraw": "{actor_name} ({user_name}) **wyjmuje** {item_name} × {quantity} ({date})"
     },
     "PlayerList": {
-      "TradeButton": "Handel"
+      "TradeButton": "Wymiana"
     },
     "General": {
-      "Short": "Krótki",
+      "Short": "Skrót",
       "Primary": "Podstawowy",
-      "Exchange": "Wymiana",
+      "Exchange": "Kurs wymiany",
       "Name": "Nazwa",
       "Cost": "Koszt",
-      "Fixed": "Pośrednik",
+      "Fixed": "Stały",
       "Icon": "Ikona",
       "Data": "Dane"
     },
     "Hints": {
-      "CtrlClear": "CTRL + kliknij, aby wyczyścić"
+      "CtrlClear": "Przytrzymaj Ctrl i kliknij, aby wyczyścić"
     }
   }
 }
